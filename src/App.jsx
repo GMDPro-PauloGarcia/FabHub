@@ -19,7 +19,7 @@ import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 
 // Returns a component whose function IDENTITY is stable across renders while its
@@ -1313,7 +1313,9 @@ function AwardModal({deal,session,today,onClose,onConfirm,drfs}){
     triggerNote:req.triggerNote||"",
     pm1:req.pm1Suggestion||"",pm2:"",pm3:"",coordinator:"",
     aeAssigned:req.aeAssigned||deal?.salesOwner||"",
-    startDate:today,commsLink:deal?.commsGroup||"",
+    // Turnover starts blank (2026-11-28): defaulting to today gave 11 projects a
+    // same-day turnover that showed red from the day after award. Blank = "No TAT".
+    startDate:"",commsLink:deal?.commsGroup||"",
     scopeNotes:req.scopeNotes||"",
     specialInstructions:req.specialInstructions||"",
     designer:req.designer||drf.designer||"",
@@ -1410,6 +1412,8 @@ function AwardModal({deal,session,today,onClose,onConfirm,drfs}){
           <Fld label="Target Turnover Date" hint="When do we hand over the project to the client?">
             <Inp type="date" value={form.startDate} onChange={e=>f("startDate",e.target.value)}/>
             {form.startDate&&form.startDate<today&&<div style={{fontSize:".7rem",color:"#f59e0b",marginTop:3,fontWeight:600}}>⚠ Date is in the past — please confirm this is correct.</div>}
+            {form.startDate&&form.startDate===(form.triggerDate||today)&&<div style={{fontSize:".7rem",color:"#f59e0b",marginTop:3,fontWeight:600}}>⚠ Same day as the award. Leave it blank if the turnover date isn't known yet.</div>}
+            {!form.startDate&&<div style={{fontSize:".7rem",color:"#64748b",marginTop:3}}>Leave blank if not known yet; Operations sets it on the project card.</div>}
           </Fld>
           <div style={{gridColumn:"1/-1"}}>
             <Fld label="Comms Group Link" hint="WhatsApp or Viber group — add all stakeholders">
@@ -1603,79 +1607,117 @@ function CollectionsPanel({wonDeals,infs,onUpdatePayment,onLogPayment,readonly=f
 }
 
 // ─── DEAL FORM MODAL ──────────────────────────────────────────────────────────
-function ClientAutocomplete({value:initVal, onChange, existingNames=[]}){
-  const[localVal,setLocalVal]= useState(initVal||"");
-  const[show,    setShow]    = useState(false);
-  // Sync if parent resets (e.g. new deal)
-  useEffect(()=>{ setLocalVal(initVal||""); },[initVal]);
-
-  // Known client universe = seed directory + names already used on deals, so
-  // the box suggests (and dedupe-checks against) clients that really exist —
-  // not just the hardcoded GMD list. De-duplicated by normalized key.
-  const known = useMemo(()=>{
+// Client field: a search box over the client list, pick-only (Paulo, 2026-11-27).
+// The list is the clients master table plus every client name already on a deal.
+// Typing only searches: the deal keeps its client until one is picked from the list
+// or added with "+ Add new client". Adding goes through add_client (migration
+// 20261128030000): Manager / Sales / SalesOpsAdmin, refuses a duplicate spelling,
+// and a close name ("Primer Group" next to "PRIMER GROUP OF COMPANIES") needs an
+// explicit "different company" confirmation. Credit terms and reports match on the
+// exact name, so a stray spelling silently loses them.
+let _clientMasterCache=null;
+function ClientAutocomplete({value, onChange, existingNames=[], role}){
+  const[localVal,setLocalVal]=useState(value||"");
+  const[show,setShow]=useState(false);
+  const[master,setMaster]=useState(_clientMasterCache||[]);
+  const[confirmAdd,setConfirmAdd]=useState(null); // {name, near:[...]}
+  const[busy,setBusy]=useState(false);
+  const[msg,setMsg]=useState("");
+  useEffect(()=>{setLocalVal(value||"");},[value]);
+  useEffect(()=>{
+    if(_clientMasterCache||!isSupabaseReady()) return;
+    let alive=true;
+    supabase.from("clients").select("name,is_active").then(({data,error})=>{
+      if(error||!alive) return;
+      _clientMasterCache=(data||[]).filter(c=>c.is_active!==false).map(c=>String(c.name||"").trim()).filter(Boolean);
+      setMaster(_clientMasterCache);
+    });
+    return()=>{alive=false;};
+  },[]);
+  const canAdd=CLIENT_ADD_ROLES.includes(canonRole(role));
+  // One entry per spelling (case and spaces ignored); seed directory keeps its city / phone.
+  const known=useMemo(()=>{
     const map=new Map();
-    GMD_CLIENTS.forEach(c=>{const k=clientKey(c.name);if(!map.has(k))map.set(k,{name:c.name,city:c.city,phone:c.phone,balance:c.balance});});
-    (existingNames||[]).forEach(n=>{const k=clientKey(n);if(k&&!map.has(k))map.set(k,{name:n});});
+    const put=(name,extra)=>{const nm=String(name||"").trim();const k=nm.toLowerCase();if(nm&&!map.has(k))map.set(k,{name:nm,...extra});};
+    master.forEach(n=>put(n));
+    (existingNames||[]).forEach(n=>put(n));
+    GMD_CLIENTS.forEach(c=>put(c.name,{city:c.city,phone:c.phone,balance:c.balance}));
     return [...map.values()];
-  },[existingNames]);
-
-  const suggestions = useMemo(()=>{
-    if(!localVal||localVal.length<2) return [];
-    const q = localVal.toLowerCase();
-    return known.filter(c=>c.name.toLowerCase().includes(q)).slice(0,8);
-  },[localVal,known]);
-
-  // Duplicate guard: typed name normalizes to an existing client but isn't an
-  // exact match (e.g. "collecticons inc" vs stored "Collecticons Inc.").
-  const dup = useMemo(()=>{
-    if(!localVal||localVal.trim().length<2) return null;
-    const k=clientKey(localVal);
-    const hit=known.find(c=>clientKey(c.name)===k);
-    return hit&&hit.name!==localVal ? hit : null;
-  },[localVal,known]);
-
-  const exactKnown = known.some(c=>c.name.toLowerCase()===localVal.toLowerCase());
-  const pick = (name) => { setLocalVal(name); onChange(name); setShow(false); };
-
+  },[master,existingNames]);
+  const q=localVal.trim();
+  const suggestions=useMemo(()=>{
+    if(q.length<1) return [];
+    const ql=q.toLowerCase(), qk=clientMatchKey(q);
+    const near=new Set(clientNearMatches(q,known.map(c=>c.name)).map(n=>n.toLowerCase()));
+    return known.filter(c=>c.name.toLowerCase().includes(ql)||(qk&&clientMatchKey(c.name).includes(qk))||near.has(c.name.toLowerCase())).slice(0,10);
+  },[q,known]);
+  const exactKnown=known.some(c=>c.name.toLowerCase()===q.toLowerCase());
+  const pick=(name)=>{setLocalVal(name);onChange(name);setShow(false);setConfirmAdd(null);setMsg("");};
+  const doAdd=async(name,confirmed)=>{
+    if(busy) return;
+    if(!isSupabaseReady()){setMsg("No server connection: a new client can only be added online.");return;}
+    setBusy(true);setMsg("");
+    const{data,error}=await supabase.rpc("add_client",{p_name:name,p_confirmed:!!confirmed});
+    setBusy(false);
+    if(error){
+      if(error.hint==="confirm_different"){setConfirmAdd({name,near:clientNearMatches(name,known.map(c=>c.name))});return;}
+      setMsg(error.message||"Client not added.");return;
+    }
+    const added=String(data||name).trim();
+    _clientMasterCache=[...(_clientMasterCache||master),added];
+    setMaster(_clientMasterCache);
+    pick(added);
+    toastEmit&&toastEmit("Client added: "+added,"success");
+  };
+  const startAdd=()=>{
+    const name=q.replace(/\s+/g," ");
+    if(name.length<2) return;
+    const near=clientNearMatches(name,known.map(c=>c.name));
+    if(near.length) setConfirmAdd({name,near}); else doAdd(name,false);
+  };
+  // Leaving the box without picking puts the deal's client back (typing alone never saves).
+  const typedRef=useRef(localVal);typedRef.current=localVal;
+  const confirmRef=useRef(confirmAdd);confirmRef.current=confirmAdd;
+  const onBlur=()=>setTimeout(()=>{
+    setShow(false);
+    const cur=typedRef.current;
+    if(confirmRef.current||cur===(value||"")) return;
+    if(cur.trim()) setMsg("Pick a client from the list, or add it as a new client.");
+    setLocalVal(value||"");
+  },180);
+  const inp={width:"100%",border:"1.5px solid "+(msg?"#f59e0b":"#e2e8f0"),borderRadius:8,padding:"9px 12px",fontFamily:"inherit",fontSize:".87rem",color:"#1e293b",background:"#fff",boxSizing:"border-box",outline:"none"};
+  const row={padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #f1f5f9"};
   return(
     <div style={{position:"relative"}}>
-      <input
-        value={localVal}
-        onChange={e=>{setLocalVal(e.target.value);onChange(e.target.value);setShow(true);}}
-        onFocus={()=>setShow(true)}
-        onBlur={()=>setTimeout(()=>setShow(false),150)}
-        placeholder="Start typing client name…"
-        style={{width:"100%",border:`1.5px solid ${dup?"#f59e0b":"#e2e8f0"}`,borderRadius:8,padding:"9px 12px",fontFamily:"inherit",fontSize:".87rem",color:"#1e293b",background:"#fff",boxSizing:"border-box",outline:"none"}}
-      />
-      {/* Possible-duplicate nudge — visible even when the dropdown is closed */}
-      {dup&&(
-        <div style={{marginTop:5,background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:8,padding:"7px 10px",fontSize:".76rem",color:"#92400e",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-          <span>⚠ Looks like an existing client:</span>
-          <button type="button" onMouseDown={()=>pick(dup.name)} style={{background:"#f59e0b",border:"none",borderRadius:6,padding:"3px 9px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".74rem",cursor:"pointer"}}>Use “{dup.name}”</button>
-          <span style={{color:"#b45309"}}>— avoids a duplicate client.</span>
+      <input value={localVal} onChange={e=>{setLocalVal(e.target.value);setShow(true);setMsg("");setConfirmAdd(null);}}
+        onFocus={()=>setShow(true)} onBlur={onBlur} placeholder="Search clients…" aria-label="Client" autoComplete="off" style={inp}/>
+      {value&&localVal!==value&&<div style={{fontSize:".7rem",color:"#64748b",marginTop:3}}>{"Current client: "}<b>{value}</b>{" (kept until you pick another)"}</div>}
+      {msg&&<div role="alert" style={{marginTop:5,fontSize:".75rem",color:"#b45309"}}>{msg}</div>}
+      {confirmAdd&&(
+        <div style={{marginTop:6,background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:8,padding:"8px 10px",fontSize:".76rem",color:"#92400e"}}>
+          <div style={{fontWeight:700,marginBottom:6}}>{"Is “"+confirmAdd.name+"” one of these existing clients?"}</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {confirmAdd.near.map(n=><button key={n} type="button" onMouseDown={e=>{e.preventDefault();pick(n);}} style={{background:"#f59e0b",border:"none",borderRadius:6,padding:"4px 10px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".74rem",cursor:"pointer"}}>{"Use “"+n+"”"}</button>)}
+            <button type="button" disabled={busy} onMouseDown={e=>{e.preventDefault();doAdd(confirmAdd.name,true);}} style={{background:"#fff",border:"1.5px solid #b45309",borderRadius:6,padding:"4px 10px",color:"#b45309",fontFamily:"inherit",fontWeight:700,fontSize:".74rem",cursor:busy?"wait":"pointer"}}>{busy?"Adding…":"No, it’s a different company: add it"}</button>
+            <button type="button" onMouseDown={e=>{e.preventDefault();setConfirmAdd(null);setLocalVal(value||"");}} style={{background:"none",border:"none",color:"#64748b",fontFamily:"inherit",fontSize:".74rem",cursor:"pointer"}}>Cancel</button>
+          </div>
         </div>
       )}
-      {show && (localVal.length>=1) && (suggestions.length>0 || (localVal.length>=2 && !exactKnown)) && (
-        <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#fff",border:"1.5px solid #e2e8f0",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,.12)",zIndex:200,maxHeight:280,overflowY:"auto",marginTop:4}}>
-          {suggestions.map((c,i)=>(
-            <div key={i} onMouseDown={()=>pick(c.name)}
-              style={{padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #f1f5f9",transition:"background .1s"}}
-              onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
-              onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+      {show&&!confirmAdd&&q.length>=1&&(suggestions.length>0||(q.length>=2&&!exactKnown))&&(
+        <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#fff",border:"1.5px solid #e2e8f0",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,.12)",zIndex:200,maxHeight:300,overflowY:"auto",marginTop:4}}>
+          {suggestions.map(c=>(
+            <div key={c.name} onMouseDown={e=>{e.preventDefault();pick(c.name);}} style={row}
+              onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <div style={{fontWeight:600,color:"#0f172a",fontSize:".86rem"}}>{c.name}</div>
-              <div style={{display:"flex",gap:12,marginTop:2,flexWrap:"wrap"}}>
-                {c.city&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>📍 {c.city}</span>}
-                {c.phone&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>📞 {c.phone}</span>}
-                {c.balance>0&&<span style={{fontSize:".7rem",color:"#ef4444",fontWeight:700}}>⚠ ₱{c.balance.toLocaleString()} open balance</span>}
-              </div>
+              {(c.city||c.phone)&&<div style={{display:"flex",gap:12,marginTop:2,flexWrap:"wrap"}}>
+                {c.city&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>{"📍 "+c.city}</span>}
+                {c.phone&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>{"📞 "+c.phone}</span>}
+              </div>}
             </div>
           ))}
-          {localVal&&!exactKnown&&(
-            <div onMouseDown={()=>pick(localVal)}
-              style={{padding:"10px 14px",cursor:"pointer",background:"#fafafa",borderTop:"1px solid #e2e8f0",fontSize:".82rem",color:dup?"#b45309":"#3b82f6",fontWeight:600}}>
-              {dup?`+ Add "${localVal}" anyway as a new client`:`+ Add "${localVal}" as new client`}
-            </div>
-          )}
+          {q.length>=2&&!exactKnown&&(canAdd
+            ?<div onMouseDown={e=>{e.preventDefault();startAdd();}} style={{...row,background:"#fafafa",borderTop:"1px solid #e2e8f0",fontSize:".82rem",color:"#2563eb",fontWeight:700}}>{busy?"Adding…":"+ Add “"+q+"” as a new client"}</div>
+            :<div style={{...row,background:"#fafafa",cursor:"default",fontSize:".76rem",color:"#64748b"}}>{"Not on the list. Only Sales, SalesOpsAdmin or a Manager can add a new client."}</div>)}
         </div>
       )}
     </div>
@@ -1745,8 +1787,8 @@ function DealModal({open,onClose,form:initialForm,setForm:_setForm,onSave,editId
       {/* ── SECTION 1: DEAL ESSENTIALS ─────────────────────────────────── */}
       <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14}}>
         <div style={{gridColumn:"1/-1"}}>
-          <Fld label="Client Name" required hint="Start typing to search from your GMD clients">
-            <ClientAutocomplete value={form.client} onChange={v=>f("client",v)} existingNames={[...new Set((deals||[]).map(d=>d.client).filter(Boolean))]}/>
+          <Fld label="Client Name" required hint="Search and pick the client. Not on the list? Add it as a new client.">
+            <ClientAutocomplete value={form.client} onChange={v=>f("client",v)} role={role} existingNames={[...new Set((deals||[]).map(d=>d.client).filter(Boolean))]}/>
           </Fld>
         </div>
         <Fld label="Project Name" hint="e.g. SM Megamall Fit-Out Phase 1"><Inp value={form.contact} onChange={e=>f("contact",e.target.value)} placeholder="e.g. SM Megamall Fit-Out Phase 1"/></Fld>
@@ -3626,9 +3668,9 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
         </div>
       )}
 
-      {!(opexKeys.has("rent")&&opexKeys.has("utilities"))&&(
+      {!opexKeys.has("rent")&&(
         <div style={{background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:12,padding:"10px 16px",marginBottom:16,fontSize:".8rem",color:"#475569",lineHeight:1.5}}>
-          🏢 {[!opexKeys.has("rent")&&"Rent",!opexKeys.has("utilities")&&"Utilities"].filter(Boolean).join(" and ")} {opexKeys.has("rent")||opexKeys.has("utilities")?"is":"are"} not in the forecast yet: no cash-sheet row in the last 90 days is tagged for {opexKeys.has("rent")||opexKeys.has("utilities")?"it":"them"}. Tag the payment's row on the Cash Position with 🔗 → “No bill: Rent” or “No bill: Utilities” and it is forecast every month from then on.
+          🏢 Rent is not in the forecast: no cash-sheet payment or cheque in the last 90 days is typed “Rent” or worded “Rental payment” / “Office rent”. Set the Type of the rent payment's row on the Cash Position to “Rent” and it is forecast every month from then on.
         </div>
       )}
       {commit.stale.n>0&&(
@@ -4639,7 +4681,9 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
         onChanged={patch=>{upPayables(ps=>ps.map(x=>x.id===editId?{...x,...patch}:x));setPayForm(f=>({...f,...patch}));}}/>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
         <Fld label="Amount (₱)" required><Inp type="number" value={payForm.amount} onChange={e=>setPayForm(p=>({...p,amount:e.target.value}))} placeholder="0"/></Fld>
-        <Fld label="Already Paid (₱)"><Inp type="number" value={payForm.paidAmount} onChange={e=>setPayForm(p=>({...p,paidAmount:e.target.value}))} placeholder="0"/></Fld>
+        {canonRole(role)==="Manager"
+          ?<Fld label="Already Paid (₱) · Manager only"><Inp type="number" value={payForm.paidAmount} onChange={e=>setPayForm(p=>({...p,paidAmount:e.target.value}))} placeholder="0"/></Fld>
+          :<Fld label="Already Paid (₱)"><div style={{fontSize:".78rem",color:"#64748b",padding:"8px 0"}}>{fmtPHP(Number(payForm.paidAmount)||0)} · record payments with Pay / Mark paid</div></Fld>}
       </div>
       <Fld label="Due Date" required>
         <Inp type="date" value={payForm.dueDate||""} onChange={e=>setPayForm(p=>({...p,dueDate:e.target.value}))}/>
@@ -4977,7 +5021,7 @@ export default function App(){
             }
             const _exps=data.exps!=null?data.exps.map(e=>{const dt=e.date?new Date(e.date):null;return{...e,dealId:e.deal_id,projectId:e.deal_id||null,receiptNo:e.receipt_no,bankAccount:e.bank_account||"",expDate:e.date||null,poRef:e.po_ref||"",note:e.note||e.description||"",accountCode:e.account_code||"",month:e.month!=null?e.month:(dt?dt.getMonth():new Date().getMonth()),year:e.year||(dt?dt.getFullYear():new Date().getFullYear())};}) : null;
             if(_exps!=null){setExps(prev=>mlo(_exps,prev));idbE.push([KEYS.expenses,_exps]);}
-            const _prs=data.prs?.length?data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",fromMrId:p.from_mr_id||null,prfLineId:p.prf_line_id||null,mbLineKey:p.mb_line_key||null,createdAt:p.created_at||p.createdAt,urgency:p.urgency||"Normal",approvedAt:p.approved_at||null,deliveryHistory:p.delivery_history?(() => { try { return JSON.parse(p.delivery_history); } catch(e) { return []; } })():undefined,acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""})):null;
+            const _prs=data.prs?.length?data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",fromMrId:p.from_mr_id||null,prfLineId:p.prf_line_id||null,mbLineKey:p.mb_line_key||null,createdAt:p.created_at||p.createdAt,urgency:p.urgency||"Normal",approvedAt:p.approved_at||null,deliveryHistory:p.delivery_history?parseDeliveryHistory(p.delivery_history):undefined,acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""})):null;
             if(_prs){setPrs(prev=>{const sbIds=new Set(_prs.map(p=>p.id));const localOnly=prev.filter(p=>!sbIds.has(p.id));return localOnly.length?[..._prs,...localOnly]:_prs;});idbE.push([KEYS.prs,_prs]);}
             const _mreqs=data.mreqs?.length?data.mreqs.map(m=>({...m,dealId:m.deal_id,projectId:m.deal_id,itemName:m.item||"",estimatedCost:Number(m.estimated_cost)||0,estUnitCost:Number(m.estimated_cost)||0,submittedBy:m.submitted_by,requestedBy:m.submitted_by||"",statusChangedAt:m.status_changed_at,urgency:m.urgency||"Normal"})):null;
             if(_mreqs){setMreqs(prev=>mlo(_mreqs,prev));idbE.push([KEYS.mreqs,_mreqs]);}
@@ -5571,7 +5615,9 @@ export default function App(){
     ...(r.dpOverrideReason?{dp_override_reason:r.dpOverrideReason}:{}),
     urgency:r.urgency||"Normal",
     approved_at:r.approvedAt||null,
-    delivery_history:r.deliveryHistory?JSON.stringify(r.deliveryHistory):null,
+    // Sent as a jsonb array, not a JSON string: a stringified history made the
+    // receiving RPCs append to a string, and the app then lost those receipts.
+    delivery_history:r.deliveryHistory?parseDeliveryHistory(r.deliveryHistory):null,
     acct_status:r.acctStatus||"", acct_notes:r.acctNotes||"",
     acct_checked_by:r.acctCheckedBy||"", acct_checked_at:r.acctCheckedAt||null,
     payment_bank:r.paymentBank||"", payment_ref:r.paymentRef||"",
@@ -6719,7 +6765,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           requestedBy:rec.requested_by||rec.created_by||"",approvedBy:rec.approved_by||"",
           projectName:rec.project_name||"",fromMrId:rec.from_mr_id||null,prfLineId:rec.prf_line_id||null,mbLineKey:rec.mb_line_key||null,createdAt:rec.created_at||rec.createdAt,urgency:rec.urgency||"Normal",
           approvedAt:rec.approved_at||null,
-          deliveryHistory:rec.delivery_history?(()=>{try{return JSON.parse(rec.delivery_history);}catch(e){return [];}})():undefined,
+          deliveryHistory:rec.delivery_history?parseDeliveryHistory(rec.delivery_history):undefined,
           acctStatus:rec.acct_status||"",acctNotes:rec.acct_notes||"",acctCheckedBy:rec.acct_checked_by||"",
           acctCheckedAt:rec.acct_checked_at||"",paymentBank:rec.payment_bank||"",paymentRef:rec.payment_ref||"",
           paymentOrderedBy:rec.payment_ordered_by||"",paymentOrderedAt:rec.payment_ordered_at||"",
@@ -8101,7 +8147,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     const msg=`📌 <b>Project Stage Updated</b>\nClient: <b>${deal.client}</b>${deal.ceNo?`\nCE: ${deal.ceNo}`:""}${deal.contact?`\nProject: ${deal.contact}`:""}\nStage: ${st}\nBy: ${session?.name}${note?`\n\n${note}`:""}`;
     ["sales","ops","management"].forEach(ch=>sendTelegramNotification(ch,msg));
     if(st==="12 · Close-Out"){
-      const finMsg=`💰 <b>Final Billing Ready</b>\nProject: <b>${deal.contact||deal.client}</b>${deal.ceNo?`\nCE: ${deal.ceNo}`:""}\nClient: ${deal.client}\nContract Value: ₱${Number(deal.value||0).toLocaleString("en-PH")}\n\nThis project has moved to Close-Out. Please issue the final invoice.\n\n— ${session?.name}`;
+      const finMsg=`💰 <b>Final Billing Ready</b>\nProject: <b>${deal.contact||deal.client}</b>${deal.ceNo?`\nCE: ${deal.ceNo}`:""}\nClient: ${deal.client}\nContract Value: ₱${Number(deal.value||0).toLocaleString("en-PH")}${opts.finNote?`\n${opts.finNote}`:""}\n\nThis project has moved to Close-Out. Please issue the final invoice.\n\n— ${session?.name}`;
       ["sales","finance"].forEach(ch=>sendTelegramNotification(ch,finMsg));
     }
     return true;
@@ -9990,7 +10036,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       if(!ok) return;
     }
     const amount=Number(data.amount);
-    const paidAmount=Number(data.paidAmount)||0;
+    // "Already Paid" marks a bill paid with no payment record (no date, bank or
+    // check no.) and skips approval, the supplier-docs gate and the subcon
+    // certified-% cap, which all sit on payable_payments. Only a Manager may set
+    // it (audit 2026-11-29); anyone else keeps the bill's current paid figure.
+    const prevPaid=editPayId?(Number(payables.find(p=>p.id===editPayId)?.paidAmount)||0):0;
+    const paidAmount=canonRole(role)==="Manager"?(Number(data.paidAmount)||0):prevPaid;
     // Derive status from what's actually been paid so a manually entered payable
     // with a partial prior payment shows correctly, just like the finance ERP.
     const derived=paidAmount<=0?"Unpaid":paidAmount>=amount?"Paid":"Partial";
@@ -10152,6 +10203,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       // Approval gate — enforced here for every pay surface, and again by the DB guard.
       // Subcon: paid only up to the PM-certified % (payable_payments_subcon_gate).
       if(payIsSubcon(p)&&e.kind!=="Retention release"){
+        // Retention is held only by the full payment form (openPayModal). Cash Out ›
+        // Pay bills, "Mark paid together" and the Payment Run paid subcon bills in
+        // full with nothing held (audit 2026-11-29), so they are refused here.
+        if(!e.withRetention&&payableRetentionPct(p,swos).pct>0){toastEmit(`${p.vendor||"This subcontractor"}${p.apNumber?` (${p.apNumber})`:""} has retention on its Work Order. Pay it from Finance › Bills › To pay › Mark paid, which holds the retention.`,"error",9000);return false;}
         const wo=(swos||[]).find(w=>w.woNumber&&w.woNumber===p.poNumber);
         const certPct=subconCertified(p)?(Number(p.verificationPct)||0):0;
         const dpPct=Number(wo?.contractAmount)>0?subconDpAllowPct(wo):0;
@@ -16640,7 +16695,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                     </div>
                     <div style={{display:"flex",gap:10,marginTop:14}}>
                       <Btn full variant="green" disabled={invalid} onClick={async()=>{if(invalid)return;
-                        const ok=await recordPayments([{payableId:p.id,amount:cash,retentionAmount:retention,kind:release?"Retention release":"Payment"}],{date:payPayDate,method:payPayMethod,bank:payPayBank,ref:payPayRef,note:sub&&!release&&payPayDP?"Downpayment (no retention)":""});
+                        const ok=await recordPayments([{payableId:p.id,amount:cash,retentionAmount:retention,kind:release?"Retention release":"Payment",withRetention:true}],{date:payPayDate,method:payPayMethod,bank:payPayBank,ref:payPayRef,note:sub&&!release&&payPayDP?"Downpayment (no retention)":""});
                         if(ok) close();}}>{release?"Release Retention":"Record Payment"}</Btn>
                       <Btn variant="ghost" onClick={close}>Cancel</Btn>
                     </div>
@@ -21847,7 +21902,25 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
   const[profileForm, setProfileForm]=useState({});
   const[,forceUpdate]              = useState(0);
   const fp2=(k,v)=>setProfileForm(p=>({...p,[k]:v}));
+  // Credit terms in the profile modal (Paulo, 2026-11-28): the real terms that skip the
+  // down-payment rule (client_credit_terms through set_client_credit_terms; Manager only,
+  // reason required, logged, Telegram). Matched case-insensitively on the client name.
+  const[ctDays,setCtDays]=useState("30");
+  const[ctReason,setCtReason]=useState("");
+  const[ctBusy,setCtBusy]=useState(false);
+  const termsOf=name=>(creditTerms||[]).find(r=>String(r.client_name||"").trim().toLowerCase()===String(name||"").trim().toLowerCase())||null;
+  const saveTerms=async(on)=>{
+    if(!profileModal||!onCreditTerms||ctBusy) return;
+    const days=Math.round(Number(ctDays));
+    if(on&&!(days>=1&&days<=365)){alert("Credit terms must be 1 to 365 days.");return;}
+    setCtBusy(true);
+    const cur=termsOf(profileModal);
+    const ok=await onCreditTerms(cur?cur.client_name:profileModal,on,on?days:(cur?.days||30),ctReason);
+    setCtBusy(false);
+    if(ok) setCtReason("");
+  };
   const openProfile=(name)=>{
+    {const cur=termsOf(name);setCtDays(String(cur&&cur.active?cur.days:30));setCtReason("");}
     setProfileForm({...({parentGroup:"",contactPerson:"",email:"",phone:"",mobile:"",website:"",billingAddress:"",city:"",province:"",zipCode:"",country:"Philippines",tin:"",paymentTerms:"Due on receipt",notes:""}),...((clientProfiles||{})[name]||{})});
     setProfileModal(name);
   };
@@ -21904,7 +21977,7 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
           <button type="button" onClick={()=>setCtOpen(v=>!v)} aria-expanded={ctOpen} style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",fontSize:".82rem",fontWeight:700,color:"#0f172a"}}>
             {ctOpen?"▾":"▸"} Clients on credit terms ({on.length})
           </button>
-          <div style={{fontSize:".72rem",color:"#64748b",marginTop:2}}>Their projects do not wait for a down payment before POs and Work Orders. A Manager puts a client on terms from a blocked PO or Work Order.</div>
+          <div style={{fontSize:".72rem",color:"#64748b",marginTop:2}}>Their projects do not wait for a down payment before POs and Work Orders. A Manager sets or changes the days in the client profile (Credit terms), or from a blocked PO or Work Order.</div>
           {ctOpen&&(on.length===0?<div style={{fontSize:".76rem",color:"#94a3b8",marginTop:8}}>None yet.</div>:
             <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:8}}>
               {on.map(r=>(
@@ -22238,7 +22311,7 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
               <div style={{fontWeight:700,fontSize:".8rem",color:"#475569",marginBottom:10}}>🏢 Business Details</div>
               <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
                 <Fld label="Client TIN"><Inp value={profileForm.tin||""} onChange={e=>fp2("tin",e.target.value)} placeholder="000-000-000-000"/></Fld>
-                <Fld label="Payment Terms">
+                <Fld label="Invoice terms (note only)" hint="Printed for reference. It does not change the down-payment rule: that is Credit terms below.">
                   <Sel value={profileForm.paymentTerms||"Due on receipt"} onChange={e=>fp2("paymentTerms",e.target.value)}>
                     <option>Due on receipt</option>
                     <option>Net 15</option>
@@ -22250,6 +22323,24 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
                 <div style={{gridColumn:"1/-1"}}><Fld label="Notes"><Inp rows={2} value={profileForm.notes||""} onChange={e=>fp2("notes",e.target.value)} placeholder="Special billing instructions, key contacts…"/></Fld></div>
               </div>
             </div>
+
+            {/* Credit terms: the setting the down-payment rule reads (client_credit_terms). */}
+            {(()=>{const cur=termsOf(profileModal);const on=!!(cur&&cur.active);const mgr=canonRole(role)==="Manager";const rOk=ctReason.trim().length>=5;return(
+            <div style={{background:on?"#f0fdf4":"#f8fafc",borderRadius:10,padding:"14px 16px",marginBottom:16,border:"1px solid "+(on?"#bbf7d0":"#e2e8f0")}}>
+              <div style={{fontWeight:700,fontSize:".8rem",color:"#475569",marginBottom:6}}>{"🧾 Credit terms (down-payment rule)"}</div>
+              <div style={{fontSize:".78rem",color:on?"#166534":"#475569",marginBottom:8}}>
+                {on?<><b>{"On, "+cur.days+" days."}</b>{" POs and Work Orders on this client’s projects don’t wait for a down payment. "}<span style={{color:"#64748b"}}>{"Set by "+(cur.set_by||"?")+" on "+String(cur.set_at||"").slice(0,10)+": "+(cur.reason||"")}</span></>
+                   :"Off. This client’s projects need a down payment (or a reason from whoever issues) before POs and Work Orders."}
+              </div>
+              {mgr&&onCreditTerms?(
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"flex-end"}}>
+                  <div style={{width:110}}><Fld label="Days"><Inp type="number" min="1" max="365" value={ctDays} onChange={e=>setCtDays(e.target.value)}/></Fld></div>
+                  <div style={{flex:"1 1 220px",minWidth:0}}><Fld label="Reason (logged, sent to management)"><Inp value={ctReason} onChange={e=>setCtReason(e.target.value)} placeholder="e.g. Pays on its PO, 30 days after invoice"/></Fld></div>
+                  <button type="button" disabled={ctBusy||!rOk} onClick={()=>saveTerms(true)} style={{background:rOk?"#15803d":"#86efac",border:"none",borderRadius:8,padding:"9px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:"#fff",cursor:rOk?"pointer":"not-allowed"}}>{ctBusy?"Saving…":on?"Change days":"Put on credit terms"}</button>
+                  {on&&<button type="button" disabled={ctBusy||!rOk} onClick={()=>saveTerms(false)} style={{background:"#fff",border:"1.5px solid #fecaca",borderRadius:8,padding:"8px 12px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:"#b91c1c",cursor:rOk?"pointer":"not-allowed"}}>Remove</button>}
+                </div>
+              ):<div style={{fontSize:".74rem",color:"#94a3b8"}}>Only a Manager changes credit terms.</div>}
+            </div>);})()}
 
             <div style={{display:"flex",gap:10}}>
               {CLIENT_PROFILE_EDITORS.includes(role)?(
@@ -23626,14 +23717,14 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
   };
   // 🖨 WO: the PDF (ordersPdf.js) in a new tab. Plain "how you get paid"
   // (down payment, certified progress, retention), both GMD signatures, the
-  // project as code + site only, and a "not yet issued" stamp until it is.
+  // client + project in the details strip, and a "not yet issued" stamp until it is.
   const printWO=w=>{
     const deal=(deals||wonDeals||[]).find(d=>d.id===w.projectId)||(wonDeals||[]).find(d=>d.id===w.projectId);
     const contract=n(w.contractAmount),dpPct=Number(w.dpPct)||0,retPct=n(w.retentionPct);
     const issued=WO_COMMITTED_STATUSES.includes(w.status);
     const model={
       woNo:w.woNumber||"—",woDate:w.woDate||"",subcon:w.subcontractor||"—",status:w.status||"Draft",issued,
-      forLabel:orderForLabel(deal,jos,w.projectId),workType:w.specialty||"—",
+      forLabel:orderForLabel(deal,jos,w.projectId),project:orderProject(deal,jos,w.projectId),workType:w.specialty||"—",
       schedule:[w.startDate,w.targetEndDate].some(Boolean)?`${w.startDate||"?"} to ${w.targetEndDate||"?"}`:"—",
       scope:w.scopeOfWork||"",notes:w.notes||"",
       contract,dpPct,dpAmt:Math.round(contract*dpPct)/100,retPct,retAmt:woRetentionAmt(w),
@@ -24338,6 +24429,16 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     finally{setCcBusy(false);}
   };
   const activeDeals=React.useMemo(()=>(allDeals||wonDeals||[]).filter(d=>!isLostStage(d.stage)),[allDeals,wonDeals]);
+  // Projects a PO line may be charged to: awarded projects (or a sub-project of
+  // one), cost centers and internal GMD jobs. Pipeline deals and mother POs
+  // (standby umbrellas, which earn ₱0; their sub-projects carry the cost) are
+  // left out: on 2026-11-28, 6 POs sat on Trilliant CE-2026-1103 (Did Not Win;
+  // the work was CE-2026-060) and the cancelled Erbe umbrella CE-2026-1431
+  // (the job became CE-2026-1453). A line already on another project keeps it
+  // in its own list (labelled) so an edit never drops the link silently.
+  const poPickDeals=React.useMemo(()=>{const all=allDeals||wonDeals||[];return activeDeals.filter(d=>d.isCostCenter||/^gmd productions/i.test(d.client||"")||(!d.standbyPO&&dealDpAwarded(d,all)));},[activeDeals,allDeals,wonDeals]);
+  const poPickOpts=sel=>{const cur=sel&&!poPickDeals.some(d=>d.id===sel)&&(allDeals||wonDeals||[]).find(d=>d.id===sel);return [...(cur?[{...cur,_notPickable:true}]:[]),...poPickDeals];};
+  const poPickLabel=d=>projDisplayName(d)+(d._notPickable?` — ${d.standbyPO?"mother PO":(d.stage||"").replace(/^\d+ · /,"")}, not awarded: pick the project`:"");
   // A PO line's project label comes from its deal (store name · CE no.), not the
   // stored project_name: 93% of lines carry only the client name, so a client's
   // projects (Yobo SM North Edsa, Yobo SM Nuvali) merged into one unsearchable row.
@@ -24522,9 +24623,9 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
         const unitPrice=Number(i.actUnitCost)||Number(i.estUnitCost)||0,qty=Number(i.qty)||0;
         const deal=i.projectId==="__gmd_stocks__"?null:allProjDeals.find(d=>d.id===(i.projectId||i.dealId));
         return{item:i.itemName||"—",note:i.description&&i.description!==i.itemName?i.description:"",qty:String(qty),unit:i.unit||"",unitPrice,amount:unitPrice*qty,
-          forLabel:orderForLabel(deal,jos,i.projectId)};
+          forLabel:orderForLabel(deal,jos,i.projectId),project:orderProject(deal,jos,i.projectId)};
       }),
-      termsLines:((items[0]?.termsText||"").trim()||PO_TERMS_DEFAULT).split("\n").map(x=>x.trim()).filter(Boolean),
+      termsLines:poTermsWithNoDirectDealing(((items[0]?.termsText||"").trim()||PO_TERMS_DEFAULT).split("\n").map(x=>x.trim()).filter(Boolean)),
     };
     openPdfTabShared(async()=>{const {buildPoPdf}=await import("./views/ordersPdf");return buildPoPdf(model);},`PO ${poNo}`,toastEmit);
   };
@@ -24632,7 +24733,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
       sendTelegramNotification("management",poMsg);
       if(effStatus==="Pending Approval"){
         const tot=poLinesTotal(poItems.map(i=>({qty:i.qty,estUnitCost:i.estUnitCost})));
-        sendTelegramNotification("financialcontrol",`🧾 <b>PO ${poNo} needs approval</b> · ₱${Math.round(tot).toLocaleString("en-PH")}\n${PO_TIERS_ON&&tot>=250000?"₱250,000 and above: Paulo, Mar or Arrius approves.":tot>150000?(PO_TIERS_ON?"₱150,000 to ₱250,000: Paolo Gomez approves.":"Above ₱150,000: Paolo Gomez approves."):PO_TIERS_ON&&tot<=150000?"Up to ₱150,000: Marian (her team's POs) or Cost Control approves.":"Cost Control approves (up to ₱150,000)."}\nSupplier: ${poSupplier} · Project: ${projects}`);
+        sendTelegramNotification("financialcontrol",`🧾 <b>PO ${poNo} needs approval</b> · ₱${Math.round(tot).toLocaleString("en-PH")}\n${PO_TIERS_ON&&tot>=250000?"₱250,000 and above: Paulo, Mar or Arrius approves.":tot>150000?(PO_TIERS_ON?"₱150,000 to ₱250,000: Paolo Gomez approves.":"Above ₱150,000: Paolo Gomez approves."):PO_TIERS_ON&&tot<=150000?"Up to ₱150,000: Cost Control (Ardrin, Rodney) approves.":"Cost Control approves (up to ₱150,000)."}\nSupplier: ${poSupplier} · Project: ${projects}`);
       }
       toastEmit&&toastEmit(`PO ${poNo} saved — ${poItems.length} item${poItems.length>1?"s":""}`,"success");
     }
@@ -24750,7 +24851,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
               <ProjectSelect value={editForm.projectId} onChange={e=>{const v=e.target.value;if(v==="__gmd_stocks__"){ef("projectId","__gmd_stocks__");ef("projectName","GMD Stocks");return;}const d=activeDeals.find(x=>x.id===v);ef("projectId",v);ef("projectName",projDisplayName(d));}}>
                 <option value="">— Select Project —</option>
                 <option value="__gmd_stocks__">GMD Stocks</option>
-                {activeDeals.map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}</option>)}
+                {poPickOpts(editForm.projectId).map(d=><option key={d.id} value={d.id}>{poPickLabel(d)}</option>)}
               </ProjectSelect>
             </Fld>
             <Fld label="Budget Category">
@@ -24885,7 +24986,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                     <Fld label="Project" required>
                       {/* Pick from the list only: a typed name that matched no project used
                           to save the line with no project link (34 POs, ₱1.18M, 2026-11-11). */}
-                      <ProjectSelect value={item.projectId&&(item.projectId==="__gmd_stocks__"||activeDeals.some(d=>d.id===item.projectId))?item.projectId:""}
+                      <ProjectSelect value={item.projectId&&(item.projectId==="__gmd_stocks__"||poPickOpts(item.projectId).some(d=>d.id===item.projectId))?item.projectId:""}
                         onChange={e=>{
                           const v=e.target.value;
                           if(v==="__gmd_stocks__"){updatePoItem(item._id,"projectName","GMD Stocks");updatePoItem(item._id,"projectId","__gmd_stocks__");return;}
@@ -24895,7 +24996,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                         }}>
                         <option value="">— Select project —</option>
                         <option value="__gmd_stocks__">GMD Stocks</option>
-                        {activeDeals.map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}</option>)}
+                        {poPickOpts(item.projectId).map(d=><option key={d.id} value={d.id}>{poPickLabel(d)}</option>)}
                       </ProjectSelect>
                       {item.projectName&&item.projectId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.projectId)&&item.projectId!=="__gmd_stocks__"&&(
                         <div style={{fontSize:".67rem",color:"#c2410c",marginTop:3}}>⚠ “{item.projectName}” isn't linked to a project in FabHub. Pick the project from the list.</div>
@@ -27003,22 +27104,27 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
     // Billing ≠ Contract: the VAT-ex schedule differs from the contract (as
     // billing_contract_gaps() checks), or the milestones' receipt type (VAT /
     // non-VAT) makes what the client is billed differ from the contract.
-    const vatMismatch=active.length>0&&contract>0&&Math.abs(contract-total)>1&&Math.abs(contractGap)<=1;
+    const dealRt=d.receiptType||"OR";
+    const rtDiffers=active.some(m=>(m.receiptType??m.receipt_type??dealRt)!==dealRt);
+    const vatMismatch=rtDiffers&&active.length>0&&contract>0&&Math.abs(contract-total)>1&&Math.abs(contractGap)<=1;
     const gapOff=Math.abs(contractGap)>1||vatMismatch;
     // Done: the whole contract is invoiced and collected and nothing needs fixing.
     // The default "Open" view hides these; the "Done" filter lists them.
+    // Done on site (Close-Out / Completed) but contract still to invoice:
+    // Finance sends the final billing. Counts under Needs action.
+    const billFinal=["12 · Close-Out","14 · Completed"].includes(d.stage)&&notInvoiced>0;
     const done=fullyPaid&&!gapOff&&!hasOverdue&&!hasUnsent;
-    return{d,done,vatMismatch,contract,invoiced,dueNow,ewtPaid,notInvoiced,noMilestone,draftsReady,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odBalance,odCount:odMs.length,ageKeys,hasUnsent,fullyPaid,toBill,milestoneCount:ms.length,contractGap,gapOff};
+    return{d,done,billFinal,vatMismatch,contract,invoiced,dueNow,ewtPaid,notInvoiced,noMilestone,draftsReady,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odBalance,odCount:odMs.length,ageKeys,hasUnsent,fullyPaid,toBill,milestoneCount:ms.length,contractGap,gapOff};
   });
   // Count of awarded projects with no billing set up yet — hidden by default.
   const notBilledCount=_allSummaries.filter(s=>s.milestoneCount===0).length;
   const gapCount=_allSummaries.filter(s=>s.gapOff).length;
   const doneCount=_allSummaries.filter(s=>s.done&&s.milestoneCount>0).length;
   const openCount=_allSummaries.filter(s=>!s.done&&s.milestoneCount>0).length;
-  const projectSummaries=_allSummaries.filter(({d,done,total,collected,balance,dueNow,notInvoiced,hasOverdue,ageKeys,hasUnsent,fullyPaid,milestoneCount,gapOff})=>{
+  const projectSummaries=_allSummaries.filter(({d,done,billFinal,total,collected,balance,dueNow,notInvoiced,hasOverdue,ageKeys,hasUnsent,fullyPaid,milestoneCount,gapOff})=>{
     const q=billingSearch.toLowerCase();
     const matchSearch=!q||(d.client||"").toLowerCase().includes(q)||(d.ceNo||"").toLowerCase().includes(q)||(d.contact||"").toLowerCase().includes(q);
-    const matchFilter=billingFilter==="all"||(billingFilter==="open"&&!done)||(billingFilter==="done"&&done)||(billingFilter==="action"&&(hasOverdue||hasUnsent||gapOff))||(billingFilter==="outstanding"&&dueNow>0)||(billingFilter==="paid"&&done)||(billingFilter==="overdue"&&hasOverdue)||(billingFilter.startsWith("age:")&&ageKeys.has(billingFilter.slice(4)))||(billingFilter==="unsent"&&hasUnsent)||(billingFilter==="collected"&&collected>0)||(billingFilter==="uncollected"&&total>0&&collected===0)||(billingFilter==="gap"&&gapOff)||(billingFilter==="toinvoice"&&notInvoiced>0)||(billingFilter==="notbilled"&&milestoneCount===0);
+    const matchFilter=billingFilter==="all"||(billingFilter==="open"&&!done)||(billingFilter==="done"&&done)||(billingFilter==="action"&&(hasOverdue||hasUnsent||gapOff||billFinal))||(billingFilter==="outstanding"&&dueNow>0)||(billingFilter==="paid"&&done)||(billingFilter==="overdue"&&hasOverdue)||(billingFilter.startsWith("age:")&&ageKeys.has(billingFilter.slice(4)))||(billingFilter==="unsent"&&hasUnsent)||(billingFilter==="collected"&&collected>0)||(billingFilter==="uncollected"&&total>0&&collected===0)||(billingFilter==="gap"&&gapOff)||(billingFilter==="toinvoice"&&notInvoiced>0)||(billingFilter==="notbilled"&&milestoneCount===0);
     // Hide "Not billed" (0-milestone) projects unless the toggle is on or the user is searching.
     const matchNotBilled=milestoneCount>0||showNotBilled||!!q||billingFilter==="notbilled"||billingFilter==="toinvoice";
     return matchSearch&&matchFilter&&matchNotBilled;
@@ -27093,7 +27199,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
       billingRows.push({clientHead:true,contract:sumAll("contract"),invoiced:sum("invoiced"),dueNow:sum("dueNow"),ewtPaid:sum("ewtPaid"),notInvoiced:sumAll("notInvoiced"),noMilestone:sumAll("noMilestone"),draftsReady:sum("draftsReady"),noSchedCount:withHidden.filter(x=>x.milestoneCount===0&&x.contract>0).length,key,name,soaClient:gs[0].parent.d.client,projects:gs.length,addenda:gs.reduce((t,g)=>t+g.kids.length,0),
         grossBase:sum("grossBase"),vat:sum("vat"),total:sum("total"),collected:sum("collected"),balance:sum("balance"),
         hasOverdue:all.some(x=>x.hasOverdue),maxOverdue:all.reduce((t,x)=>Math.max(t,x.maxOverdue||0),0),odCount:all.reduce((t,x)=>t+(x.odCount||0),0),
-        hasUnsent:all.some(x=>x.hasUnsent),gapOff:all.some(x=>x.gapOff),
+        hasUnsent:all.some(x=>x.hasUnsent),gapOff:all.some(x=>x.gapOff),billFinal:all.some(x=>x.billFinal),
         fullyPaid:all.some(x=>x.total>0)&&all.every(x=>x.total===0||x.fullyPaid),latest:gs.reduce((t,g)=>{const v=_gLatest(g);return v>t?v:t;},""),open});
       if(open) gs.forEach(g=>_pushGroup(g,billingRows));
     });
@@ -27399,7 +27505,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",position:"relative"}}>
             {MAIN.map(([v,l])=>(
               <button key={v} onClick={()=>setBillingFilter(v)} style={chip(billingFilter===v)}
-                title={v==="action"?"Overdue invoices, Drafts past their bill-on date, or billing that doesn't add up to the contract":undefined}>{l}</button>
+                title={v==="action"?"Overdue invoices, Drafts past their bill-on date, billing that doesn't add up to the contract, or projects done on site but not fully invoiced":undefined}>{l}</button>
             ))}
             {moreOn&&<button onClick={()=>setBillingFilter("open")} title="Clear this filter" style={chip(true)}>{moreOn[1]} ✕</button>}
             {billingFilter.startsWith("age:")&&(
@@ -27473,6 +27579,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
               <span style={{display:"inline-flex",gap:4,flexWrap:"wrap"}}>
                 {r.hasOverdue&&<span title={`${r.odCount} overdue invoice${r.odCount===1?"":"s"}, oldest ${r.maxOverdue} days`} style={{fontSize:".66rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>📞 {r.maxOverdue}d overdue</span>}
                 {r.hasUnsent&&<span style={{fontSize:".66rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
+                {r.billFinal&&<span title="A project is done on site but not fully invoiced. Open the client to see which." style={{fontSize:".66rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
                 {r.gapOff&&<span title="A project's billing milestones don't add up to its contract. Open the client to see which." style={{fontSize:".66rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
                 {r.fullyPaid&&<span style={{fontSize:".66rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
               </span>
@@ -27539,11 +27646,12 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
               </div>
             );
           }
-          const {d,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odCount,hasUnsent,fullyPaid,toBill,milestoneCount,groupOverdue,childOf,addendumCount,contractGap,gapOff}=row;
+          const {d,billFinal,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odCount,hasUnsent,fullyPaid,toBill,milestoneCount,groupOverdue,childOf,addendumCount,contractGap,gapOff}=row;
           const statusBadge=(
             <>
               {hasOverdue&&<span style={{fontSize:".68rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Overdue</span>}
               {gapOff&&<span title={row.vatMismatch?`The milestones' receipt type (VAT / non-VAT) doesn't match the project's: the client is billed ${fmt(total)} against a ${fmt(row.contract)} contract. Open the project to fix.`:`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`} style={{fontSize:".68rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
+              {billFinal&&<span title="The project is done (Close-Out / Completed) but part of the contract isn't invoiced yet. Send the final billing." style={{fontSize:".68rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
               {hasUnsent&&<span title="A Draft milestone is past its due date and hasn't been sent" style={{fontSize:".68rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
               {fullyPaid&&<span style={{fontSize:".68rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
               {!hasOverdue&&!hasUnsent&&!fullyPaid&&milestoneCount>0&&<span style={{fontSize:".68rem",background:"#eff6ff",color:"#3b82f6",border:"1px solid #93c5fd",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Active</span>}
@@ -27749,18 +27857,23 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             // Change-order milestones on this project that duplicate an addendum
             // billed on its own project, or whose change order no longer exists.
             const coIssues=findAddendumDoubleBilling({dealId:selDeal,billings,deals,addenda});
+            // VAT-inclusive amounts saved as AR on an OR deal: one diagnosis instead
+            // of "Billing ≠ Contract" + "Receipt-type mismatch" pointing two ways.
+            const vatFix=isMotherPO(deal)?null:vatIncSavedAsAr(deal,billings);
+            const ctTax=calcTax(n(deal?.value),deal?.receiptType||"OR",false);
             return(
               <>
               <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr 1fr":"repeat(4,1fr)",gap:10,marginBottom:overBilled||underBilled?10:16}}>
                 {[
-                  {l:"Contract Value",v:fmt(deal?.value||0),    c:"#0f172a"},
+                  {l:ctTax.vat>0?"Contract (VAT-inc)":"Contract Value",v:fmt(ctTax.gross),c:"#0f172a",sub:ctTax.vat>0?`${fmt(ctTax.base)} + 12% VAT`:null},
                   {l:"Invoiced (amount due)",v:fmt(billedNet),  c:"#3b82f6"},
                   {l:"Collected",     v:fmt(collected),          c:"#059669"},
                   {l:"Outstanding",   v:fmt(arS.outstanding),    c:arS.outstanding>0.005?"#ef4444":"#059669"},
-                ].map(({l,v,c})=>(
+                ].map(({l,v,c,sub})=>(
                   <div key={l} style={{textAlign:"center",padding:"10px",background:"#f8fafc",borderRadius:8}}>
                     <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.1rem",color:c}}>{v}</div>
                     <div style={{fontSize:".62rem",color:"#94a3b8",textTransform:"uppercase",letterSpacing:".8px",marginTop:3}}>{l}</div>
+                    {sub&&<div style={{fontSize:".62rem",color:"#94a3b8",marginTop:2}}>{sub}</div>}
                   </div>
                 ))}
               </div>
@@ -27779,7 +27892,26 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                   </span>
                 </div>
               ))}
-              {(overBilled||underBilled)&&(()=>{
+              {vatFix&&(()=>{
+                const isMgr=canonRole(role)==="Manager";
+                const doFix=async()=>{
+                  if(!(await uiConfirm(`Restate ${vatFix.rows.length} milestone${vatFix.rows.length>1?"s":""} as OR (VAT) with the amount net of VAT?\n\n${vatFix.rows.map(r=>`${r.label}: ${fmt(r.from)} AR → ${fmt(r.to)} + 12% VAT`).join("\n")}\n\nDo this only if the invoices the client received showed 12% VAT. Payments are not changed.`))) return;
+                  vatFix.rows.forEach(r=>updateMilestone(r.id,{amount:r.to,receiptType:"OR"}));
+                  toastEmit(`Restated as OR: billing now ${fmt(vatFix.after)} vs contract ${fmt(vatFix.contract)}.`,"success");
+                };
+                return(
+                <div style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:10,padding:"10px 14px",marginBottom:16,fontSize:".8rem",color:"#b91c1c"}}>
+                  <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+                    <span style={{fontSize:"1rem"}}>⚠️</span>
+                    <strong style={{flex:1,minWidth:200}}>VAT entered twice: {vatFix.rows.map(r=>r.label).join(", ")} {vatFix.rows.length>1?"carry":"carries"} VAT-inclusive amounts but {vatFix.rows.length>1?"are":"is"} set to AR (no VAT) on a VAT (OR) project.</strong>
+                    {isMgr&&<button onClick={doFix} style={{background:"#1d4ed8",color:"#fff",border:"none",borderRadius:8,padding:"6px 12px",fontFamily:"inherit",fontSize:".75rem",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Restate as OR (÷ 1.12)</button>}
+                  </div>
+                  <div style={{marginTop:6,lineHeight:1.5}}>
+                    The price didn't go up: {fmt(vatFix.before)} is the contract plus 12% VAT. As OR at {vatFix.rows.map(r=>fmt(r.to)).join(" + ")} the schedule is {fmt(vatFix.after)} vs contract {fmt(vatFix.contract)}{Math.abs(vatFix.gap)>0.5?` (${fmt(Math.abs(vatFix.gap))} ${vatFix.gap<0?"under":"over"})`:""}, and what the client paid still covers it. {isMgr?"Check the client's copy shows 12% VAT, then restate.":"A Manager restates it (sent invoices are Manager-only)."}
+                  </div>
+                </div>);
+              })()}
+              {!vatFix&&(overBilled||underBilled)&&(()=>{
                 // Billing ≠ Contract (2026-11-24). Before any invoice is sent the
                 // Draft milestones can be rescaled to the contract in one click;
                 // after that the gap is closed with a milestone or a change order.
@@ -27819,11 +27951,11 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           {(()=>{
             const bad=billings.filter(m=>m.dealId===selDeal&&m.status!=="Cancelled"
               &&m.receiptType&&deal?.receiptType&&m.receiptType!==deal.receiptType);
-            if(!bad.length)return null;
+            if(!bad.length||vatIncSavedAsAr(deal,billings))return null;
             return(
               <div style={{marginBottom:12,padding:"10px 14px",background:"#fffbeb",border:"1.5px solid #fcd34d",borderRadius:8,fontSize:".78rem",color:"#92400e"}}>
                 <div style={{fontWeight:700,marginBottom:3}}>⚠️ Receipt-type mismatch</div>
-                {bad.length} milestone{bad.length>1?"s":""} ({bad.map(m=>m.invoiceNo||m.name).join(", ")}) {bad.length>1?"are":"is"} set to <strong>{[...new Set(bad.map(m=>m.receiptType))].join("/")}</strong> but this deal is <strong>{deal.receiptType}</strong>. Printed invoices use the milestone's type, so the invoice and the deal summary can show different tax. Align the deal's receipt type (Edit terms) so new milestones inherit the correct VAT treatment.
+                {bad.length} milestone{bad.length>1?"s":""} ({bad.map(m=>m.invoiceNo||m.name).join(", ")}) {bad.length>1?"are":"is"} set to <strong>{[...new Set(bad.map(m=>m.receiptType))].join("/")}</strong> but this deal is <strong>{deal.receiptType}</strong>. Printed invoices use the milestone's type, so the invoice and the deal summary can show different tax. Fix whichever is wrong: the milestone (edit it) if the client is billed with VAT, or the deal's receipt type (Edit terms) if the whole project is non-VAT.
               </div>
             );
           })()}
@@ -28551,12 +28683,96 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   // global confirm modal → delDeal), it vanishes from wonDeals/completedDeals;
   // fall back to the grid (selDeal above already renders it as unselected).
   useEffect(()=>{if(selDealRaw&&!deal)setSelDeal(null);},[selDealRaw,deal]);
-  const[viewMode,setViewMode]=useState("card");
+  // List is the default (Paulo, 2026-11-28); each viewer's choice is remembered.
+  const[viewMode,setViewModeRaw]=useState(()=>{try{return localStorage.getItem("gmdv5:pc:view")||"list";}catch{return "list";}});
+  const setViewMode=v=>{setViewModeRaw(v);try{localStorage.setItem("gmdv5:pc:view",v);}catch{}};
+  // What's left to bill on a project and its approved addenda, VAT-inclusive
+  // (same rules as the Billing list): contract − invoiced, Drafts ready, and
+  // the part with no milestone yet.
+  const billLeftOf=d=>{
+    const fam=[d,...(deals||[]).filter(k=>k.parentDealId===d.id&&isApprovedAddendumDeal(k))];
+    let con=0,inv=0,sched=0,drafts=0;
+    fam.forEach(x=>{
+      if(!x.standbyPO) con+=calcTax(Number(x.value)||0,x.receiptType||"OR").gross;
+      (billings||[]).filter(m=>m.dealId===x.id&&m.status!=="Cancelled").forEach(m=>{
+        const g=calcTax(Number(m.amount)||0,m.receiptType??m.receipt_type??x.receiptType??"OR").gross;
+        sched+=g; if(m.status!=="Draft"||milestonePaid(m)>0) inv+=g; else drafts++;
+      });
+    });
+    const r=v=>Math.round(v*100)/100;
+    const left=r(con-inv), noMs=r(con-sched);
+    return {left:left>1?left:0,noMs:noMs>1?noMs:0,drafts};
+  };
+  // "Mark as done" = 12 · Close-Out (the "Done" step of the project flow).
+  // changeDealStage keeps every rule (who may, Completed for Manager/Sales only)
+  // and sends Finance the "Final Billing Ready" Telegram, here with what is left
+  // to bill. Billing then shows the project as "Done · bill final".
+  const DONE_STAGE="12 · Close-Out";
+  const markDone=async d=>{
+    const pc=pcards[d.id];
+    const pct=projProgressPct(pc,d);
+    const b=billLeftOf(d);
+    const peso=v=>"₱"+v.toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+    const billLine=b.left>0?`Left to invoice: ${peso(b.left)} (VAT-inclusive)${b.drafts?` · ${b.drafts} Draft${b.drafts===1?"":"s"} ready to send`:""}${b.noMs>0?` · ${peso(b.noMs)} has no billing milestone yet`:""}`:"Nothing left to invoice: the whole contract is billed.";
+    const ok=await uiConfirm(`Mark "${d.contact||d.client}" as done?\n\nIt moves to ${DONE_STAGE} and Finance is told to send the final billing.\n${billLine}${pct<100?`\n\n⚠️ Progress shows ${pct}%. Mark it done only if the work is finished (punchlist included).`:""}`);
+    if(!ok) return;
+    const done=await changeDealStage(d.id,DONE_STAGE,{note:"Marked as done from Projects.",finNote:billLine});
+    if(done) toastEmit(`✓ ${d.contact||d.client} marked as done. Finance has been told to bill.`,"success",6000);
+  };
   const[showTeamLoad,setShowTeamLoad]=useState(false);
   const[teamLoadTab,setTeamLoadTab]=useState("pm");
   const[pcOwner,setPcOwner]=useState(null); // {tab:"pm"|"coor"|"subcon",name}
   const[pcFilter,setPcFilter]=useState(null);
+  const[missKind,setMissKind]=useState("all");   // Missing Info: all | tat | same | pct | pm
   const[pcSort,setPcSort]=useState("tat");
+  // Project status flags (2026-11-28, migration 20261128060000): the list lives
+  // in project_statuses (Managers add to it); a card carries one through
+  // set_project_status. A flag with pauses_health (On hold) isn't judged late.
+  // Until the list loads (or offline): the four statuses the migration seeds.
+  const[projStatuses,setProjStatuses]=useState([
+    {id:"s-hold",name:"On hold",color:"#64748b",pauses_health:true,is_active:true,sort:10},
+    {id:"s-back",name:"Back job / Punchlisting",color:"#db2777",pauses_health:false,is_active:true,sort:20},
+    {id:"s-add",name:"Additional works",color:"#7c3aed",pauses_health:false,is_active:true,sort:30},
+    {id:"s-pull",name:"For pull-out / Egress",color:"#0891b2",pauses_health:false,is_active:true,sort:40},
+  ]);
+  const loadProjStatuses=async()=>{
+    if(!isSupabaseReady()) return;
+    const{data,error}=await supabase.from("project_statuses").select("id,name,color,pauses_health,is_active,sort").order("sort");
+    if(!error&&data) setProjStatuses(data);
+  };
+  useEffect(()=>{loadProjStatuses();},[]);
+  const statusMeta=name=>name?(projStatuses.find(s=>s.name===name)||{name,color:"#64748b",pauses_health:false}):null;
+  const[stForm,setStForm]=useState(null);     // {status, note} while editing a card's status
+  const[stBusy,setStBusy]=useState(false);
+  const[newSt,setNewSt]=useState(null);       // {name, color, pauses} while a Manager adds a status
+  const setProjectStatus=async(dealId,status,note)=>{
+    if(!isSupabaseReady()){toastEmit("Offline: the status can't be saved now.","error");return false;}
+    setStBusy(true);
+    const{data,error}=await supabase.rpc("set_project_status",{p_deal:dealId,p_status:status||null,p_note:note||null});
+    setStBusy(false);
+    if(error){toastEmit(error.message||"The server refused this change.","error",9000);return false;}
+    upPcards(ps=>({...ps,[dealId]:{...(ps[dealId]||{}),siteStatus:status||null,siteStatusNote:status?note:null,siteStatusBy:status?(session?.name||""):null,siteStatusAt:status?data:null}}));
+    toastEmit(status?`Status set: ${status}`:"Status cleared","success");
+    return true;
+  };
+  const addProjectStatus=async()=>{
+    const name=String(newSt?.name||"").trim().replace(/\s+/g," ");
+    if(name.length<3||name.length>40){toastEmit("A status name is 3 to 40 characters.","error");return;}
+    if(projStatuses.some(s=>s.name.toLowerCase()===name.toLowerCase())){toastEmit(`There is already a status called "${name}".`,"error");return;}
+    setStBusy(true);
+    const{error}=await supabase.rpc("add_project_status",{p_name:name,p_color:newSt.color||null,p_pauses_health:!!newSt.pauses});
+    setStBusy(false);
+    if(error){toastEmit(error.message||"The server refused this change.","error",9000);return;}
+    await loadProjStatuses();
+    setStForm(f=>f?{...f,status:name}:f);
+    setNewSt(null);
+    toastEmit(`Status added: ${name}`,"success");
+  };
+  const toggleProjStatus=async s=>{
+    const{error}=await supabase.rpc("set_project_status_active",{p_id:s.id,p_active:!s.is_active});
+    if(error){toastEmit(error.message||"The server refused this change.","error",9000);return;}
+    await loadProjStatuses();
+  };
   const[pcShowClosed,setPcShowClosed]=useState(false);
   const[pcSearch,setPcSearch]=useState("");
   const[showBForm,setShowBForm]=useState(false);
@@ -28634,6 +28850,8 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   const healthOf=(d,pc)=>{
     if(!d) return {key:"none",why:""};
     if(isClosedDeal(d)) return {key:"done",why:"Closed out"};
+    const sm=statusMeta(pc?.siteStatus);
+    if(sm?.pauses_health) return {key:"hold",why:pc.siteStatusNote||`${sm.name}: not judged late`};
     if(!pc||!pc.targetEndDate) return {key:"none",why:"No turnover date"};
     const dl=dLeftOf(pc.targetEndDate);
     if(dl<0) return {key:"red",why:`${Math.abs(dl)}d past turnover`};
@@ -28651,7 +28869,25 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
     return {key:"green",why:used!=null?`${used}% of time used${pct!=null?`, ${pct}% done`:""}`:"On track"};
   };
   const getHealth=(d,pc)=>healthOf(d,pc).key;
-  const HC={green:["#10b981","On Track"],yellow:["#f59e0b","At Risk"],red:["#ef4444","Behind / Overdue"],done:["#059669","Closed"],none:["#94a3b8","No TAT"]};
+  const HC={green:["#10b981","On Track"],yellow:["#f59e0b","At Risk"],red:["#ef4444","Behind / Overdue"],done:["#059669","Closed"],none:["#94a3b8","No TAT"],hold:["#64748b","On hold"]};
+  const H_RANK={red:0,yellow:1,none:2,hold:3,green:4,done:5};
+  // What a project still lacks in FabHub (2026-11-28, Paulo: "a filter for those
+  // missing in FabHub"). Only open projects; each key is one quick filter.
+  const MISS_KINDS=[["tat","No turnover date"],["same","Turnover = award date"],["pct","No progress %"],["pm","No PM"]];
+  // Rows the list shows (same rule as parentList): standby umbrellas hidden,
+  // addenda / change orders sit under their parent, standby sub-jobs are rows.
+  const standbyIdsPc=new Set((deals||[]).filter(x=>x.standbyPO).map(x=>x.id));
+  const isListRow=d=>!(d.standbyPO&&!d.parentDealId)&&(!d.parentDealId||standbyIdsPc.has(d.parentDealId));
+  const missingOf=d=>{
+    if(!d||isClosedDeal(d)||!isListRow(d)) return [];
+    const pc=pcards[d.id],jo=dealJo(jos,d.id),out=[];
+    if(!pc?.targetEndDate) out.push("tat");
+    else if(pc.awardDate&&pc.targetEndDate===pc.awardDate) out.push("same");
+    if(projPct(pc,d)==null) out.push("pct");
+    if(!(pc?.pm1||jo?.pm1)) out.push("pm");
+    return out;
+  };
+  const missLabel=k=>(MISS_KINDS.find(m=>m[0]===k)||[k,k])[1];
   const activeWon=wonDeals.filter(d=>!isClosedDeal(d));
   const isPastDeadline=d=>!isClosedDeal(d)&&!!pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<todayStr;
 
@@ -28715,19 +28951,22 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
 
       {/* KPI bar — only on list view */}
       {!selDeal&&(
-        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(5,1fr)",gap:10,marginBottom:16}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:isMobile?6:10,marginBottom:16}}>
           {[
             {l:"Active",       v:activeWon.length, c:"#0f172a",    f:null},
             {l:"Completed",    v:wonDeals.length-activeWon.length, c:"#059669", f:"completed"},
             {l:"Needs Attention",v:needsAttn,c:"#f59e0b",f:"attention"},
             {l:"Open Blockers",v:openBCount,c:openBCount>0?"#ef4444":"#94a3b8",f:"blockers"},
             {l:"Past Deadline",v:wonDeals.filter(isPastDeadline).length,c:"#c2410c",f:"overdue"},
+            // Data gaps: a project with no turnover date or no % can't be judged on time or late.
+            // Data gaps: no turnover date, turnover = award date, no %, no PM.
+            {l:"Missing Info",v:activeWon.filter(d=>missingOf(d).length>0).length,c:"#db2777",f:"missing"},
             {l:"All Projects", v:wonDeals.length,c:"#64748b",f:"all"},
           ].map(({l,v,c,f})=>(
             <div key={l} {...clickable(()=>setPcFilter(x=>x===f?null:f))} aria-label={`Filter ${l}`}
-              style={{background:pcFilter===f?"#1e293b":"#fff",borderRadius:12,padding:"14px 16px",border:`1.5px solid ${pcFilter===f?c:"#e2e8f0"}`,cursor:"pointer",transition:"all .15s"}}>
-              <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.3rem",color:pcFilter===f?"#fff":c}}>{v}</div>
-              <div style={{fontSize:".63rem",textTransform:"uppercase",letterSpacing:"1px",color:pcFilter===f?"rgba(255,255,255,.6)":"#94a3b8",marginTop:5}}>{l}</div>
+              style={{background:pcFilter===f?"#1e293b":"#fff",borderRadius:isMobile?9:12,padding:isMobile?"8px 8px":"14px 16px",border:`1.5px solid ${pcFilter===f?c:"#e2e8f0"}`,cursor:"pointer",transition:"all .15s"}}>
+              <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:isMobile?"1.1rem":"1.3rem",color:pcFilter===f?"#fff":c}}>{v}</div>
+              <div style={{fontSize:isMobile?".52rem":".63rem",textTransform:"uppercase",letterSpacing:isMobile?".3px":"1px",lineHeight:1.25,color:pcFilter===f?"rgba(255,255,255,.6)":"#94a3b8",marginTop:isMobile?2:5}}>{l}</div>
             </div>
           ))}
         </div>
@@ -28822,6 +29061,16 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </button>
             ))}
             {pcOwner&&<button onClick={()=>setPcOwner(null)} style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${teamTabMeta[pcOwner.tab]?SC_CLR.green[0]:"#c7d2fe"}`,background:"#eef2ff",color:"#4338ca",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer",whiteSpace:"nowrap"}}>{teamTabMeta[pcOwner.tab][0]} {pcOwner.name} ✕</button>}
+            {pcFilter==="missing"&&(
+              <div role="group" aria-label="What is missing" style={{display:"flex",gap:4,flexWrap:"wrap",flexBasis:"100%",marginTop:2}}>
+                {[["all","All gaps"],...MISS_KINDS].map(([k,l])=>{
+                  const n=activeWon.filter(d=>{const m=missingOf(d);return k==="all"?m.length>0:m.includes(k);}).length;
+                  const on=missKind===k;
+                  return <button key={k} onClick={()=>setMissKind(k)} aria-pressed={on}
+                    style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${on?"#db2777":"#fbcfe8"}`,background:on?"#db2777":"#fdf2f8",color:on?"#fff":"#9d174d",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>{l} · {n}</button>;
+                })}
+              </div>
+            )}
             {(pcFilter||pcSearch||pcOwner)&&<button onClick={()=>{setPcFilter(null);setPcSearch("");setPcOwner(null);}} style={{padding:"3px 10px",borderRadius:20,border:"1.5px solid #fecaca",background:"#fef2f2",color:"#dc2626",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>✕ Clear</button>}
           </div>
           {(()=>{
@@ -28834,12 +29083,16 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
             if(pcFilter==="attention") list=list.filter(d=>{const h=getHealth(d,pcards[d.id]);return h==="yellow"||h==="red";});
             if(pcFilter==="blockers") list=list.filter(d=>(blockers||[]).some(b=>b.dealId===d.id&&b.status==="Open"));
             if(pcFilter==="overdue") list=list.filter(isPastDeadline);
+            if(pcFilter==="notat") list=list.filter(d=>!pcards[d.id]?.targetEndDate);
+            if(pcFilter==="noprog") list=list.filter(d=>projPct(pcards[d.id],d)==null);
+            if(pcFilter==="missing") list=list.filter(d=>{const m=missingOf(d);return missKind==="all"?m.length>0:m.includes(missKind);});
             if(pcOwner) list=list.filter(d=>ownerKeys(d,pcOwner.tab).includes(pcOwner.name));
             list=[...list].sort((a,b)=>{
               if(pcSort==="client")return a.client.localeCompare(b.client);
               if(pcSort==="project")return (a.contact||a.client).localeCompare(b.contact||b.client);
               if(pcSort==="pct")return (projPct(pcards[a.id],a)??-1)-(projPct(pcards[b.id],b)??-1);
-              if(pcSort==="tat") return (dLeftOf(pcards[a.id]?.targetEndDate)??999)-(dLeftOf(pcards[b.id]?.targetEndDate)??999);
+              // Urgent: health first (red, at risk, no turnover, on track, closed), then days left.
+              if(pcSort==="tat") return (H_RANK[getHealth(a,pcards[a.id])]??9)-(H_RANK[getHealth(b,pcards[b.id])]??9)||(dLeftOf(pcards[a.id]?.targetEndDate)??999)-(dLeftOf(pcards[b.id]?.targetEndDate)??999);
               return 0;
             });
             // Standby PO umbrellas carry no production of their own — their
@@ -28961,14 +29214,126 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
             );
 
             // ── LIST VIEW ────────────────────────────────────────────────────
+            // Stage and health are two things (2026-11-28): the stage chip is
+            // the step's own colour, never red; health is a dot with its reason
+            // in words ("12d past turnover"). On a phone each project is a card,
+            // not a row of an 820px table whose Turnover column is off-screen.
+            const stepOf=d=>projStageFlow(d)[projStepIndex(d)];
+            const stageCtl=(d,pcL)=>{
+              const stageLabel=projStageLabel(d,pcL);
+              const sc=stepOf(d)?.color||"#64748b";
+              const opts=WON_STAGES.filter(s=>s===d.stage||canSetDealStage(role,d.stage,s));
+              // The button shows only near the end (Installation / Punchlist, or 90%+ done)
+              // so 100+ rows don't each carry one; earlier, picking Close-Out in the
+              // dropdown runs the same Mark as done step.
+              const nearEnd=["10 · Installation","11 · Punchlist"].includes(d.stage)||projProgressPct(pcL,d)>=PUNCHLIST_MIN_PCT;
+              const canDone=nearEnd&&WON_STAGES.indexOf(d.stage)>-1&&WON_STAGES.indexOf(d.stage)<WON_STAGES.indexOf(DONE_STAGE)&&canSetDealStage(role,d.stage,DONE_STAGE);
+              return(
+                <span onClick={e=>e.stopPropagation()} style={{display:"inline-flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                  {opts.length>1?(
+                    <select value={d.stage||""} aria-label={`Stage of ${d.contact||d.client}`} title={stageLabel}
+                      onChange={async e=>{const st=e.target.value;if(st===d.stage)return;if(st===DONE_STAGE){await markDone(d);return;}await changeDealStage(d.id,st);}}
+                      style={{fontFamily:"inherit",fontSize:".72rem",fontWeight:600,padding:"4px 6px",borderRadius:6,border:`1.5px solid ${sc}55`,background:sc+"10",color:"#0f172a",maxWidth:170,cursor:"pointer"}}>
+                      {opts.map(s=><option key={s} value={s}>{s}</option>)}
+                    </select>
+                  ):(
+                    <span style={{fontSize:".7rem",fontWeight:700,padding:"3px 9px",borderRadius:20,background:sc+"14",color:sc,border:`1px solid ${sc}40`,whiteSpace:"nowrap"}}>{stageLabel}</span>
+                  )}
+                  {canDone&&(
+                    <button onClick={()=>markDone(d)} title="Move to Close-Out and tell Finance to send the final billing"
+                      style={{background:"#059669",border:"none",borderRadius:6,padding:"4px 10px",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,color:"#fff",cursor:"pointer",whiteSpace:"nowrap"}}>✓ Mark as done</button>
+                  )}
+                </span>
+              );
+            };
+            const healthLine=(d,pcL)=>{
+              const h=healthOf(d,pcL);const[c,l]=HC[h.key];
+              return(
+                <span title={l} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:".7rem",fontWeight:600,color:h.key==="green"||h.key==="done"?"#475569":c,lineHeight:1.3}}>
+                  <span style={{width:8,height:8,borderRadius:"50%",background:c,flexShrink:0}}/>
+                  {h.why||l}
+                </span>
+              );
+            };
+            const progressBar=(d,pcL)=>{
+              const p=projPct(pcL,d);
+              if(p==null) return <span style={{fontSize:".7rem",color:"#94a3b8",fontStyle:"italic",whiteSpace:"nowrap"}}>No % yet</span>;
+              const c=p>=100?"#059669":p>=PUNCHLIST_MIN_PCT?"#0d9488":"#3b82f6";
+              return(
+                <span style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:0}}>
+                  <span style={{flex:1,minWidth:44,maxWidth:90,height:6,borderRadius:3,background:"#e2e8f0",overflow:"hidden"}}>
+                    <span style={{display:"block",height:"100%",width:`${Math.min(100,p)}%`,background:c}}/>
+                  </span>
+                  <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".7rem",fontWeight:700,color:"#0f172a"}}>{p}%</span>
+                </span>
+              );
+            };
+            // The date, plus days left while there are some; once it's past, the
+            // Health line already says "Nd past turnover", so it isn't said twice.
+            const turnoverTxt=pcL=>{
+              const dl=dLeftOf(pcL?.targetEndDate);
+              if(dl==null) return {t:"—",c:"#cbd5e1"};
+              return {t:dl<0?pcL.targetEndDate:`${pcL.targetEndDate} · ${dl===0?"due today":`${dl}d left`}`,c:dl<0?"#dc2626":dl<=7?"#d97706":"#475569"};
+            };
+            // "David Melendez (PM)" → "David Melendez": the column already says PM.
+            const personName=n=>String(n||"").replace(/\s*\([^)]*\)\s*$/,"");
+            const missLine=d=>{
+              const m=missingOf(d);if(!m.length) return null;
+              return <div style={{marginTop:4,fontSize:".66rem",fontWeight:700,color:"#be185d"}}>⚠ Missing: {m.map(missLabel).join(" · ")}</div>;
+            };
+            const statusChip=pcL=>{
+              const sm=statusMeta(pcL?.siteStatus);if(!sm) return null;
+              return <span title={pcL.siteStatusNote||sm.name} style={{display:"inline-block",fontSize:".62rem",fontWeight:800,textTransform:"uppercase",letterSpacing:".04em",padding:"2px 7px",borderRadius:4,background:sm.color,color:"#fff",whiteSpace:"nowrap"}}>{sm.name}</span>;
+            };
+            const codeChip=(txt,bg,fg,bd)=><span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:bg,color:fg,border:`1px solid ${bd}`,whiteSpace:"nowrap"}}>{txt}</span>;
+
+            if(isMobile) return(
+              <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                {parentList.map(d=>{
+                  const pcL=pcards[d.id];
+                  const hc=HC[getHealth(d,pcL)][0];
+                  const joL=dealJo(jos,d.id);
+                  const pmL=personName(pcL?.pm1||joL?.pm1||"");
+                  const coL=personName(pcL?.coordinator||joL?.coordinator||"");
+                  const due=pcL?.targetEndDate;
+                  return(
+                    <div key={d.id} {...clickable(()=>{setSelDeal(d.id);setShowTeamEdit(false);})} aria-label={`Open ${d.contact||d.client}`}
+                      style={{background:"#fff",border:"1px solid #e2e8f0",borderLeft:`4px solid ${hc}`,borderRadius:10,padding:"11px 12px",cursor:"pointer"}}>
+                      {pcL?.siteStatus&&<div style={{marginBottom:4}}>{statusChip(pcL)}</div>}
+                      <div style={{fontWeight:700,fontSize:".88rem",color:"#0d1117",lineHeight:1.25}}>{d.contact||d.client}</div>
+                      <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap",marginTop:3}}>
+                        {d.client!==d.contact&&<span style={{fontSize:".7rem",color:"#7c3aed"}}>{d.client}</span>}
+                        {d.ceNo&&codeChip(d.ceNo,"#eff6ff","#1d4ed8","#bfdbfe")}
+                        {joL&&codeChip(joL.joNo,"#f0fdf4","#166534","#bbf7d0")}
+                        {pcL?.warehouseOnly&&codeChip("📦 WH","#fffbeb","#92400e","#fde68a")}
+                      </div>
+                      {missLine(d)}
+                      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginTop:9}}>
+                        {stageCtl(d,pcL)}
+                        {progressBar(d,pcL)}
+                      </div>
+                      <div style={{marginTop:8,display:"flex",alignItems:"baseline",gap:6,flexWrap:"wrap"}}>
+                        {healthLine(d,pcL)}
+                        {due&&<span style={{fontSize:".68rem",color:"#64748b"}}>· due {due}</span>}
+                      </div>
+                      <div style={{marginTop:4,fontSize:".68rem",color:"#64748b",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+                        {pmL?<>PM <b style={{color:"#334155",fontWeight:600}}>{pmL}</b></>:<span style={{color:"#94a3b8",fontStyle:"italic"}}>No PM</span>}
+                        {coL&&<> · Coor <b style={{color:"#334155",fontWeight:600}}>{coL}</b></>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+
             return(
               <div style={{background:"#fff",borderRadius:10,border:"1px solid #e2e8f0",overflow:"hidden",boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
                 <div style={{overflowX:"auto"}}>
-                  <table style={{width:"100%",borderCollapse:"collapse",minWidth:820}}>
+                  <table style={{width:"100%",borderCollapse:"collapse",minWidth:980}}>
                     <thead>
                       <tr style={{background:"#f8fafc",borderBottom:"2px solid #e2e8f0"}}>
                         <th style={{width:4,padding:0}}></th>
-                        {["Project / Client","Stage","Location","AE","PM","Coordinator","Subcons","Turnover"].map(h=>(
+                        {["Project / Client","Stage","Progress","Health","Turnover","PM","Coordinator","AE","Subcons"].map(h=>(
                           <th key={h} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,textTransform:"uppercase",letterSpacing:".1em",color:"#94a3b8",padding:"10px 14px",textAlign:"left",whiteSpace:"nowrap"}}>{h}</th>
                         ))}
                       </tr>
@@ -28978,67 +29343,49 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                         const pcL=pcards[d.id];
                         const hL=getHealth(d,pcL);const[hcL]=HC[hL];
                         const joL=dealJo(jos,d.id);
-                        const dLeftL=dLeftOf(pcL?.targetEndDate);
-                        const isOverL=dLeftL!==null&&dLeftL<0;
                         const aeL=pcL?.aeAssigned||joL?.aeAssigned||d.salesOwner||"—";
-                        const pm1L=pcL?.pm1||joL?.pm1||"";
-                        const pm2L=pcL?.pm2||joL?.pm2||"";
-                        const coordL=pcL?.coordinator||joL?.coordinator||"—";
+                        const pm1L=personName(pcL?.pm1||joL?.pm1||"");
+                        const pm2L=personName(pcL?.pm2||joL?.pm2||"");
+                        const coordL=personName(pcL?.coordinator||joL?.coordinator||"")||"—";
                         const projSwosL=(swos||[]).filter(w=>w.projectId===d.id||w.dealId===d.id);
-                        const stageLabel=projStageLabel(d,pcL);
+                        const locL=d.location||joL?.location||"";
+                        const tt=turnoverTxt(pcL);
+                        const dash=<span style={{color:"#cbd5e1"}}>—</span>;
                         return(
                           <tr key={d.id} style={{borderBottom:"1px solid #e2e8f0",cursor:"pointer"}}
                             onClick={()=>{setSelDeal(d.id);setShowTeamEdit(false);}}
                             onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
                             onMouseLeave={e=>e.currentTarget.style.background=""}>
-                            {/* Stage color bar */}
+                            {/* Health colour bar */}
                             <td style={{width:4,padding:0,background:hcL}}></td>
-                            {/* Project / Client */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
+                            {/* Project / Client / location */}
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",maxWidth:260}}>
+                              {pcL?.siteStatus&&<div style={{marginBottom:3}}>{statusChip(pcL)}</div>}
                               <div style={{fontWeight:700,fontSize:".82rem",color:"#0d1117",lineHeight:1.25}}>{d.contact||d.client}</div>
-                              {d.client!==d.contact&&<div style={{fontSize:".68rem",color:"#7c3aed",marginTop:1}}>{d.client}</div>}
+                              <div style={{fontSize:".68rem",color:"#7c3aed",marginTop:1}}>{d.client!==d.contact?d.client:""}{locL&&<span style={{color:"#64748b"}}>{d.client!==d.contact?" · ":""}{locL}</span>}</div>
                               <div style={{display:"flex",gap:4,flexWrap:"wrap",marginTop:4}}>
-                                {d.ceNo&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:"#eff6ff",color:"#1d4ed8",border:"1px solid #bfdbfe"}}>{d.ceNo}</span>}
-                                {joL&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:"#f0fdf4",color:"#166534",border:"1px solid #bbf7d0"}}>{joL.joNo}</span>}
-                                {pcL?.warehouseOnly&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:"#fffbeb",color:"#92400e",border:"1px solid #fde68a"}}>📦 WH</span>}
+                                {d.ceNo&&codeChip(d.ceNo,"#eff6ff","#1d4ed8","#bfdbfe")}
+                                {joL&&codeChip(joL.joNo,"#f0fdf4","#166534","#bbf7d0")}
+                                {pcL?.warehouseOnly&&codeChip("📦 WH","#fffbeb","#92400e","#fde68a")}
                               </div>
+                              {missLine(d)}
                             </td>
-                            {/* Stage pill */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap"}}>
-                              <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,letterSpacing:".05em",textTransform:"uppercase",padding:"3px 8px",borderRadius:4,background:hcL+"18",color:hcL,border:`1px solid ${hcL}44`,whiteSpace:"nowrap"}}>{stageLabel}</span>
-                            </td>
-                            {/* Location */}
-                            <td style={{padding:"10px 14px",fontSize:".78rem",color:"#475569",verticalAlign:"middle",maxWidth:130,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{d.location||joL?.location||<span style={{color:"#cbd5e1"}}>—</span>}</td>
-                            {/* AE */}
-                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{aeL==="—"?<span style={{color:"#cbd5e1"}}>—</span>:aeL}</td>
-                            {/* PM */}
+                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>{stageCtl(d,pcL)}</td>
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",minWidth:120}}>{progressBar(d,pcL)}</td>
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",maxWidth:220}}>{healthLine(d,pcL)}</td>
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap",fontFamily:"'IBM Plex Mono',monospace",fontSize:".7rem",fontWeight:600,color:tt.c}}>{tt.t}</td>
                             <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
-                              {pm1L?<><div style={{fontSize:".78rem",fontWeight:500,color:"#0d1117"}}>{pm1L}</div>{pm2L&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1}}>+ {pm2L}</div>}</>:<span style={{fontSize:".78rem",color:"#cbd5e1",fontStyle:"italic"}}>—</span>}
+                              {pm1L?<><div style={{fontSize:".78rem",fontWeight:500,color:"#0d1117"}}>{pm1L}</div>{pm2L&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1}}>+ {pm2L}</div>}</>:dash}
                             </td>
-                            {/* Coordinator */}
-                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{coordL==="—"?<span style={{color:"#cbd5e1"}}>—</span>:coordL}</td>
-                            {/* Subcons */}
+                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{coordL==="—"?dash:coordL}</td>
+                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{aeL==="—"?dash:aeL}</td>
                             <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
                               {projSwosL.length>0?(
                                 <div style={{display:"flex",flexWrap:"wrap",gap:3}}>
                                   {projSwosL.slice(0,2).map(w=><span key={w.id} style={{fontSize:".68rem",fontWeight:600,padding:"1px 7px",borderRadius:20,background:"#eff6ff",border:"1px solid #bfdbfe",color:"#1d4ed8",whiteSpace:"nowrap"}}>{w.subcontractor||"?"}</span>)}
                                   {projSwosL.length>2&&<span style={{fontSize:".65rem",color:"#94a3b8"}}>+{projSwosL.length-2}</span>}
                                 </div>
-                              ):<span style={{color:"#cbd5e1",fontSize:".72rem",fontStyle:"italic"}}>—</span>}
-                            </td>
-                            {/* Turnover */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap"}}>
-                              {pcL?.targetEndDate?(
-                                <>
-                                  <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".72rem",fontWeight:700,color:isOverL?"#dc2626":dLeftL!==null&&dLeftL<=7?"#d97706":"#059669"}}>{pcL.targetEndDate}</div>
-                                  {dLeftL!==null&&<span style={{display:"inline-block",marginTop:2,fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:700,padding:"1px 6px",borderRadius:3,
-                                    color:isOverL?"#991b1b":dLeftL<=7?"#92400e":"#065f46",
-                                    background:isOverL?"#fef2f2":dLeftL<=7?"#fffbeb":"#ecfdf5",
-                                    border:`1px solid ${isOverL?"#fecaca":dLeftL<=7?"#fde68a":"#a7f3d0"}`}}>
-                                    {isOverL?`⚠ ${Math.abs(dLeftL)}d over`:`${dLeftL}d left`}
-                                  </span>}
-                                </>
-                              ):<span style={{color:"#cbd5e1",fontSize:".72rem"}}>—</span>}
+                              ):dash}
                             </td>
                           </tr>
                         );
@@ -29428,7 +29775,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                   checkboxes are gone from this page (never used: 0 of 3,627
                   sub-tasks ticked). */}
               {(()=>{
-                const STEP_CLR={30:"#f59e0b",60:"#3b82f6",90:"#8b5cf6",100:"#059669"};
+                const STEP_CLR=PROGRESS_STEP_CLR;
                 const closed=deal?.stage==="12 · Close-Out"||deal?.stage==="14 · Completed";
                 const barClr=pct==null?"#e2e8f0":pct>=100?"#059669":isOver?"#ef4444":"#3b82f6";
                 return(
@@ -29471,14 +29818,14 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                     );
                   })()}
                   {card&&!closed&&!isConstructionDeal(deal)&&(
-                    <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,maxWidth:420}}>
-                      {[30,60,90,100].map(s=>{
+                    <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(3,1fr)":"repeat(6,1fr)",gap:6,maxWidth:520}}>
+                      {FAB_PROGRESS_STEPS.map(s=>{
                         const on=card.manualProgress===s;
                         const belowPunch=deal?.stage==="11 · Punchlist"&&s<PUNCHLIST_MIN_PCT;
                         const lowerBlocked=card.manualProgress!=null&&s<card.manualProgress&&role!=="Manager";
                         const dis=!canSetPct||belowPunch||lowerBlocked;
                         return(
-                          <button key={s} disabled={dis} aria-pressed={on} onClick={()=>!on&&setPctRpc(s)} title={belowPunch?`A project at Punchlist is at least ${PUNCHLIST_MIN_PCT}%`:lowerBlocked?"Only a Manager can lower progress":undefined}
+                          <button key={s} disabled={dis} aria-pressed={on} onClick={()=>!on&&setPctRpc(s)} title={belowPunch?`A project at Punchlist is at least ${PUNCHLIST_MIN_PCT}%`:lowerBlocked?"Only a Manager can lower progress":`${s}% = ${progressStepLabel(s,false)}`}
                             style={{border:`1.5px solid ${on?STEP_CLR[s]:"#e2e8f0"}`,borderRadius:8,padding:"8px 0",background:on?STEP_CLR[s]:"#fff",color:on?"#fff":"#475569",fontWeight:800,fontSize:".86rem",cursor:dis?"default":"pointer",fontFamily:"inherit",opacity:(belowPunch||lowerBlocked)?.35:1}}>{s}%</button>
                         );
                       })}
@@ -29486,7 +29833,60 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                   )}
                   {card&&!closed&&!canSetPct&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:6}}>Set by the PM, Operations or a Manager (Coordinators on their own projects).</div>}
                   {card&&!closed&&canSetPct&&<div style={{fontSize:".66rem",color:"#94a3b8",marginTop:6}}>Every change asks for a short update (work done, next step, issues); it goes to Team Updates and the Operations chat.{role!=="Manager"?" Only a Manager can lower the %.":""}</div>}
-                  {card&&!isConstructionDeal(deal)&&card.manualProgress!=null&&![30,60,90,100].includes(card.manualProgress)&&<div style={{fontSize:".68rem",color:"#8b5cf6",marginTop:6}}>{card.manualProgress}% was typed in before the 30/60/90/100 rule. Pick one of the four.</div>}
+                  {card&&card.manualProgress!=null&&<div style={{fontSize:".7rem",color:"#475569",marginTop:6}}>{card.manualProgress}% = {progressStepLabel(card.manualProgress,isConstructionDeal(deal))}</div>}
+                  {card&&!isConstructionDeal(deal)&&card.manualProgress!=null&&!FAB_PROGRESS_STEPS.includes(card.manualProgress)&&<div style={{fontSize:".68rem",color:"#8b5cf6",marginTop:6}}>{card.manualProgress}% was typed in before the step rule. Pick one of the steps.</div>}
+                </div>
+                );
+              })()}
+
+              {/* ── Project status flag (On hold, Back job…) ── */}
+              {card&&!isClosedDeal(deal)&&(()=>{
+                const sm=statusMeta(card.siteStatus);
+                const active=projStatuses.filter(s=>s.is_active);
+                const isMgrSt=role==="Manager";
+                const noteOk=String(stForm?.note||"").trim().length>=10;
+                const inpSt={padding:"7px 9px",borderRadius:8,border:"1.5px solid #e2e8f0",fontFamily:"inherit",fontSize:".8rem",boxSizing:"border-box"};
+                return(
+                <div style={{background:"#fff",borderRadius:14,border:`1.5px solid ${sm?sm.color+"66":"#e2e8f0"}`,padding:isMobile?"12px 14px":"14px 20px"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                      <span style={{fontWeight:800,fontSize:".88rem",color:"#0f172a"}}>🏷 Status</span>
+                      {sm?<span style={{fontSize:".7rem",fontWeight:800,textTransform:"uppercase",padding:"2px 8px",borderRadius:4,background:sm.color,color:"#fff"}}>{sm.name}</span>
+                        :<span style={{fontSize:".74rem",color:"#94a3b8"}}>Normal (no flag)</span>}
+                    </div>
+                    {canSetPct&&!stForm&&<button onClick={()=>setStForm({status:card.siteStatus||"",note:""})} style={hqBtn("#f8fafc","#e2e8f0","#334155")}>{sm?"Change":"Set status"}</button>}
+                  </div>
+                  {sm&&card.siteStatusNote&&<div style={{fontSize:".74rem",color:"#475569",marginTop:6}}>{card.siteStatusNote}<span style={{color:"#94a3b8"}}>{card.siteStatusBy?` · ${card.siteStatusBy}`:""}{card.siteStatusAt?` · ${String(card.siteStatusAt).slice(0,10)}`:""}</span></div>}
+                  {sm?.pauses_health&&<div style={{fontSize:".68rem",color:"#64748b",marginTop:4}}>While it carries this status the project isn't counted as late.</div>}
+                  {stForm&&(
+                    <div style={{marginTop:10,display:"flex",flexDirection:"column",gap:8}}>
+                      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                        {active.map(s=>{const on=stForm.status===s.name;return(
+                          <button key={s.id} onClick={()=>setStForm(f=>({...f,status:on?"":s.name}))} aria-pressed={on}
+                            style={{border:`1.5px solid ${s.color}`,background:on?s.color:"#fff",color:on?"#fff":s.color,borderRadius:20,padding:"4px 11px",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer"}}>{s.name}</button>);})}
+                        {isMgrSt&&!newSt&&<button onClick={()=>setNewSt({name:"",color:"#ea580c",pauses:false})} style={{border:"1.5px dashed #94a3b8",background:"#fff",color:"#475569",borderRadius:20,padding:"4px 11px",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer"}}>+ New status</button>}
+                      </div>
+                      {newSt&&(
+                        <div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:10,padding:10,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+                          <input value={newSt.name} onChange={e=>setNewSt(n=>({...n,name:e.target.value}))} placeholder="e.g. Waiting for mall permit" maxLength={40} style={{...inpSt,flex:"1 1 180px"}}/>
+                          <input type="color" value={newSt.color} onChange={e=>setNewSt(n=>({...n,color:e.target.value}))} aria-label="Status colour" style={{width:36,height:32,border:"none",background:"none",cursor:"pointer"}}/>
+                          <label style={{fontSize:".72rem",color:"#475569",display:"flex",alignItems:"center",gap:5}}><input type="checkbox" checked={newSt.pauses} onChange={e=>setNewSt(n=>({...n,pauses:e.target.checked}))}/>Don't count as late</label>
+                          <button disabled={stBusy} onClick={addProjectStatus} style={hqBtn("#0f172a","#0f172a","#fff")}>Add</button>
+                          <button onClick={()=>setNewSt(null)} style={hqBtn("#fff","#e2e8f0","#64748b")}>Cancel</button>
+                          <div style={{flexBasis:"100%",fontSize:".66rem",color:"#94a3b8"}}>Added to the list for every project. Managers only; logged.</div>
+                        </div>
+                      )}
+                      {stForm.status&&<textarea value={stForm.note} onChange={e=>setStForm(f=>({...f,note:e.target.value}))} rows={2} placeholder="Why? e.g. Client asked to stop until the mall approves the new layout" style={{...inpSt,resize:"vertical",borderColor:stForm.note&&!noteOk?"#fca5a5":"#e2e8f0"}}/>}
+                      {stForm.status&&!noteOk&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>Say why (at least 10 characters). It goes to Team Updates and the Operations chat.</div>}
+                      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                        <button disabled={stBusy||(stForm.status?!noteOk:!card.siteStatus)} onClick={async()=>{if(await setProjectStatus(deal.id,stForm.status,stForm.note.trim()))setStForm(null);}}
+                          style={hqBtn(stForm.status?"#0f172a":"#fef2f2",stForm.status?"#0f172a":"#fecaca",stForm.status?"#fff":"#dc2626")}>{stForm.status?"Save status":"Clear status"}</button>
+                        <button onClick={()=>{setStForm(null);setNewSt(null);}} style={hqBtn("#fff","#e2e8f0","#64748b")}>Cancel</button>
+                      </div>
+                      {isMgrSt&&projStatuses.some(s=>!s.is_active)&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>Hidden: {projStatuses.filter(s=>!s.is_active).map(s=><button key={s.id} onClick={()=>toggleProjStatus(s)} style={{background:"none",border:"none",color:"#2563eb",cursor:"pointer",fontSize:".66rem",padding:"0 4px"}}>{s.name} (show)</button>)}</div>}
+                      {isMgrSt&&active.length>0&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>Hide from the list: {active.map(s=><button key={s.id} onClick={()=>toggleProjStatus(s)} style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".66rem",padding:"0 4px",textDecoration:"underline"}}>{s.name}</button>)}</div>}
+                    </div>
+                  )}
                 </div>
                 );
               })()}

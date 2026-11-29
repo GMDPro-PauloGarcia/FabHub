@@ -71,6 +71,26 @@ export const clientKey=(s)=>String(s||"").toLowerCase().replace(/[.,]+/g," ").re
 // reports), so an occasional over-match just asks the user, it doesn't lose data.
 const CORP_SUFFIX=/\b(incorporated|corporation|corp|inc|company|co|ltd|limited|enterprises?|ventures?|trading|holdings?|group|philippines|phils?|ph)\b/g;
 export const clientMatchKey=(s)=>clientKey(s).replace(/[-&/]+/g," ").replace(CORP_SUFFIX," ").replace(/\s+/g," ").trim();
+// Existing client names close to a typed one (Paulo, 2026-11-27: the client field
+// is a pick list; Add client must not create "Primer Group" next to "PRIMER GROUP OF
+// COMPANIES"). Same match key, one key starting with the other, or the same first
+// word of 4+ letters. Mirrors add_client() (migration 20261128030000), which refuses
+// these unless the user confirmed a different company. Keep them in sync.
+export const clientNearMatches=(typed,names=[])=>{
+  const k=clientMatchKey(typed);
+  if(!k) return [];
+  const first=k.split(" ")[0];
+  const seen=new Set(), out=[];
+  (names||[]).forEach(n=>{
+    const nk=clientMatchKey(n), nm=String(n||"").trim();
+    if(!nk||!nm||seen.has(nm.toLowerCase())) return;
+    const near=nk===k||(k.length>=4&&nk.startsWith(k+" "))||(nk.length>=4&&k.startsWith(nk+" "))||(first.length>=4&&nk.split(" ")[0]===first);
+    if(near){seen.add(nm.toLowerCase());out.push(nm);}
+  });
+  return out;
+};
+// Roles that may add a client to the master list (clients_ins policy / add_client).
+export const CLIENT_ADD_ROLES=["Manager","Sales","SalesOpsAdmin"];
 
 // Loose title similarity for the same duplicate prompt. True when one title
 // contains the other, or the two share ≥50% of their meaningful word tokens —
@@ -122,7 +142,8 @@ export const isActivePipeline = (stage)=>!WON_STAGES.includes(stage)&&!isLostSta
 export const CONSTRUCTION_CE_TYPES=["Construction","Retail Fit-Out"];
 export const isConstructionDeal=d=>CONSTRUCTION_CE_TYPES.includes(d?.ceType);
 const _K={key:"kickoff", label:"Kickoff",     target:"06 · Kickoff",     color:"#8b5cf6",stages:["06 · Kickoff"]};
-const _P={key:"punch",   label:"Punchlist",   target:"11 · Punchlist",   color:"#ef4444",stages:["11 · Punchlist"]};
+// Teal, not red: Punchlist is a step near the end, not a warning (red is kept for health).
+const _P={key:"punch",   label:"Punchlist",   target:"11 · Punchlist",   color:"#0d9488",stages:["11 · Punchlist"]};
 const _D={key:"done",    label:"Done",        target:"12 · Close-Out",   color:"#059669",stages:["12 · Close-Out"],
   hint:"All punchlist items completed; ready to receive retention"};
 const _C={key:"complete",label:"Completed",   target:"14 · Completed",   color:"#047857",stages:["14 · Completed"]};
@@ -150,6 +171,25 @@ export const projStageLabel=(deal,pc)=>{
 };
 // Punchlist is the sign a project has reached 90 %.
 export const PUNCHLIST_MIN_PCT=90;
+// Progress steps for non-construction projects (Operations' tracker, Paulo 2026-11-28).
+// 90% = installed: punchlist starts and progress billing stops; the last 10% is turnover.
+// Mirror of the step check in set_project_progress (migration 20261128060000). Keep in sync.
+export const FAB_PROGRESS_STEPS=[10,30,60,80,90,100];
+export const PROGRESS_STEP_CLR={10:"#94a3b8",30:"#f59e0b",60:"#3b82f6",80:"#6366f1",90:"#0d9488",100:"#059669"};
+export const PROGRESS_STEP_LABELS={
+  10: {fab:"Briefing done",                       con:"Briefing done"},
+  30: {fab:"Carcass done (carpentry / metal)",    con:"Partitions / framing & MEPF rough-ins done"},
+  60: {fab:"Electrical & specialty works done",   con:"Ceiling / wall boarding & flooring done"},
+  80: {fab:"Painting / finishing done",           con:"Finishes, millwork & fixtures installed"},
+  90: {fab:"Installed · punchlist (last progress billing)", con:"Mall punchlist & full load test (last progress billing)"},
+  100:{fab:"Turned over / COC signed",            con:"Turned over / COC signed"},
+};
+// What a % means: the highest step at or below it ("For briefing" under 10%).
+export const progressStepLabel=(pct,construction)=>{
+  if(pct==null||pct==="") return "";
+  const k=[...FAB_PROGRESS_STEPS].reverse().find(s=>Number(pct)>=s);
+  return k?PROGRESS_STEP_LABELS[k][construction?"con":"fab"]:"For briefing";
+};
 
 export const STAGE_EDITOR_ROLES = ["Manager","Sales","SalesOpsAdmin","QS"];
 export const PM_STAGE_ROLES     = ["ProjectMover","Operations"];
@@ -240,6 +280,16 @@ export const PO_UNITS        = ["pcs","sheets","meters","sqm","sqft","lnm","kg",
 // N-day credit terms. dueDateFromTerms() parses these into a payable due date.
 export const PO_TERMS        = ["COD","7 Days","15 Days","30 Days","60 Days","90 Days","120 Days"];
 
+// No direct dealing (Paulo, 2026-11-28): the PO now names GMD's client on each
+// line, so the supplier agrees not to deal with that client directly. Always
+// printed on the PO PDF (appended when a PO's own terms text lacks it, e.g. the
+// 909 POs saved with the older default), so it can't be edited off one PO.
+export const PO_NO_DIRECT_DEALING = "No direct dealing: the client named on this order is GMD's client. The Supplier shall not, directly or through any related company or person, solicit, quote to, or accept orders from that client for the same or similar goods or work, during this order and for twelve (12) months after its last delivery, without GMD's prior written consent. The client's name and the details of this order are confidential. A breach entitles GMD to recover its lost profit on the business so diverted, without prejudice to its other remedies.";
+export const poTermsWithNoDirectDealing=lines=>{
+  const ls=(lines||[]).filter(Boolean);
+  return ls.some(l=>/^no direct dealing/i.test(l))?ls:[...ls,PO_NO_DIRECT_DEALING];
+};
+
 // Standard Terms & Conditions printed on the PO PDF. This is the boilerplate a
 // PO carries when the buyer doesn't type custom terms; the per-PO free-text
 // `termsText` (captured on the form) overrides this when set.
@@ -250,6 +300,7 @@ export const PO_TERMS_DEFAULT = [
   "Payment is released only after complete delivery and receipt of a valid Delivery Receipt and Invoice / Official Receipt.",
   "Items are warranted against defects per the supplier's standard warranty; defective items are replaced or repaired at the supplier's cost.",
   "This PO number must be referenced on all invoices, delivery receipts, and correspondence relating to this order.",
+  PO_NO_DIRECT_DEALING,
 ].join("\n");
 
 export const EXP_CATS        = ["Materials","Labor","Overhead","Utilities","Rent","Transport","Marketing","Salaries","Subcontractor","Reimbursement","Other"];
@@ -334,6 +385,35 @@ export const billingContractGap=(deal, billings)=>{
   const sched=Math.round(ms.reduce((s,b)=>s+(Number(b.amount)||0),0)*100)/100;
   const contract=Math.round((Number(deal?.value)||0)*100)/100;
   return {count:ms.length, sched, contract, gap:Math.round((sched-contract)*100)/100};
+};
+// A VAT-inclusive amount saved on an AR (non-VAT) milestone of an OR (VAT) deal
+// (Hiessence CE-2026-1308 / 1309, 2026-11-28: two ₱417,822 milestones = ₱373,055
+// + 12% VAT, typed in as AR). The schedule then reads ~112% of the contract while
+// the cash collected is right. Returns the fix when restating those milestones as
+// OR at amount ÷ 1.12 brings the schedule to the contract (within 1%), else null.
+// Each new base is the one whose OR gross is closest to, and not above, the old
+// amount, so what the client paid still covers the invoice.
+export const vatIncSavedAsAr=(deal, billings)=>{
+  const drt=deal?.receiptType||"OR";
+  if(!deal||drt!=="OR") return null;
+  const ms=(billings||[]).filter(b=>b.dealId===deal.id&&b.status!=="Cancelled");
+  const bad=ms.filter(b=>b.receiptType==="AR");
+  if(!bad.length) return null;
+  const r2=x=>Math.round(x*100)/100;
+  const contract=r2(Number(deal.value)||0);
+  if(contract<=0) return null;
+  const rows=bad.map(b=>{
+    const old=r2(Number(b.amount)||0);
+    let to=r2(old/1.12);
+    while(to>0&&calcTax(to,"OR",false).gross>old) to=r2(to-0.01);
+    return {id:b.id, label:b.invoiceNo||b.name||"", from:old, to};
+  });
+  const others=ms.filter(b=>!bad.includes(b)).reduce((s,b)=>s+(Number(b.amount)||0),0);
+  const before=r2(others+rows.reduce((s,r)=>s+r.from,0));
+  const after=r2(others+rows.reduce((s,r)=>s+r.to,0));
+  const tol=Math.max(1,contract*0.01);
+  if(Math.abs(after-contract)>tol||Math.abs(before-contract)<=tol) return null;
+  return {rows, before, after, contract, gap:r2(after-contract)};
 };
 // Change-order lines (isCoMilestone, below) keep their own amount.
 // Scale the Draft, unpaid base milestones so the schedule adds up to the contract.
@@ -1106,9 +1186,9 @@ export const projProgressPct=(pc,deal=null)=>{
   return n;
 };
 
-// What a PO / WO line is for, as a supplier or subcon may see it: the project
-// code (JO, else CE no.) and the site, never the client's name (Paulo,
-// 2026-11-19). GMD stock and cost-center lines say so.
+// What a PO / WO line is for: the project code (JO, else CE no.) and the site.
+// GMD stock and cost-center lines say so. The client and project name come
+// from orderProject.
 export const orderForLabel=(deal,jos,projectId)=>{
   if(projectId==="__gmd_stocks__") return "GMD warehouse stock";
   if(!deal) return "—";
@@ -1116,6 +1196,20 @@ export const orderForLabel=(deal,jos,projectId)=>{
   const jo=dealJo(jos,deal.id);
   const code=(jo&&(jo.joNo||jo.joNum))||deal.ceNo||"";
   return [code,deal.location||""].filter(Boolean).join(" · ")||"—";
+};
+// The project a PO line / WO is for, as printed on its PDF: client, project
+// name, code and site (Paulo, 2026-11-28: suppliers
+// and subcons should know whose project it is; this reverses the 2026-11-19
+// "code + site only" rule). null for GMD stock / cost centers / no project.
+export const orderProject=(deal,jos,projectId)=>{
+  if(projectId==="__gmd_stocks__"||!deal||deal.isCostCenter) return null;
+  const jo=dealJo(jos,deal.id);
+  return{
+    client:String(deal.client||"").trim(),
+    project:String(deal.contact||deal.product||"").trim(),
+    code:(jo&&(jo.joNo||jo.joNum))||deal.ceNo||"",
+    site:String(deal.location||"").trim(),
+  };
 };
 export const dealJo=(jos,dealId)=>{
   let best=null;
@@ -1829,7 +1923,10 @@ export const PO_TIERS_ON=true;
 // Mirrors po_split_total() / po_line_approver_name() (migration 20261114030000).
 // Raised to ₱150,000 (same as Cost Control) on 2026-11-22 (procurement audit:
 // she had approved no PO since her tier went live). Migration 20261123010000.
-export const PO_PROC_MGR_LIMIT=150000;
+// REMOVED 2026-11-28 (Paulo): Cost Control approves POs, not the team that buys
+// (and she had approved none in two weeks). 0 = no Procurement Manager tier.
+// Migration 20261128110000_po_approval_cost_control_only.sql.
+export const PO_PROC_MGR_LIMIT=0;
 // Small POs (Paulo, 2026-11-22; migration 20261123010000): a PO of ₱10,000 or less,
 // with everything ordered from that supplier that day ₱10,000 or less (poSplitTotal,
 // so an order can't be cut into small POs), is issued by Procurement / the
@@ -1863,11 +1960,11 @@ export const canApprovePOLine=(role,sessionName,requestedBy,total,split=null)=>{
   if(canAutoIssuePO(role,t,split)) return true;
   if(role==="Manager") return !PO_TIERS_ON||t<PO_MANAGER_LIMIT||isTopApprover(sessionName);
   if(role==="QS") return t<=PO_COST_CONTROL_LIMIT&&notMine;
-  if(role==="ProcurementManager") return PO_TIERS_ON&&!!requestedBy&&notMine
-    &&split!=null&&t<=PO_PROC_MGR_LIMIT&&Number(split)<=PO_PROC_MGR_LIMIT;
+  // No Procurement Manager tier since 2026-11-28: she issues only the ≤₱10K
+  // POs every Procurement user may (canAutoIssuePO above).
   return false;
 };
-export const PO_APPROVER_MSG=PO_TIERS_ON?"POs of ₱10,000 or less (all of that supplier's POs that day) are issued by Procurement; Marian approves her team's POs and Cost Control up to ₱150,000, Paolo Gomez up to ₱250,000, and Paulo, Mar or Arrius from ₱250,000":"Needs Cost Control (POs up to ₱150,000) or a Manager (above ₱150,000: Paolo Gomez)";
+export const PO_APPROVER_MSG=PO_TIERS_ON?"POs of ₱10,000 or less (all of that supplier's POs that day) are issued by Procurement; Cost Control (Ardrin, Rodney) approves up to ₱150,000, Paolo Gomez up to ₱250,000, and Paulo, Mar or Arrius from ₱250,000":"Needs Cost Control (POs up to ₱150,000) or a Manager (above ₱150,000: Paolo Gomez)";
 
 export const canApprovePO=(role,sessionName,requestedBy)=>{
   // Only a Manager or a Procurement Manager may approve (issue) a PO or subcon
@@ -1955,6 +2052,26 @@ export const SUPPLIER_DOCS_GOLIVE="2026-11-09T00:00:00+08:00";
 export const termsDays=t=>{const m=String(t||"").match(/(\d+)/);return m?Number(m[1]):0;};
 export const apVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8);
 const addDaysYmd=(ymd,n)=>{const d=new Date(ymd+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+// purchase_requests.delivery_history is jsonb, but older app saves stored it as a
+// JSON *string*, and receiving RPCs that append to such a row produce an array
+// whose first element is that string. Flatten all shapes to receipt objects.
+export const parseDeliveryHistory=h=>{
+  const out=[];
+  const walk=(v,depth)=>{
+    if(v==null||depth>3) return;
+    if(typeof v==="string"){const t=v.trim();if(t.startsWith("[")||t.startsWith("{")){try{walk(JSON.parse(t),depth+1);}catch(e){}}return;}
+    if(Array.isArray(v)){v.forEach(x=>walk(x,depth+1));return;}
+    if(typeof v==="object") out.push(v);
+  };
+  walk(h,0);
+  return out;
+};
+// A receipt that counts as the Delivery Receipt for the supplier-docs gate:
+// something received, with a DR no., a signed-DR photo or a receiving route
+// (Warehouse board / Site Receiving). Mirrors po_receipt_on_file() in
+// migration 20261129010000_supplier_docs_receipts_and_uploads.sql.
+export const isProvenReceipt=e=>!!e&&((Number(e.qty)||0)>0||(Number(e.total)||0)>0)
+  &&(String(e.drNo||"").trim()!==""||String(e.photo||"").trim()!==""||["warehouse","site"].includes(String(e.via||"")));
 export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   if(!p) return {applies:false,ok:true,missing:[],items:[]};
   const created=p.created_at||p.createdAt||"";
@@ -1966,6 +2083,8 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   const poOk=poLines.some(x=>["PO Issued","Partially Delivered","Delivered"].includes(x.status));
   const dr=po?drs.filter(d=>d.poNumber===po&&String(d.drNo||"").trim()&&String(d.receivedBy||"").trim())
     .sort((a,b)=>String(b.drDate||"").localeCompare(String(a.drDate||"")))[0]:null;
+  const rcpt=!dr&&po?poLines.flatMap(x=>parseDeliveryHistory(x.deliveryHistory).filter(isProvenReceipt).map(e=>({...e,line:x})))
+    .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")))[0]:null;
   const supTin=suppliers.find(s=>apVendorKey(s.companyName||s.company_name)===apVendorKey(p.vendor)&&String(s.tinNo||s.tin_no||"").trim());
   const tin=String(p.tin||"").trim()||String(supTin?.tinNo||supTin?.tin_no||"").trim();
   const terms=(poLines.find(x=>String(x.paymentTerms||x.payment_terms||"").trim())||{});
@@ -1973,13 +2092,13 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   const dueDate=p.dueDate||(p.invoiceDate?addDaysYmd(p.invoiceDate,termsDays(termsLabel)):"");
   const items=[
     {key:"po",     label:"Approved PO",            ok:poOk,                              detail:po?`${po}${poLines[0]?` · ${poLines[0].status}`:" · not found"}`:"No PO on this bill"},
-    {key:"dr",     label:"Delivery Receipt",       ok:!!dr,                              detail:dr?`${dr.drNo} · received by ${dr.receivedBy}`:"Warehouse hasn't logged a DR for this PO"},
+    {key:"dr",     label:"Delivery Receipt",       ok:!!dr||!!rcpt,                      detail:dr?`${dr.drNo} · received by ${dr.receivedBy}`:rcpt?`${String(rcpt.drNo||"").trim()?`DR ${rcpt.drNo}`:"Received"} ${rcpt.date||""}${rcpt.via?` · ${rcpt.via==="site"?"Site Receiving":"Warehouse"}`:""}${rcpt.recordedBy?` · ${rcpt.recordedBy}`:""}`:"Nobody has received this PO yet (Site Receiving or the Warehouse board)"},
     {key:"invno",  label:"Invoice no.",            ok:!!String(p.invoiceNumber||"").trim(), detail:p.invoiceNumber||"—"},
     {key:"invdate",label:"Invoice date",           ok:!!p.invoiceDate,                   detail:p.invoiceDate||"—"},
     {key:"invdoc", label:"Invoice copy",           ok:!!String(p.invoice_doc_path||"").trim(), detail:p.invoice_doc_path?"Uploaded":"Not uploaded"},
     {key:"tin",    label:"Supplier TIN",           ok:!!tin,                             detail:tin||"Not on the bill or the supplier master"},
   ];
-  const labelFor={po:"Approved PO",dr:"Delivery Receipt (logged by Warehouse)",invno:"Invoice no.",invdate:"Invoice date",invdoc:"Invoice copy",tin:"Supplier TIN"};
+  const labelFor={po:"Approved PO",dr:"Delivery Receipt (PO received)",invno:"Invoice no.",invdate:"Invoice date",invdoc:"Invoice copy",tin:"Supplier TIN"};
   const missing=items.filter(i=>!i.ok).map(i=>labelFor[i.key]);
   return {applies,overridden,ok:missing.length===0,missing,items,dueDate,terms:termsLabel,tin};
 };
@@ -2178,20 +2297,67 @@ export const PAYROLL_STREAMS = [
   { key:"projectBased", tag:"Payroll – project-based", label:"Project-based payroll", re:/project[\s-]*based\s+payroll/i, when:"weekly" },
 ];
 // Monthly OPEX paid from the cash sheet, learned the same way (Paulo, 2026-11-27:
-// "add rent and OPEX"). On 2026-11-27 the sheet's last 3 months held no office
-// rent, electricity or internet row and FabHub held no bill for them, so rent and
-// utilities are tag-only (the words "rent" / "water" / "electrical" there were
-// truck rental, a water refilling station and site electricians). Government
-// remittances are worded consistently ("SSS CONTRIBUTION OCTOBER 2026", "SSS
-// LOAN …", "PHILHEALTH CONTRIBUTION …", "PAGIBIG CONTRIBUTION / LOAN …"), about
-// PHP 370K a month; "SSS SICKNESS" (a benefit) is not a remittance.
+// "add rent and OPEX"). Government remittances are worded consistently ("SSS
+// CONTRIBUTION OCTOBER 2026", "PHILHEALTH CONTRIBUTION …", "PAGIBIG CONTRIBUTION
+// / LOAN …"); "SSS SICKNESS" (a benefit) is not a remittance. Rent and the
+// utilities are paid by BDO cheque, kept in the sheet's floating checks
+// (2026-11-29: "RENTAL PAYMENT (… 16, 2026)" PHP 110,000 monthly, Meralco,
+// Manila Water, Globe bill plans), so cheques count too (chequeEvents) and the
+// vendor may be in the payee or the particulars. "GENSET / TRUCK RENTAL" and
+// "PURIFIED WATER" don't match.
 export const OPEX_STREAMS = [
   { key:"sss",        tag:"Gov't – SSS",        label:"SSS remittance",        re:/\bsss\s+(contribution|loan)/i,       when:"monthly" },
   { key:"philhealth", tag:"Gov't – PhilHealth", label:"PhilHealth remittance", re:/phil\s*health\s+contribution/i,      when:"monthly" },
   { key:"pagibig",    tag:"Gov't – Pag-IBIG",   label:"Pag-IBIG remittance",   re:/pag-?\s*ibig\s+(contribution|loan)/i, when:"monthly" },
-  { key:"rent",       tag:"Rent",               label:"Rent",                  re:null,                                  when:"monthly" },
-  { key:"utilities",  tag:"Utilities",          label:"Utilities",             re:null,                                  when:"monthly" },
+  { key:"rent",       tag:"Rent",               label:"Rent",                  re:/\brental\s+payment\b|\boffice\s+rent\b/i, when:"monthly" },
+  { key:"power",      tag:"Utilities – electricity", label:"Electricity (Meralco)", re:/\bmeralco\b/i,                 when:"monthly" },
+  { key:"water",      tag:"Utilities – water",  label:"Water",                 re:/\bmanila\s+water\b|\bmaynilad\b/i, when:"monthly" },
+  { key:"telecom",    tag:"Utilities – phone / internet", label:"Phone / internet", re:/\bglobe\b|\bpldt\b|\bconverge\b/i, when:"monthly" },
 ];
+// Older rows tagged plain "Utilities" (before the split) count as electricity.
+const _streamTagAlias = { "Utilities": "Utilities – electricity" };
+
+// ── Cheques: one list (cash sheet item 3, 2026-11-29) ──
+// A cheque sits in the Daily Cash Position's floatingChecks and is carried from
+// day to day until it clears, so the same cheque is on many sheets. One event
+// per cheque: keyed by bank + cheque no. (a re-entered cheque with a new id is
+// the same cheque), else by id; dated on the first sheet it appears on; its tag
+// (noBill / payableIds / billPending) taken from any copy that has one.
+const _chkNo = v => String(v == null ? "" : v).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+export const chequeKey = r => {
+  const no = _chkNo(r && r.checkNo);
+  if (no) return `${String((r && r.bank) || "").toLowerCase()}|${no}`;
+  return r && r.id ? `id|${r.id}` : null;
+};
+const _hasTag = r => !!(r && ((Array.isArray(r.payableIds) && r.payableIds.length) || r.payableId || String(r.noBill || "").trim() || r.billPending));
+export const chequeEvents = (cashPositions = {}) => {
+  const m = new Map();
+  Object.entries(cashPositions || {}).forEach(([date, pos]) => {
+    const d = String((pos && pos.date) || date).slice(0, 10);
+    ((pos && pos.floatingChecks) || []).forEach(r => {
+      if (!r) return;
+      const amt = Math.round((Number(String(r.amount == null ? 0 : r.amount).replace(/,/g, "")) || 0) * 100) / 100;
+      if (!(amt > 0)) return;
+      const k = chequeKey(r);
+      if (!k) return;
+      const e = m.get(k);
+      if (!e) { m.set(k, { key: k, date: d, lastDate: d, first: r, last: r, amount: amt, clearedDate: r.cleared ? (r.clearedDate || d) : null, tagRow: _hasTag(r) ? r : null, tagDate: _hasTag(r) ? d : null }); return; }
+      if (d < e.date) { e.date = d; e.first = r; e.amount = amt; }
+      if (d > e.lastDate) { e.lastDate = d; e.last = r; }
+      if (r.cleared && (!e.clearedDate || (r.clearedDate || d) < e.clearedDate)) e.clearedDate = r.clearedDate || d;
+      if (_hasTag(r) && (!e.tagRow || d > e.tagDate)) { e.tagRow = r; e.tagDate = d; }
+    });
+  });
+  return [...m.values()].map(e => {
+    const t = e.tagRow || {};
+    return { key: e.key, date: e.date, lastDate: e.lastDate, clearedDate: e.clearedDate, amount: e.amount,
+      id: e.first.id || null, bank: e.last.bank || e.first.bank || "", checkNo: e.last.checkNo || e.first.checkNo || "",
+      payee: String(e.last.payee ?? "").trim() || String(e.first.payee ?? "").trim(),
+      particulars: String(e.last.particulars ?? "").trim() || String(e.first.particulars ?? "").trim(),
+      payableIds: Array.isArray(t.payableIds) ? t.payableIds.filter(Boolean) : (t.payableId ? [t.payableId] : []),
+      noBill: String(t.noBill || ""), billPending: !!t.billPending };
+  });
+};
 const _allStreams = () => [...PAYROLL_STREAMS, ...OPEX_STREAMS];
 const _ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const _dt = iso => new Date(String(iso).slice(0,10)+"T00:00:00");
@@ -2199,16 +2365,21 @@ const _dt = iso => new Date(String(iso).slice(0,10)+"T00:00:00");
 // (a payroll is sometimes split over two days or two banks).
 export const payrollEvents = (cashPositions, stream) => {
   const rows = [];
+  const take = (r, date) => {
+    // The row's Type tag decides when it names a stream; otherwise the wording
+    // of the particulars and the payee.
+    const nb = _streamTagAlias[String(r.noBill || "")] || String(r.noBill || "");
+    const text = `${r.payee || ""} ${r.particulars || ""}`;
+    if (_allStreams().some(x => x.tag === nb) ? nb !== stream.tag : !(stream.re && stream.re.test(text))) return;
+    const amt = Number(String(r.amount == null ? 0 : r.amount).replace(/,/g, "")) || 0;
+    if (amt > 0) rows.push({ date, amt });
+  };
   Object.values(cashPositions || {}).forEach(p => {
     if (!p || !p.date) return;
-    (p.disbursements?.manual || []).forEach(r => {
-      // The 🔗 tag decides when a row has a stream tag; otherwise the wording.
-      const nb = String(r.noBill || "");
-      if (_allStreams().some(x => x.tag === nb) ? nb !== stream.tag : !(stream.re && stream.re.test(String(r.particulars || "")))) return;
-      const amt = Number(String(r.amount == null ? 0 : r.amount).replace(/,/g, "")) || 0;
-      if (amt > 0) rows.push({ date: String(p.date).slice(0,10), amt });
-    });
+    (p.disbursements?.manual || []).forEach(r => take(r, String(p.date).slice(0,10)));
   });
+  // Cheques count once each, on the day they were issued.
+  chequeEvents(cashPositions).forEach(c => take(c, c.date));
   rows.sort((a, b) => a.date.localeCompare(b.date));
   const gap = stream.when === "weekly" ? 3 : 5, ev = [];
   rows.forEach(r => {

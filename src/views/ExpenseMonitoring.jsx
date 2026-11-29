@@ -273,7 +273,9 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         onSheetLink(noBill?[]:[...sel],noBill);
       } else if(canSheet){
         const dayPos=cashPositions[m.date];
-        const rows=dayPos?.disbursements?.manual||[];
+        // A cheque (cash sheet item 3) is tagged on the sheet where it was issued.
+        const isCheck=m.list==="check";
+        const rows=isCheck?(dayPos?.floatingChecks||[]):(dayPos?.disbursements?.manual||[]);
         let idx=m.rowId?rows.findIndex(x=>x.id===m.rowId):-1;
         if(idx<0&&!m.rowId&&rows[m.rowIndex]&&Math.abs(num(rows[m.rowIndex].amount)-m.amount)<0.01) idx=m.rowIndex;
         if(!dayPos||idx<0){await uiAlert("That disbursement changed on the cash sheet since this page loaded. Reopen the day and try again.");return;}
@@ -282,12 +284,13 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         const row={...md[idx],payableIds:ids};
         delete row.payableId;
         if(noBill) row.noBill=noBill; else delete row.noBill;
+        delete row.billPending;
         md[idx]=row;
         const at=new Date().toISOString();
         const label=noBill?`no bill (${noBill})`:ids.length?picked.map(billLabel).join(", "):"removed";
         const entry={at,by:userName||"—",action:"Edited",changes:[{field:`Bill link · ${m.payee||"disbursement"} ${php2(m.amount)} → ${label}`,note:true}]};
         if(pastEdit) entry.pastEdit=pastEdit;
-        saveDayPos(m.date,{...dayPos,disbursements:{...dayPos.disbursements,manual:md},audit:[...(Array.isArray(dayPos.audit)?dayPos.audit:[]),entry],savedAt:at});
+        saveDayPos(m.date,{...dayPos,...(isCheck?{floatingChecks:md}:{disbursements:{...dayPos.disbursements,manual:md}}),audit:[...(Array.isArray(dayPos.audit)?dayPos.audit:[]),entry],savedAt:at});
       }
       onClose();
     }finally{setBusy(false);}
