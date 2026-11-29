@@ -1,5 +1,5 @@
 import React,{useMemo} from "react";
-import {poLinesTotal,PO_COST_CONTROL_LIMIT,PO_MANAGER_LIMIT,PO_TIERS_ON,isTopApprover,dealDpClear,isBillingOverdue,milestoneBalance,isCashPayment,WON_STAGES} from "../core";
+import {poLinesTotal,PO_COST_CONTROL_LIMIT,PO_MANAGER_LIMIT,PO_TIERS_ON,isTopApprover,dealDpClear,dealDpAwarded,isBillingOverdue,milestoneBalance,isCashPayment,WON_STAGES,FAB_PROGRESS_STEPS,PROGRESS_STEP_CLR} from "../core";
 import {payBalance,payIsOpen} from "../data/ledger";
 
 // ─── MANAGER HOME (2026-11-07) ──────────────────────────────────────────────
@@ -14,8 +14,8 @@ import {payBalance,payIsOpen} from "../data/ledger";
 const mhNum=v=>Number(String(v??"").replace(/,/g,""))||0;
 const mhPeso=v=>{const n=Math.round(mhNum(v));return n>=1e6?"₱"+(n/1e6).toFixed(n>=1e7?1:2).replace(/\.?0+$/,"")+"M":n>=1e3?"₱"+Math.round(n/1e3)+"K":"₱"+n;};
 const MH={ink:"#0f172a",muted:"#475569",faint:"#64748b",line:"#e2e8f0",navy:"#0B2545",red:"#b91c1c",amber:"#b45309",green:"#047857"};
-const STEPS=[30,60,90,100];
-const STEP_CLR={30:"#f59e0b",60:"#3b82f6",90:"#8b5cf6",100:"#059669"};
+const STEPS=FAB_PROGRESS_STEPS;
+const STEP_CLR=PROGRESS_STEP_CLR;
 
 // Every button lands on its page already showing what it counted (2026-11-26):
 // goPOApprovals opens the PO approvals list, goBills(kind) filters Bills,
@@ -36,7 +36,7 @@ export default function ManagerHome({session,today,deals=[],billings=[],payables
     const pos=Object.entries(byPo).map(([no,ls])=>{
       const tot=poLinesTotal(prs.filter(p=>p.poNumber===no));
       const d=ls.map(l=>deals.find(x=>x.id===(l.projectId||l.dealId))).find(Boolean);
-      return{no,tot,held:!!d&&!dealDpClear(d,deals)};
+      return{no,tot,held:!!d&&!dealDpClear(d,deals)&&!dealDpAwarded(d,deals)}; // awarded + unpaid = approver gives a reason (20261128010000)
     });
     // Tiers: Cost Control ≤ ₱150K · Paolo Gomez < ₱250K · Paulo / Mar / Arrius ≥ ₱250K.
     const top=!PO_TIERS_ON||isTopApprover(session?.name);
@@ -50,7 +50,7 @@ export default function ManagerHome({session,today,deals=[],billings=[],payables
     const awards=deals.filter(d=>d.notes&&d.notes.includes("[AWARD REQUEST"));
     if(awards.length) out.push({k:"award",n:awards.length,l:`Award request${awards.length>1?"s":""} to sign off`,sub:awards.slice(0,3).map(d=>d.client||d.ceNo).filter(Boolean).join(", "),tone:"amber",open:()=>go("pipeline"),cta:"Open"});
     const held=pos.filter(p=>p.held);
-    if(held.length) out.push({k:"dp",n:held.length,l:`PO${held.length>1?"s":""} held: client hasn't paid the down payment`,sub:"Chase the client, or waive the down payment with a reason",amt:held.reduce((s,p)=>s+p.tot,0),tone:"amber",open:toPOs,cta:"Open"});
+    if(held.length) out.push({k:"dp",n:held.length,l:`PO${held.length>1?"s":""} held: project not awarded`,sub:"No PO before award: move the deal to Kickoff once won, or waive the down payment with a reason",amt:held.reduce((s,p)=>s+p.tot,0),tone:"amber",open:toPOs,cta:"Open"});
     const qs=pos.filter(p=>!p.held&&p.tot<=PO_COST_CONTROL_LIMIT);
     if(qs.length) out.push({k:"qs",n:qs.length,l:`PO${qs.length>1?"s":""} with Cost Control`,sub:"Up to ₱150K: Ardrin / Rodney approve. FYI only",amt:qs.reduce((s,p)=>s+p.tot,0),tone:"info",open:toPOs,cta:"View"});
     return out;
@@ -72,7 +72,7 @@ export default function ManagerHome({session,today,deals=[],billings=[],payables
   // ── 3. Projects ──────────────────────────────────────────────────────────
   const proj=useMemo(()=>{
     const active=deals.filter(d=>!d.isCostCenter&&!d.standbyPO&&WON_STAGES.includes(d.stage)&&d.stage!=="14 · Completed"&&pcards[d.id]);
-    const dist={none:0,30:0,60:0,90:0,100:0};
+    const dist={none:0};STEPS.forEach(s=>{dist[s]=0;});
     active.forEach(d=>{const p=pcards[d.id]?.manualProgress;dist[STEPS.includes(p)?p:"none"]++;});
     const late=active.filter(d=>{const t=pcards[d.id]?.targetEndDate;return t&&t<today&&pcards[d.id]?.manualProgress!==100;})
       .map(d=>({d,t:pcards[d.id].targetEndDate,p:pcards[d.id]?.manualProgress}))

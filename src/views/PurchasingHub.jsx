@@ -1,6 +1,6 @@
 import React,{useState,useMemo} from "react";
 import {today as TODAY,useIsMobile} from "../shared";
-import {projDisplayName,isSubconPayable,subconDpAllowPct,dealDpClear,canonRole,PO_TIERS_ON} from "../core";
+import {projDisplayName,isSubconPayable,subconDpAllowPct,dealDpClear,dealDpAwarded,canonRole,PO_TIERS_ON} from "../core";
 import {num,r2,php2,buildOrders,payBalance} from "../data/ledger";
 import {LedgerHost,linkBtn} from "./Ledgers";
 
@@ -22,10 +22,10 @@ import {LedgerHost,linkBtn} from "./Ledgers";
 // receipt was never proven.
 
 const PHC={ink:"#0f172a",muted:"#475569",faint:"#64748b",line:"#e2e8f0",navy:"#0B2545",blue:"#1d4ed8",ok:"#047857",warn:"#b45309",bad:"#b91c1c"};
-const PH_WAIT={approve:"Cost Control / a Manager (Marian: her team's POs up to ₱50K)",approveBill:"a bill approver",warehouse:"Warehouse",pm:"the PM",finance:"Finance",subcon:"the subcontractor",supplier:"the supplier"};
+const PH_WAIT={approve:"Cost Control / a Manager",approveBill:"a bill approver",warehouse:"Warehouse",pm:"the PM",finance:"Finance",subcon:"the subcontractor",supplier:"the supplier"};
 // What each FabHub role acts on. Approving / issuing a PO or WO: a Manager or the
 // Procurement Manager. Approving a bill: a Manager or Finance (not Mark).
-const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["approve","procurement"],Procurement:["procurement"],
+const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["procurement"],Procurement:["procurement"],
   Finance:["approveBill","finance"],FinanceAssistant:["finance"],Accounting:["finance"],Warehouse:["warehouse"],ProjectMover:["pm"],Operations:["pm"]};
 const PH_CUTOVER=/^Closed at AP cutover/i;
 const phLineVal=l=>num(l.actUnitCost)||num(l.estUnitCost);
@@ -72,7 +72,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[]}){
     // Next step and who owns it (first that applies).
     let next="",owner="",status="";
     if(!o.issued){
-      if(isWO&&deal&&!dealDpClear(deal,deals)){next="Client hasn't paid its down payment: waive it or wait";owner="approve";status="Blocked";}
+      if(isWO&&deal&&!dealDpClear(deal,deals)&&!dealDpAwarded(deal,deals)){next="Project not awarded: no WO before award";owner="approve";status="Blocked";}
       else if(isWO&&PO_TIERS_ON){next=wo?.ccApprovedBy?`Finance (Paolo Gomez) signs & issues · Cost Control ✓ ${wo.ccApprovedBy}`:"Cost Control (Rodney / Marian) signs, then Finance (Paolo Gomez)";owner="approve";status="Not issued";}
       else{next=`Approve & issue the ${isWO?"WO":"PO"}`;owner="approve";status="Not issued";}
     }else if(done){next="Done";status="Paid";}

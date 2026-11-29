@@ -5,7 +5,7 @@
 // (payable_payments, with every database guard), and the cash position is
 // still edited only on its own sheet.
 import {BANKS,payeeOf,particularsOf} from "../shared";
-import {poTotals,isCashPayment} from "../core";
+import {poTotals,isCashPayment,chequeEvents} from "../core";
 
 export const num=v=>Number(String(v??"").replace(/,/g,""))||0;
 export const r2=v=>Math.round(num(v)*100)/100;
@@ -141,6 +141,21 @@ export const cashMovements=(cashPositions={})=>{
         noBill:String(r.noBill||""),raw:r});
     });
   });
+  // Cheques (cash sheet item 3, 2026-11-29): each cheque once, dated the day it
+  // was issued (chequeEvents). BDO pays by cheque and its cheques were never on
+  // the disbursement rows, so payments, transfers and the bill matching missed
+  // them. A cheque that also has a disbursement row (same bank and amount,
+  // between its issue date and 3 days after it cleared) is that row, not a second payment.
+  const usedRows=new Set();
+  const addDays=(iso,k)=>{const t=new Date(String(iso).slice(0,10)+"T00:00:00");t.setDate(t.getDate()+k);return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`;};
+  chequeEvents(cashPositions).forEach(c=>{
+    const until=addDays(c.clearedDate||c.lastDate,3);
+    const twin=out.find(m=>m.dir==="out"&&m.list!=="check"&&!usedRows.has(m.key)&&m.bank===c.bank&&Math.abs(m.amount-c.amount)<0.01&&m.date>=c.date&&m.date<=until);
+    if(twin){usedRows.add(twin.key);return;}
+    out.push({key:`${c.date}#chk#${c.id||c.key}`,src:"cash",list:"check",dir:"out",date:c.date,rowId:c.id,bank:c.bank,
+      payee:c.payee,particulars:[c.particulars,c.checkNo?`Check #${c.checkNo}`:""].filter(Boolean).join(" · "),amount:c.amount,
+      checkNo:c.checkNo,clearedDate:c.clearedDate,payableIds:c.payableIds,noBill:c.noBill,billPending:c.billPending,raw:c});
+  });
   return out.sort((a,b)=>b.date.localeCompare(a.date)||a.dir.localeCompare(b.dir));
 };
 
@@ -149,7 +164,7 @@ export const cashMovements=(cashPositions={})=>{
 // Payroll is split by stream so the Cash-Flow Forecast (payrollForecast,
 // PAYROLL_STREAMS in core.js) can learn each one from the tag, whatever the
 // particulars say. "Payroll" stays for site / other payroll and older rows.
-export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Payroll","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
+export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
 export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 
 // Match each disbursement to the AP payment(s) it paid, and each collection to
