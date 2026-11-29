@@ -2,7 +2,13 @@ import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
 import {today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked} from "../shared";
 import {arSummary} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
+import {NO_BILL_KINDS} from "../data/ledger";
+
+// Cash sheet item 1: every payment row carries a Type from this day on.
+const CASH_TYPE_START="2026-11-30";
+const BILL_TYPE="Supplier / subcon bill";
 import CollectionLinkModal from "./CollectionLink";
+import {bankLoanStatus,creditLineStatus} from "./LoansView";
 
 // ── Currency input: shows grouped digits, edits raw ────────────────────────────
 const CurrInp=({value,onChange,placeholder="—",style:sx={}})=>{
@@ -62,8 +68,12 @@ const WrapCell=({value,onType,placeholder})=>{
 // carry from day to day until they are marked cleared.
 function DailyCashPosition({
   cashPositions={},saveDayPos=()=>{},billings=[],wonDeals=[],deals=null,payables=[],loans=[],suppliers=[],subcons=[],userName="",
-  role="",username="",cashStale=false,payPays=[],canPay=false,onPayMany=null
+  role="",username="",cashStale=false,payPays=[],canPay=false,onPayMany=null,
+  // Running-balance cards (2026-11-26): each opens its page already showing what
+  // it sums (App's goCollect / goBills / Loans); Checks scrolls to the table here.
+  onGoCollect=null,onGoBills=null,onOpenLoans=null
 }){
+  const floatRef=useRef(null);
   const[selDate,setSelDate]=useState(today);
   // ── Edit rights & day lock (see cashCanEdit / cashDayLocked in shared.jsx) ──
   // Only Managers and the assigned preparer may save; a day locks for
@@ -264,6 +274,34 @@ function DailyCashPosition({
   const clearedFloat =useMemo(()=>floatChecks.filter(c=>c.cleared),[floatChecks]);
   const clearedTotal =useMemo(()=>clearedFloat.reduce((s,r)=>s+n(r.amount),0),[clearedFloat]);
 
+  // ── Type on every payment row (cash sheet item 1, 2026-11-29) ──
+  // Each disbursement and cheque says what it is: a supplier / subcon bill (then
+  // 🔗 names the bill) or one of NO_BILL_KINDS. From CASH_TYPE_START, Save asks
+  // for a Type on every row that has an amount; older sheets only show the gap.
+  // Stored in the existing fields: payableIds / noBill, plus billPending for a
+  // supplier payment whose bill isn't linked yet.
+  const typeOf=r=>((Array.isArray(r?.payableIds)&&r.payableIds.length)||r?.payableId||r?.billPending)?BILL_TYPE:String(r?.noBill||"");
+  const withType=(r,v)=>{
+    const o={...r};
+    if(v===BILL_TYPE){o.billPending=!((Array.isArray(o.payableIds)&&o.payableIds.length)||o.payableId);delete o.noBill;}
+    else{delete o.billPending;delete o.payableId;o.payableIds=[];if(v) o.noBill=v; else delete o.noBill;}
+    return o;
+  };
+  const typeRequired=selDate>=CASH_TYPE_START;
+  const needsType=r=>n(r.amount)>0&&!typeOf(r);
+  const untypedDisb=manualDisb.filter(needsType).length;
+  const untypedChecks=floatChecks.filter(c=>!c.carried&&!c.cleared&&needsType(c)).length;
+  const typeSelect=(row,onPick)=>(
+    <select value={typeOf(row)} disabled={readOnly} onChange={e=>onPick(e.target.value)}
+      title={typeOf(row)?typeOf(row):"What is this payment? Pick a Type."}
+      style={{width:"100%",fontFamily:"inherit",fontSize:".72rem",padding:"4px 4px",borderRadius:5,background:"#fff",
+        border:`1px solid ${needsType(row)&&typeRequired?"#dc2626":"#cbd5e1"}`,color:typeOf(row)?"#0f172a":"#94a3b8"}}>
+      <option value="">— Type —</option>
+      <option value={BILL_TYPE}>{BILL_TYPE}</option>
+      {NO_BILL_KINDS.map(k=><option key={k} value={k}>{k}</option>)}
+    </select>
+  );
+
   // Recorded but not assigned to a bank — surfaced so the TOTAL row and per-bank columns reconcile
   const isUntagged=(r)=>!BANKS.some(b=>b.id===r.bank);
   const untaggedColl =manualColl.filter(isUntagged).reduce((s,r)=>s+n(r.amount),0);
@@ -369,17 +407,20 @@ function DailyCashPosition({
   const totalCashAll=opEnd+reserveBal;
 
   // ── Loan metrics (memo only) ──
+  // Same basis as Executive › Loans (LoansView): a bank loan owes principal −
+  // principal repaid, a credit line owes draws − principal repaid. Until
+  // 2026-11-26 this re-amortised each loan at its interest rate and counted a
+  // credit line's (blank) principal, so it ignored the BPI line's ₱2M drawn and
+  // showed ₱18.26M against the Loans page's ₱20.99M.
   const loanMetrics=useMemo(()=>{
-    const monthlyRate=l=>Number(l.interestRate||0)/100/12;
     let totalBalance=0,monthlyPaymentTotal=0;const loanRows=[];
     (loans||[]).filter(l=>l.status!=="Paid Off"&&l.status!=="Cancelled").forEach(l=>{
-      let balance=Number(l.principal||0);const mr=monthlyRate(l);
-      (l.payments||[]).slice().sort((a,b)=>a.date>b.date?1:-1).forEach(p=>{
-        const interest=balance*mr;balance=Math.max(0,balance-Math.max(0,Number(p.amount||0)-interest));
-      });
+      const line=l.kind==="credit_line";
+      const st=line?creditLineStatus(l):bankLoanStatus(l,today);
+      const balance=line?st.drawn:st.balance;
       const monthly=Number(l.monthlyPayment||0);
       totalBalance+=balance;monthlyPaymentTotal+=monthly;
-      loanRows.push({...l,remainingBalance:balance,monthly});
+      loanRows.push({...l,remainingBalance:balance,monthly,line,nextDue:line?null:st.nextDue,dueIn:line?null:st.dueIn,limit:line?st.limit:0});
     });
     return{totalBalance,monthlyPaymentTotal,loanRows};
   },[loans]);
@@ -520,6 +561,11 @@ function DailyCashPosition({
   // check a stale tab could silently clobber fresher data.
   const handleSave=async ()=>{
     if(readOnly) return;
+    if(typeRequired&&(untypedDisb||untypedChecks)){
+      await uiConfirm({title:"Pick a Type for every payment",tone:"warning",confirmLabel:"OK",cancelLabel:"Close",
+        message:`${untypedDisb?`${untypedDisb} disbursement${untypedDisb===1?"":"s"}`:""}${untypedDisb&&untypedChecks?" and ":""}${untypedChecks?`${untypedChecks} cheque${untypedChecks===1?"":"s"}`:""} on ${fmtDate(selDate)} ${untypedDisb+untypedChecks===1?"has":"have"} no Type (the rows outlined in red).\n\nPick what each one is: a supplier / subcon bill, payroll, a loan, a government remittance, rent, a transfer between GMD banks… Then Save again. Nothing is lost: the sheet keeps what you typed.`});
+      return;
+    }
     // Guard: if the store is stale (the last Supabase refresh failed, so we're
     // looking at the local cache), saving now would upsert unconfirmed figures on
     // top of whatever is really on the server. Warn and require an explicit override.
@@ -686,6 +732,7 @@ function DailyCashPosition({
     const row={...md[idx],payableIds:ids};
     delete row.payableId;
     if(noBill) row.noBill=noBill; else delete row.noBill;
+    if(ids.length||noBill) delete row.billPending;
     md[idx]=row;
     f("disbursements.manual",md);
   };
@@ -856,13 +903,29 @@ function DailyCashPosition({
               {l:"Running Payables",v:payablesUnpaid,c:"#dc2626",sub:"Unpaid payables"},
               {l:"Running Loan Balance",v:outstandingLoan,c:C.blue,sub:"Excl. from cash total"},
               {l:"Total Checks to be Cleared",v:floatingTotal,c:"#b45309",sub:"Uncleared floating checks"},
-            ].map(({l,v,c,sub})=>(
-              <div key={l} style={{background:"#f8fafc",border:`1px solid ${C.grid}`,borderRadius:8,padding:"9px 12px"}}>
-                <div style={{fontSize:".6rem",textTransform:"uppercase",letterSpacing:".6px",color:"#94a3b8",fontWeight:700}}>{l}</div>
+            ].map(({l,v,c,sub},i)=>{
+              const go=[
+                onGoCollect&&(()=>onGoCollect("sent")),
+                onGoBills&&(()=>onGoBills()),
+                onOpenLoans,
+                ()=>{try{floatRef.current&&floatRef.current.scrollIntoView({behavior:"smooth",block:"start"});}catch{}},
+              ][i];
+              if(!go) return(
+                <div key={l} style={{background:"#f8fafc",border:`1px solid ${C.grid}`,borderRadius:8,padding:"9px 12px"}}>
+                  <div style={{fontSize:".6rem",textTransform:"uppercase",letterSpacing:".6px",color:"#94a3b8",fontWeight:700}}>{l}</div>
+                  <div style={{fontWeight:800,fontSize:"1rem",color:c,marginTop:2,fontVariantNumeric:"tabular-nums"}}>{peso(v)}</div>
+                  <div style={{fontSize:".6rem",color:"#cbd5e1",marginTop:1}}>{sub}</div>
+                </div>);
+              const where=["Open list in Billing","Open Bills","Open Loans","Go to checks"][i];
+              return(
+              <div key={l} role="button" tabIndex={0} title={where} onClick={go}
+                onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}}}
+                style={{background:"#f8fafc",border:`1px solid ${C.grid}`,borderRadius:8,padding:"9px 12px",cursor:"pointer",position:"relative"}}>
+                <div style={{fontSize:".6rem",textTransform:"uppercase",letterSpacing:".6px",color:"#94a3b8",fontWeight:700,paddingRight:14}}>{l}</div>
                 <div style={{fontWeight:800,fontSize:"1rem",color:c,marginTop:2,fontVariantNumeric:"tabular-nums"}}>{peso(v)}</div>
-                <div style={{fontSize:".6rem",color:"#cbd5e1",marginTop:1}}>{sub}</div>
-              </div>
-            ))}
+                <div style={{fontSize:".6rem",color:"#94a3b8",marginTop:1}}>{sub} · <span style={{color:c,fontWeight:700}}>{where} ›</span></div>
+              </div>);
+            })}
           </div>
 
           {/* PAYABLES AGING & CASH COVERAGE — answers "can we actually pay this?" */}
@@ -1120,13 +1183,14 @@ function DailyCashPosition({
                 <th style={{...th,textAlign:"left"}}>Payee</th>
                 <th style={{...th,textAlign:"left"}}>Particulars</th>
                 <th style={{...th,width:mob?110:160}}>Amount</th>
+                <th style={{...th,width:mob?120:170}} title="What this payment is. Required on every row from 30 Nov 2026.">Type</th>
                 <th style={{...th,width:mob?80:120}} title="The bill this disbursement paid. Tap 🔗 to link it.">Bill</th>
                 <th style={{...th,width:40,background:"#fff",border:"none"}}></th>
               </tr>
             </thead>
             <tbody>
               {manualDisb.length===0&&(
-                <tr><td colSpan={6} style={{...td,color:"#94a3b8",fontStyle:"italic",padding:"10px"}}>No disbursements for {fmtDate(selDate)}. Add rows below.</td></tr>
+                <tr><td colSpan={7} style={{...td,color:"#94a3b8",fontStyle:"italic",padding:"10px"}}>No disbursements for {fmtDate(selDate)}. Add rows below.</td></tr>
               )}
               {manualDisb.map((row,ri)=>(
                 <tr key={row.id||ri} style={{background:ri%2?C.zebra:"#fff"}}>
@@ -1137,11 +1201,12 @@ function DailyCashPosition({
                   <td style={{...td,padding:2}}>
                     <CurrInp value={row.amount||""} onChange={e=>{const md=[...manualDisb];md[ri]={...md[ri],amount:e.target.value};f("disbursements.manual",md);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                   </td>
+                  <td style={{...td,padding:2}}>{typeSelect(row,v=>{const md=[...manualDisb];md[ri]=withType(md[ri],v);f("disbursements.manual",md);if(v===BILL_TYPE&&!((row.payableIds||[]).length||row.payableId)&&n(row.amount)>0&&!readOnly) openLink(md[ri],ri);})}</td>
                   <td style={{...td,fontSize:".7rem",color:"#475569"}}>
                     {readOnly||!(n(row.amount)>0)
                       ?billLinkLabel(row)
                       :<button onClick={()=>openLink(row,ri)} title="Tie this disbursement to the bill it paid" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
-                        {(row.payableIds?.length||row.payableId||row.noBill)?billLinkLabel(row):"🔗 Link bill"}
+                        {(row.payableIds?.length||row.payableId||row.noBill)?billLinkLabel(row):row.billPending?<span style={{color:"#dc2626",fontWeight:700}}>🔗 Which bill?</span>:"🔗 Link bill"}
                       </button>}
                   </td>
                   <td style={{...td,padding:2,textAlign:"center",border:"none"}}>{delBtn(()=>f("disbursements.manual",manualDisb.filter((_,j)=>j!==ri)))}</td>
@@ -1150,6 +1215,7 @@ function DailyCashPosition({
               <tr style={{background:"#f1e9e2"}}>
                 <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={3}>TOTAL</td>
                 <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}</td>
+                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
               </tr>
@@ -1192,6 +1258,7 @@ function DailyCashPosition({
                 <td style={{...td,padding:2}}>
                   <CurrInp value={row.amount||""} onChange={e=>set({amount:e.target.value})} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                 </td>
+                <td style={{...td,padding:2}}>{typeSelect(row,v=>{const fc=[...floatChecks];fc[ri]=withType(fc[ri],v);f("floatingChecks",fc);})}</td>
                 <td style={{...td,textAlign:"center"}}>
                   {row.cleared
                     ?<span style={{display:"inline-flex",alignItems:"center",gap:5}}>
@@ -1214,6 +1281,7 @@ function DailyCashPosition({
               <th style={{...th,textAlign:"left"}}>Particulars</th>
               <th style={{...th,width:mob?80:110}}>Check No.</th>
               <th style={{...th,width:mob?100:150}}>Amount</th>
+              <th style={{...th,width:mob?120:170}} title="What this cheque pays. Required on new cheques from 30 Nov 2026; Expense Monitoring links it to the bill.">Type</th>
               <th style={{...th,width:mob?96:150}}>Status</th>
               <th style={{...th,width:40,background:"#fff",border:"none"}}></th>
             </tr>
@@ -1224,6 +1292,7 @@ function DailyCashPosition({
           const clearedRows=indexed.filter(x=>x.row.cleared);
           return(
           <>
+            <div ref={floatRef} style={{scrollMarginTop:70}}/>
             {sectionHdr("Floating Checks (uncleared)","#b45309",
               <span style={{fontWeight:800,fontSize:".72rem",color:"#fff"}}>{peso(floatingTotal)}</span>
             )}
@@ -1232,12 +1301,13 @@ function DailyCashPosition({
                 <thead>{headRow}</thead>
                 <tbody>
                   {openRows.length===0&&(
-                    <tr><td colSpan={7} style={{...td,color:"#94a3b8",fontStyle:"italic",padding:"10px"}}>No floating checks. Add released cheques below — they stay here every day until you mark them cleared.</td></tr>
+                    <tr><td colSpan={8} style={{...td,color:"#94a3b8",fontStyle:"italic",padding:"10px"}}>No floating checks. Add released cheques below — they stay here every day until you mark them cleared.</td></tr>
                   )}
                   {openRows.map(({row,ri},i)=>checkRow(row,ri,i))}
                   <tr style={{background:"#f1e9e2"}}>
                     <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={4}>TOTAL FLOATING (uncleared)</td>
                     <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(floatingTotal)}</td>
+                    <td style={{...td,fontSize:".68rem",color:untypedChecks&&typeRequired?"#dc2626":"#64748b"}}>{untypedChecks?`${untypedChecks} without a Type`:""}</td>
                     <td style={{...td,border:"none",background:"#fff"}} colSpan={2}></td>
                   </tr>
                 </tbody>
@@ -1261,6 +1331,7 @@ function DailyCashPosition({
                     <tr style={{background:"#e7f5ef"}}>
                       <td style={{...td,fontWeight:900,color:"#065f46"}} colSpan={4}>TOTAL CLEARED</td>
                       <td style={{...td,...numCell,fontWeight:900,color:"#047857"}}>{fmt2(clearedTotal)}</td>
+                      <td style={td}></td>
                       <td style={{...td,border:"none",background:"#fff"}} colSpan={2}></td>
                     </tr>
                   </tbody>

@@ -8,16 +8,18 @@ import {useSharePdf,openPdfTab as openPdfTabShared} from "./views/SharePdf";
 import SupplierDocsPanel from "./views/SupplierDocsPanel";
 import CashOutModal,{openCashOut,closeCashOut,cashOutHas,OrderPicker} from "./views/CashOutModal";
 import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
+import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
+import CollectionsLog from "./views/CollectionsLog";
 import {buildOrders,payIsOpen,payBalance} from "./data/ledger";
-import {fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex} from './shared';
+import {fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
 import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 
 // Returns a component whose function IDENTITY is stable across renders while its
@@ -1311,7 +1313,9 @@ function AwardModal({deal,session,today,onClose,onConfirm,drfs}){
     triggerNote:req.triggerNote||"",
     pm1:req.pm1Suggestion||"",pm2:"",pm3:"",coordinator:"",
     aeAssigned:req.aeAssigned||deal?.salesOwner||"",
-    startDate:today,commsLink:deal?.commsGroup||"",
+    // Turnover starts blank (2026-11-28): defaulting to today gave 11 projects a
+    // same-day turnover that showed red from the day after award. Blank = "No TAT".
+    startDate:"",commsLink:deal?.commsGroup||"",
     scopeNotes:req.scopeNotes||"",
     specialInstructions:req.specialInstructions||"",
     designer:req.designer||drf.designer||"",
@@ -1408,6 +1412,8 @@ function AwardModal({deal,session,today,onClose,onConfirm,drfs}){
           <Fld label="Target Turnover Date" hint="When do we hand over the project to the client?">
             <Inp type="date" value={form.startDate} onChange={e=>f("startDate",e.target.value)}/>
             {form.startDate&&form.startDate<today&&<div style={{fontSize:".7rem",color:"#f59e0b",marginTop:3,fontWeight:600}}>⚠ Date is in the past — please confirm this is correct.</div>}
+            {form.startDate&&form.startDate===(form.triggerDate||today)&&<div style={{fontSize:".7rem",color:"#f59e0b",marginTop:3,fontWeight:600}}>⚠ Same day as the award. Leave it blank if the turnover date isn't known yet.</div>}
+            {!form.startDate&&<div style={{fontSize:".7rem",color:"#64748b",marginTop:3}}>Leave blank if not known yet; Operations sets it on the project card.</div>}
           </Fld>
           <div style={{gridColumn:"1/-1"}}>
             <Fld label="Comms Group Link" hint="WhatsApp or Viber group — add all stakeholders">
@@ -1601,79 +1607,117 @@ function CollectionsPanel({wonDeals,infs,onUpdatePayment,onLogPayment,readonly=f
 }
 
 // ─── DEAL FORM MODAL ──────────────────────────────────────────────────────────
-function ClientAutocomplete({value:initVal, onChange, existingNames=[]}){
-  const[localVal,setLocalVal]= useState(initVal||"");
-  const[show,    setShow]    = useState(false);
-  // Sync if parent resets (e.g. new deal)
-  useEffect(()=>{ setLocalVal(initVal||""); },[initVal]);
-
-  // Known client universe = seed directory + names already used on deals, so
-  // the box suggests (and dedupe-checks against) clients that really exist —
-  // not just the hardcoded GMD list. De-duplicated by normalized key.
-  const known = useMemo(()=>{
+// Client field: a search box over the client list, pick-only (Paulo, 2026-11-27).
+// The list is the clients master table plus every client name already on a deal.
+// Typing only searches: the deal keeps its client until one is picked from the list
+// or added with "+ Add new client". Adding goes through add_client (migration
+// 20261128030000): Manager / Sales / SalesOpsAdmin, refuses a duplicate spelling,
+// and a close name ("Primer Group" next to "PRIMER GROUP OF COMPANIES") needs an
+// explicit "different company" confirmation. Credit terms and reports match on the
+// exact name, so a stray spelling silently loses them.
+let _clientMasterCache=null;
+function ClientAutocomplete({value, onChange, existingNames=[], role}){
+  const[localVal,setLocalVal]=useState(value||"");
+  const[show,setShow]=useState(false);
+  const[master,setMaster]=useState(_clientMasterCache||[]);
+  const[confirmAdd,setConfirmAdd]=useState(null); // {name, near:[...]}
+  const[busy,setBusy]=useState(false);
+  const[msg,setMsg]=useState("");
+  useEffect(()=>{setLocalVal(value||"");},[value]);
+  useEffect(()=>{
+    if(_clientMasterCache||!isSupabaseReady()) return;
+    let alive=true;
+    supabase.from("clients").select("name,is_active").then(({data,error})=>{
+      if(error||!alive) return;
+      _clientMasterCache=(data||[]).filter(c=>c.is_active!==false).map(c=>String(c.name||"").trim()).filter(Boolean);
+      setMaster(_clientMasterCache);
+    });
+    return()=>{alive=false;};
+  },[]);
+  const canAdd=CLIENT_ADD_ROLES.includes(canonRole(role));
+  // One entry per spelling (case and spaces ignored); seed directory keeps its city / phone.
+  const known=useMemo(()=>{
     const map=new Map();
-    GMD_CLIENTS.forEach(c=>{const k=clientKey(c.name);if(!map.has(k))map.set(k,{name:c.name,city:c.city,phone:c.phone,balance:c.balance});});
-    (existingNames||[]).forEach(n=>{const k=clientKey(n);if(k&&!map.has(k))map.set(k,{name:n});});
+    const put=(name,extra)=>{const nm=String(name||"").trim();const k=nm.toLowerCase();if(nm&&!map.has(k))map.set(k,{name:nm,...extra});};
+    master.forEach(n=>put(n));
+    (existingNames||[]).forEach(n=>put(n));
+    GMD_CLIENTS.forEach(c=>put(c.name,{city:c.city,phone:c.phone,balance:c.balance}));
     return [...map.values()];
-  },[existingNames]);
-
-  const suggestions = useMemo(()=>{
-    if(!localVal||localVal.length<2) return [];
-    const q = localVal.toLowerCase();
-    return known.filter(c=>c.name.toLowerCase().includes(q)).slice(0,8);
-  },[localVal,known]);
-
-  // Duplicate guard: typed name normalizes to an existing client but isn't an
-  // exact match (e.g. "collecticons inc" vs stored "Collecticons Inc.").
-  const dup = useMemo(()=>{
-    if(!localVal||localVal.trim().length<2) return null;
-    const k=clientKey(localVal);
-    const hit=known.find(c=>clientKey(c.name)===k);
-    return hit&&hit.name!==localVal ? hit : null;
-  },[localVal,known]);
-
-  const exactKnown = known.some(c=>c.name.toLowerCase()===localVal.toLowerCase());
-  const pick = (name) => { setLocalVal(name); onChange(name); setShow(false); };
-
+  },[master,existingNames]);
+  const q=localVal.trim();
+  const suggestions=useMemo(()=>{
+    if(q.length<1) return [];
+    const ql=q.toLowerCase(), qk=clientMatchKey(q);
+    const near=new Set(clientNearMatches(q,known.map(c=>c.name)).map(n=>n.toLowerCase()));
+    return known.filter(c=>c.name.toLowerCase().includes(ql)||(qk&&clientMatchKey(c.name).includes(qk))||near.has(c.name.toLowerCase())).slice(0,10);
+  },[q,known]);
+  const exactKnown=known.some(c=>c.name.toLowerCase()===q.toLowerCase());
+  const pick=(name)=>{setLocalVal(name);onChange(name);setShow(false);setConfirmAdd(null);setMsg("");};
+  const doAdd=async(name,confirmed)=>{
+    if(busy) return;
+    if(!isSupabaseReady()){setMsg("No server connection: a new client can only be added online.");return;}
+    setBusy(true);setMsg("");
+    const{data,error}=await supabase.rpc("add_client",{p_name:name,p_confirmed:!!confirmed});
+    setBusy(false);
+    if(error){
+      if(error.hint==="confirm_different"){setConfirmAdd({name,near:clientNearMatches(name,known.map(c=>c.name))});return;}
+      setMsg(error.message||"Client not added.");return;
+    }
+    const added=String(data||name).trim();
+    _clientMasterCache=[...(_clientMasterCache||master),added];
+    setMaster(_clientMasterCache);
+    pick(added);
+    toastEmit&&toastEmit("Client added: "+added,"success");
+  };
+  const startAdd=()=>{
+    const name=q.replace(/\s+/g," ");
+    if(name.length<2) return;
+    const near=clientNearMatches(name,known.map(c=>c.name));
+    if(near.length) setConfirmAdd({name,near}); else doAdd(name,false);
+  };
+  // Leaving the box without picking puts the deal's client back (typing alone never saves).
+  const typedRef=useRef(localVal);typedRef.current=localVal;
+  const confirmRef=useRef(confirmAdd);confirmRef.current=confirmAdd;
+  const onBlur=()=>setTimeout(()=>{
+    setShow(false);
+    const cur=typedRef.current;
+    if(confirmRef.current||cur===(value||"")) return;
+    if(cur.trim()) setMsg("Pick a client from the list, or add it as a new client.");
+    setLocalVal(value||"");
+  },180);
+  const inp={width:"100%",border:"1.5px solid "+(msg?"#f59e0b":"#e2e8f0"),borderRadius:8,padding:"9px 12px",fontFamily:"inherit",fontSize:".87rem",color:"#1e293b",background:"#fff",boxSizing:"border-box",outline:"none"};
+  const row={padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #f1f5f9"};
   return(
     <div style={{position:"relative"}}>
-      <input
-        value={localVal}
-        onChange={e=>{setLocalVal(e.target.value);onChange(e.target.value);setShow(true);}}
-        onFocus={()=>setShow(true)}
-        onBlur={()=>setTimeout(()=>setShow(false),150)}
-        placeholder="Start typing client name…"
-        style={{width:"100%",border:`1.5px solid ${dup?"#f59e0b":"#e2e8f0"}`,borderRadius:8,padding:"9px 12px",fontFamily:"inherit",fontSize:".87rem",color:"#1e293b",background:"#fff",boxSizing:"border-box",outline:"none"}}
-      />
-      {/* Possible-duplicate nudge — visible even when the dropdown is closed */}
-      {dup&&(
-        <div style={{marginTop:5,background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:8,padding:"7px 10px",fontSize:".76rem",color:"#92400e",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-          <span>⚠ Looks like an existing client:</span>
-          <button type="button" onMouseDown={()=>pick(dup.name)} style={{background:"#f59e0b",border:"none",borderRadius:6,padding:"3px 9px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".74rem",cursor:"pointer"}}>Use “{dup.name}”</button>
-          <span style={{color:"#b45309"}}>— avoids a duplicate client.</span>
+      <input value={localVal} onChange={e=>{setLocalVal(e.target.value);setShow(true);setMsg("");setConfirmAdd(null);}}
+        onFocus={()=>setShow(true)} onBlur={onBlur} placeholder="Search clients…" aria-label="Client" autoComplete="off" style={inp}/>
+      {value&&localVal!==value&&<div style={{fontSize:".7rem",color:"#64748b",marginTop:3}}>{"Current client: "}<b>{value}</b>{" (kept until you pick another)"}</div>}
+      {msg&&<div role="alert" style={{marginTop:5,fontSize:".75rem",color:"#b45309"}}>{msg}</div>}
+      {confirmAdd&&(
+        <div style={{marginTop:6,background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:8,padding:"8px 10px",fontSize:".76rem",color:"#92400e"}}>
+          <div style={{fontWeight:700,marginBottom:6}}>{"Is “"+confirmAdd.name+"” one of these existing clients?"}</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {confirmAdd.near.map(n=><button key={n} type="button" onMouseDown={e=>{e.preventDefault();pick(n);}} style={{background:"#f59e0b",border:"none",borderRadius:6,padding:"4px 10px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".74rem",cursor:"pointer"}}>{"Use “"+n+"”"}</button>)}
+            <button type="button" disabled={busy} onMouseDown={e=>{e.preventDefault();doAdd(confirmAdd.name,true);}} style={{background:"#fff",border:"1.5px solid #b45309",borderRadius:6,padding:"4px 10px",color:"#b45309",fontFamily:"inherit",fontWeight:700,fontSize:".74rem",cursor:busy?"wait":"pointer"}}>{busy?"Adding…":"No, it’s a different company: add it"}</button>
+            <button type="button" onMouseDown={e=>{e.preventDefault();setConfirmAdd(null);setLocalVal(value||"");}} style={{background:"none",border:"none",color:"#64748b",fontFamily:"inherit",fontSize:".74rem",cursor:"pointer"}}>Cancel</button>
+          </div>
         </div>
       )}
-      {show && (localVal.length>=1) && (suggestions.length>0 || (localVal.length>=2 && !exactKnown)) && (
-        <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#fff",border:"1.5px solid #e2e8f0",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,.12)",zIndex:200,maxHeight:280,overflowY:"auto",marginTop:4}}>
-          {suggestions.map((c,i)=>(
-            <div key={i} onMouseDown={()=>pick(c.name)}
-              style={{padding:"10px 14px",cursor:"pointer",borderBottom:"1px solid #f1f5f9",transition:"background .1s"}}
-              onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
-              onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
+      {show&&!confirmAdd&&q.length>=1&&(suggestions.length>0||(q.length>=2&&!exactKnown))&&(
+        <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#fff",border:"1.5px solid #e2e8f0",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,.12)",zIndex:200,maxHeight:300,overflowY:"auto",marginTop:4}}>
+          {suggestions.map(c=>(
+            <div key={c.name} onMouseDown={e=>{e.preventDefault();pick(c.name);}} style={row}
+              onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"} onMouseLeave={e=>e.currentTarget.style.background="#fff"}>
               <div style={{fontWeight:600,color:"#0f172a",fontSize:".86rem"}}>{c.name}</div>
-              <div style={{display:"flex",gap:12,marginTop:2,flexWrap:"wrap"}}>
-                {c.city&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>📍 {c.city}</span>}
-                {c.phone&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>📞 {c.phone}</span>}
-                {c.balance>0&&<span style={{fontSize:".7rem",color:"#ef4444",fontWeight:700}}>⚠ ₱{c.balance.toLocaleString()} open balance</span>}
-              </div>
+              {(c.city||c.phone)&&<div style={{display:"flex",gap:12,marginTop:2,flexWrap:"wrap"}}>
+                {c.city&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>{"📍 "+c.city}</span>}
+                {c.phone&&<span style={{fontSize:".7rem",color:"#94a3b8"}}>{"📞 "+c.phone}</span>}
+              </div>}
             </div>
           ))}
-          {localVal&&!exactKnown&&(
-            <div onMouseDown={()=>pick(localVal)}
-              style={{padding:"10px 14px",cursor:"pointer",background:"#fafafa",borderTop:"1px solid #e2e8f0",fontSize:".82rem",color:dup?"#b45309":"#3b82f6",fontWeight:600}}>
-              {dup?`+ Add "${localVal}" anyway as a new client`:`+ Add "${localVal}" as new client`}
-            </div>
-          )}
+          {q.length>=2&&!exactKnown&&(canAdd
+            ?<div onMouseDown={e=>{e.preventDefault();startAdd();}} style={{...row,background:"#fafafa",borderTop:"1px solid #e2e8f0",fontSize:".82rem",color:"#2563eb",fontWeight:700}}>{busy?"Adding…":"+ Add “"+q+"” as a new client"}</div>
+            :<div style={{...row,background:"#fafafa",cursor:"default",fontSize:".76rem",color:"#64748b"}}>{"Not on the list. Only Sales, SalesOpsAdmin or a Manager can add a new client."}</div>)}
         </div>
       )}
     </div>
@@ -1743,8 +1787,8 @@ function DealModal({open,onClose,form:initialForm,setForm:_setForm,onSave,editId
       {/* ── SECTION 1: DEAL ESSENTIALS ─────────────────────────────────── */}
       <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14}}>
         <div style={{gridColumn:"1/-1"}}>
-          <Fld label="Client Name" required hint="Start typing to search from your GMD clients">
-            <ClientAutocomplete value={form.client} onChange={v=>f("client",v)} existingNames={[...new Set((deals||[]).map(d=>d.client).filter(Boolean))]}/>
+          <Fld label="Client Name" required hint="Search and pick the client. Not on the list? Add it as a new client.">
+            <ClientAutocomplete value={form.client} onChange={v=>f("client",v)} role={role} existingNames={[...new Set((deals||[]).map(d=>d.client).filter(Boolean))]}/>
           </Fld>
         </div>
         <Fld label="Project Name" hint="e.g. SM Megamall Fit-Out Phase 1"><Inp value={form.contact} onChange={e=>f("contact",e.target.value)} placeholder="e.g. SM Megamall Fit-Out Phase 1"/></Fld>
@@ -3188,7 +3232,7 @@ function AcctHome({exps,vouchers,fmt,today,greeting,todayL,session,setPage,setFi
 
 // Read-only Audit Trail for soft-deleted financial records. Lazy-loads
 // audit_log (so it doesn't slow app startup) and lets Finance restore a row.
-function AuditTrailView({isMobile,fmt,setPage,restoreFinancial,labelFor,Wrap}){
+function AuditTrailView({isMobile,fmt,setPage,restoreFinancial,labelFor,Wrap,openDay}){
   const[rows,setRows]=useState(null);
   const[busy,setBusy]=useState("");
   const load=useCallback(async()=>{
@@ -3214,6 +3258,7 @@ function AuditTrailView({isMobile,fmt,setPage,restoreFinancial,labelFor,Wrap}){
           <div style={{color:"#64748b",fontSize:".85rem",marginTop:2}}>Billing edits &amp; deletions — who, when, what changed. Deleted rows can be restored.</div>
         </div>
         <div style={{display:"flex",gap:8}}>
+          {openDay&&<button onClick={openDay} style={{background:"#0B2545",border:"none",borderRadius:9,padding:"8px 16px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",cursor:"pointer"}}>📅 By day</button>}
           <button onClick={load} style={{background:"#475569",border:"none",borderRadius:9,padding:"8px 16px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",cursor:"pointer"}}>↻ Refresh</button>
           <button onClick={()=>setPage("acctdash")} style={{background:"#0f172a",border:"none",borderRadius:9,padding:"8px 16px",color:"#facc15",fontFamily:"inherit",fontWeight:800,fontSize:".8rem",cursor:"pointer"}}>← Accounting</button>
         </div>
@@ -3419,9 +3464,10 @@ function DueDateBackfillModal({open,onClose,billings,payables,deals,updateMilest
   const peso=v=>"₱"+Math.round(Number(v)||0).toLocaleString("en-PH");
   const missBill=useMemo(()=>(billings||[]).filter(b=>{
     if(b.status==="Cancelled"||b.status==="Fully Paid") return false;
+    if(b.status==="Draft" && milestonePaid(b)<=0) return false; // not sent, not owed yet
     return milestoneBalance(b,(deals||[]).find(d=>d.id===b.dealId))>0.5 && !b.dueDate;
   }),[billings,deals]);
-  const missPay=useMemo(()=>(payables||[]).filter(p=>p.status!=="Paid"&&p.status!=="Cancelled"&&Number(p.amount)>0&&!p.dueDate),[payables]);
+  const missPay=useMemo(()=>(payables||[]).filter(p=>payIsOpen(p)&&!p.dueDate),[payables]);
   const[edits,setEdits]=useState({});
   useEffect(()=>{ if(open) setEdits({}); },[open]);
   const dealName=id=>{const d=(deals||[]).find(x=>x.id===id);return d?(d.client||d.contact||""):"";};
@@ -3467,7 +3513,7 @@ function DueDateBackfillModal({open,onClose,billings,payables,deals,updateMilest
             <div style={{fontWeight:700,fontSize:".84rem",color:"#0f172a",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.vendor||"Payable"}</div>
             <div style={{fontSize:".7rem",color:"#94a3b8"}}>{p.apNumber||p.poNumber||p.invoiceNumber||p.category||""}</div>
           </div>
-          <div style={{fontWeight:800,fontSize:".84rem",color:"#b45309",fontVariantNumeric:"tabular-nums"}}>{peso(p.amount)}</div>
+          <div style={{fontWeight:800,fontSize:".84rem",color:"#b45309",fontVariantNumeric:"tabular-nums"}}>{peso(payBalance(p))}</div>
           <Inp type="date" value={edits["p:"+p.id]||""} onChange={e=>setE("p:"+p.id,e.target.value)}/>
         </div>
       ))}
@@ -3483,33 +3529,59 @@ function DueDateBackfillModal({open,onClose,billings,payables,deals,updateMilest
 // Forward view of working cash: projects expected collections (outstanding
 // billings) against expected payments (payables, uncleared checks, loan
 // amortizations) week by week, flagging when the projected balance runs short.
-function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wrap,isMobile,onFixDueDates,deals=[]}){
+function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wrap,isMobile,onFixDueDates,deals=[],prs=[],swos=[]}){
   const money=v=>(v<0?"−₱":"₱")+Math.round(Math.abs(Number(v)||0)).toLocaleString("en-PH");
   const DAY=86400000, WEEKS=8;
   const start=new Date(); start.setHours(0,0,0,0);
   const today=start.getTime();
   const parse=d=>{ if(!d) return null; const t=new Date(d); return isNaN(t.getTime())?null:(t.setHours(0,0,0,0),t.getTime()); };
 
-  // Opening working cash = latest reconciled position across operating banks
-  const opening=(()=>{
-    const days=Object.values(cashPositions||{}).filter(p=>p&&p.banks&&(p.date||"")<=today).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-    if(!days[0]) return 0;
-    return BANKS.filter(b=>b.type==="Operating").reduce((s,b)=>{const r=days[0].banks?.[b.id]||{};return s+(Number(r.book)||Number(r.end)||Number(r.beg)||0);},0);
-  })();
+  // Opening working cash = latest cash sheet on or before today (Manila), book
+  // balance (ending less uncleared floating checks) of the operating banks.
+  // Before 2026-11-26 this compared the sheet's date string with a timestamp,
+  // which is always false, so it showed PHP 0 however complete the sheet was.
+  const todayIso=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
+  const cashNow=bankCashSummary(cashPositions,todayIso);
+  const opening=cashNow.perBank.filter(b=>b.type==="Operating").reduce((s,b)=>s+b.book,0);
 
+  // `due` = expected date. Collections that are overdue, or a sent invoice with
+  // no date to work one out from, go to the chase list: they are NOT counted as
+  // cash coming in (assuming every overdue invoice is paid this week hid every
+  // crunch). Payments with no due date ARE counted as due now (we owe them).
   const flows=[];
-  billings.filter(m=>m.status!=="Cancelled").forEach(m=>{
-    // Expected CASH in: the milestone's receivable (VAT in, EWT out) less good payments.
-    const out=Math.round(milestoneBalance(m,deals.find(d=>d.id===m.dealId))*100)/100;
-    if(out>0.5) flows.push({date:parse(m.dueDate),amt:out,dir:"in",label:m.name||"Billing",ref:m.invoiceNo||""});
+  billings.forEach(m=>{
+    if(m.status==="Cancelled") return;
+    // A Draft hasn't gone to the client, so it isn't owed (same rule as arSummary).
+    if(m.status==="Draft" && milestonePaid(m)<=0) return;
+    const deal=deals.find(d=>d.id===m.dealId);
+    const out=Math.round(milestoneBalance(m,deal)*100)/100;
+    if(!(out>0.5)) return;
+    // No due date: the statement's own rule (project's net days from the invoice date).
+    let date=parse(m.dueDate), est=false;
+    if(date==null && m.invoiceDate){ date=parse(billingDueTerms({ms:{invoiceDate:m.invoiceDate},deal}).dueDate); est=date!=null; }
+    flows.push({date,amt:out,dir:"in",label:(deal&&(deal.client||deal.contact))||m.name||"Billing",ref:[m.invoiceNo,m.name].filter(Boolean).join(" · "),est});
   });
-  (payables||[]).filter(p=>p.status!=="Paid"&&Number(p.amount)>0).forEach(p=>{
-    flows.push({date:parse(p.dueDate),amt:Number(p.amount),dir:"out",label:p.vendor||"Payable",ref:p.poNumber||p.invoiceRef||""});
+  (payables||[]).filter(payIsOpen).forEach(p=>{
+    // What is still owed on the bill, not its full amount (part-payments netted off).
+    flows.push({date:parse(p.dueDate),amt:payBalance(p),dir:"out",label:p.vendor||"Payable",ref:p.apNumber||p.poNumber||p.invoiceRef||""});
   });
   (vouchers||[]).filter(v=>v.status==="Released"&&!v.isCleared&&Number(v.amount)>0).forEach(v=>{
     const exp=parse(v.clearedDate)||(parse(v.releasedDate)?parse(v.releasedDate)+3*DAY:today+3*DAY);
     flows.push({date:exp,amt:Number(v.amount),dir:"out",label:v.payee||"Check",ref:v.cvNo||""});
   });
+  // Payroll: paid from the cash sheet, never billed, so learned from it (payrollForecast).
+  const payroll=payrollForecast(cashPositions,todayIso,new Date(today+(WEEKS*7-1)*DAY).toLocaleDateString("en-CA"));
+  payroll.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
+  const payroll30=payroll.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
+  // Monthly OPEX paid from the cash sheet: SSS / PhilHealth / Pag-IBIG by wording or tag, rent / utilities by tag.
+  const opex=payrollForecast(cashPositions,todayIso,new Date(today+(WEEKS*7-1)*DAY).toLocaleDateString("en-CA"),OPEX_STREAMS);
+  opex.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
+  const opex30=opex.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
+  const opexKeys=new Set(opex.map(x=>x.key));
+  // Issued POs / WOs with no bill yet: money already committed (orderCommitments).
+  const commit=orderCommitments(buildOrders({prs,swos,payables}),todayIso);
+  commit.flows.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:x.ref}));
+  const commit30=commit.flows.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
   const horizonEnd=today+(WEEKS+4)*7*DAY;
   (loans||[]).forEach(l=>{
     const mp=Number(l.monthlyPayment)||0; if(mp<=0) return;
@@ -3526,24 +3598,34 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
     }
   });
 
-  // Flows with no due date can't be placed in a week — they fall into bucket 0
-  // ("now/overdue") and skew the projection. Surface them so Finance can fix.
-  const noDateIn =flows.filter(f=>f.dir==="in" &&f.date==null).reduce((s,f)=>s+f.amt,0);
+  const isChase=f=>f.dir==="in"&&(f.date==null||f.date<today);
+  const chase=flows.filter(isChase);
+  const chaseAmt=chase.reduce((s,f)=>s+f.amt,0);
+  const chaseUndated=chase.filter(f=>f.date==null);
+  const counted=flows.filter(f=>!isChase(f));
+  // Items with no due date: sent invoices with no invoice date either (on the
+  // chase list) and bills (counted as due now). Surface them so Finance can fix.
+  const noDateIn =chaseUndated.reduce((s,f)=>s+f.amt,0);
   const noDateOut=flows.filter(f=>f.dir==="out"&&f.date==null).reduce((s,f)=>s+f.amt,0);
   const noDateCount=flows.filter(f=>f.date==null&&f.amt>0.5).length;
 
   const bucketOf=ms=>{ if(ms==null||ms<today) return 0; const w=Math.floor((ms-today)/(7*DAY))+1; return w>WEEKS?WEEKS+1:w; };
   const buckets=Array.from({length:WEEKS+2},(_,i)=>({i,in:0,out:0}));
-  flows.forEach(f=>{ const b=buckets[bucketOf(f.date)]; if(f.dir==="in") b.in+=f.amt; else b.out+=f.amt; });
+  counted.forEach(f=>{ const b=buckets[bucketOf(f.date)]; if(f.dir==="in") b.in+=f.amt; else b.out+=f.amt; });
   let run=opening; let lowest=opening, crunchWk=null;
-  buckets.forEach(b=>{ b.net=b.in-b.out; run+=b.net; b.close=run; if(run<lowest) lowest=run; if(b.close<0&&crunchWk==null&&b.i>0) crunchWk=b.i; });
-  const bLabel=i=>{ if(i===0) return "Overdue / now"; if(i===WEEKS+1) return `Beyond ${WEEKS} wks`; const s=new Date(today+(i-1)*7*DAY),e=new Date(today+(i*7*DAY-DAY)); const f=dt=>dt.toLocaleDateString("en-PH",{month:"short",day:"numeric"}); return `Wk ${i} · ${f(s)}–${f(e)}`; };
+  buckets.forEach(b=>{ b.net=b.in-b.out; run+=b.net; b.close=run; if(run<lowest) lowest=run; if(b.close<0&&crunchWk==null) crunchWk=b.i; });
+  const bLabel=i=>{ if(i===0) return "Overdue bills / now"; if(i===WEEKS+1) return `Beyond ${WEEKS} wks`; const s=new Date(today+(i-1)*7*DAY),e=new Date(today+(i*7*DAY-DAY)); const f=dt=>dt.toLocaleDateString("en-PH",{month:"short",day:"numeric"}); return `Wk ${i} · ${f(s)}–${f(e)}`; };
 
+  // 30 days, the same rule both ways: everything counted that falls due by then
+  // (bills with no due date are due now; overdue / undated collections are not counted).
   const horizon30=today+30*DAY;
-  const in30=flows.filter(f=>f.dir==="in"&&(f.date==null||f.date<=horizon30)).reduce((s,f)=>s+f.amt,0);
-  const out30=flows.filter(f=>f.dir==="out"&&f.date!=null&&f.date<=horizon30).reduce((s,f)=>s+f.amt,0);
+  const in30 =counted.filter(f=>f.dir==="in" &&f.date<=horizon30).reduce((s,f)=>s+f.amt,0);
+  const out30=counted.filter(f=>f.dir==="out"&&(f.date==null||f.date<=horizon30)).reduce((s,f)=>s+f.amt,0);
   const bal30=opening+in30-out30;
-  const upcoming=[...flows].filter(f=>f.amt>0).sort((a,b)=>((a.date??today)-(b.date??today))).slice(0,14);
+  const upcoming=counted.filter(f=>f.amt>0).sort((a,b)=>((a.date??today)-(b.date??today))).slice(0,14);
+  const chaseList=[...chase].sort((a,b)=>((a.date??0)-(b.date??0))||(b.amt-a.amt));
+  const[showChase,setShowChase]=useState(false);
+  const cashSub=!cashNow.latest?"No cash sheet yet":`Cash sheet ${fdateIso(cashNow.latest.date)}${cashNow.stale?` · ${cashNow.daysOld} day${cashNow.daysOld===1?"":"s"} old`:""} · operating banks`;
 
   const kpi=(l,v,c,sub)=>(
     <div style={{background:"#fff",borderRadius:12,padding:"14px 16px",border:"1.5px solid #e2e8f0"}}>
@@ -3555,6 +3637,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
   const cell={padding:"9px 12px",fontSize:isMobile?".74rem":".82rem",textAlign:"right",whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"};
   const head={...cell,fontSize:".64rem",fontWeight:700,color:"rgba(255,255,255,.65)",textTransform:"uppercase",letterSpacing:".5px"};
   const fdate=ms=>ms==null?"—":new Date(ms).toLocaleDateString("en-PH",{month:"short",day:"numeric"});
+  function fdateIso(iso){ return iso?new Date(String(iso).slice(0,10)+"T00:00:00").toLocaleDateString("en-PH",{month:"short",day:"numeric"}):"—"; }
 
   return(
     <Wrap>
@@ -3568,7 +3651,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
 
       {crunchWk!=null&&(
         <div style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:12,padding:"12px 16px",marginBottom:16,fontSize:".86rem",color:"#b91c1c",fontWeight:600}}>
-          ⚠️ Projected cash goes negative around <strong>{bLabel(crunchWk)}</strong> (low point {money(lowest)}). Pull collections forward or defer payments.
+          ⚠️ Projected cash goes negative {crunchWk===0?<>now: overdue bills are more than the cash in the banks</>:<>around <strong>{bLabel(crunchWk)}</strong></>} (low point {money(lowest)}). Collect the chase list below or defer payments.
         </div>
       )}
 
@@ -3576,19 +3659,30 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
         <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:12,padding:"12px 16px",marginBottom:16,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>
           <div style={{flex:1,minWidth:220,fontSize:".84rem",color:"#92400e",lineHeight:1.5}}>
             ⚠️ <strong>{noDateCount} item{noDateCount===1?"":"s"}</strong> ha{noDateCount===1?"s":"ve"} no due date
-            {noDateIn>0.5&&<> — {money(noDateIn)} in collections</>}
-            {noDateIn>0.5&&noDateOut>0.5?" and":""}
-            {noDateOut>0.5&&<> {money(noDateOut)} in payments</>}
-            {" "}counted as due now. Set due dates to sharpen the projection.
+            {noDateOut>0.5&&<> — {money(noDateOut)} in bills counted as due now</>}
+            {noDateIn>0.5&&noDateOut>0.5?";":""}
+            {noDateIn>0.5&&<> {money(noDateIn)} in sent invoices left out of the forecast (no invoice or due date)</>}.
+            {" "}Set due dates to sharpen the projection.
           </div>
           {onFixDueDates&&<button onClick={onFixDueDates} style={{background:"#b45309",border:"none",borderRadius:9,padding:"9px 16px",color:"#fff",fontFamily:"inherit",fontWeight:800,fontSize:".8rem",cursor:"pointer",whiteSpace:"nowrap"}}>📅 Set due dates</button>}
         </div>
       )}
 
+      {!opexKeys.has("rent")&&(
+        <div style={{background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:12,padding:"10px 16px",marginBottom:16,fontSize:".8rem",color:"#475569",lineHeight:1.5}}>
+          🏢 Rent is not in the forecast: no cash-sheet payment or cheque in the last 90 days is typed “Rent” or worded “Rental payment” / “Office rent”. Set the Type of the rent payment's row on the Cash Position to “Rent” and it is forecast every month from then on.
+        </div>
+      )}
+      {commit.stale.n>0&&(
+        <div style={{background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:12,padding:"10px 16px",marginBottom:16,fontSize:".8rem",color:"#475569",lineHeight:1.5}}>
+          📦 <strong>{commit.stale.n} issued PO{commit.stale.n===1?"":"s"}</strong> over {ORDER_COMMIT_MAX_DAYS} days old with no bill ({money(commit.stale.amt)}) are <b>not</b> counted: most were paid outside AP before the cutover or are old backlog. Procurement should bill, close or cancel them in Orders › Purchasing.
+        </div>
+      )}
+
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,1fr)",gap:10,marginBottom:18}}>
-        {kpi("Working cash now",money(opening),"#0f172a",opening===0?"Set cash position for accuracy":null)}
-        {kpi("Collections (30d)",money(in30),"#059669")}
-        {kpi("Payments due (30d)",money(out30),"#b45309")}
+        {kpi("Working cash now",money(opening),"#0f172a",cashSub)}
+        {kpi("Collections due (30d)",money(in30),"#059669","Sent invoices not yet overdue")}
+        {kpi("Payments due (30d)",money(out30),"#b45309",[payroll30>0?`payroll ≈ ${money(payroll30)}`:"payroll not found on the cash sheet",opex30>0?`remittances / OPEX ${money(opex30)}`:null,commit30>0?`unbilled orders ${money(commit30)}`:null].filter(Boolean).join(" · "))}
         {kpi("Projected balance (30d)",money(bal30),bal30<0?"#ef4444":"#059669")}
       </div>
 
@@ -3612,6 +3706,32 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
         </table>
       </div>
 
+      {chaseList.length>0&&(
+        <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #fecaca",overflowX:"auto",marginBottom:18}}>
+          <button onClick={()=>setShowChase(v=>!v)} style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"11px 16px",background:"#fff5f5",border:"none",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
+            <span style={{fontWeight:700,color:"#b91c1c",fontSize:".85rem"}}>📞 Chase list: {chaseList.length} overdue invoice{chaseList.length===1?"":"s"} · {money(chaseAmt)}</span>
+            <span style={{fontSize:".72rem",color:"#b91c1c",whiteSpace:"nowrap"}}>{showChase?"Hide ▲":"Show ▼"}</span>
+          </button>
+          <div style={{padding:"6px 16px 10px",fontSize:".72rem",color:"#64748b"}}>Not counted in the projected balance until collected: overdue money isn't cash you can plan on this week.</div>
+          {showChase&&(
+            <table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
+              <tbody>
+                {chaseList.map((f,idx)=>(
+                  <tr key={idx} style={{borderTop:"1px solid #f8fafc"}}>
+                    <td style={{padding:"8px 14px",width:96,color:"#b91c1c",fontSize:".76rem",whiteSpace:"nowrap"}}>{f.date==null?"No date":`${Math.round((today-f.date)/DAY)}d late`}</td>
+                    <td style={{padding:"8px 10px",fontSize:isMobile?".76rem":".84rem"}}>
+                      <div style={{fontWeight:600,color:"#0f172a"}}>{f.label}</div>
+                      {f.ref&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.est?" · due date from terms":""}</div>}
+                    </td>
+                    <td style={{padding:"8px 14px",textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums",color:"#b91c1c",whiteSpace:"nowrap"}}>{money(f.amt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
       <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #e2e8f0",overflowX:"auto"}}>
         <div style={{padding:"11px 16px",borderBottom:"1px solid #f1f5f9",fontWeight:700,color:"#0f172a",fontSize:".85rem"}}>Next movements</div>
         <table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
@@ -3624,7 +3744,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
                 <td style={{padding:"8px 6px",width:30}}>{f.dir==="in"?"🟢":"🟠"}</td>
                 <td style={{padding:"8px 10px",fontSize:isMobile?".76rem":".84rem"}}>
                   <div style={{fontWeight:600,color:"#0f172a"}}>{f.label}</div>
-                  {f.ref&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}</div>}
+                  {(f.ref||f.est)&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.est?" · due date from terms":""}</div>}
                 </td>
                 <td style={{padding:"8px 14px",textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums",color:f.dir==="in"?"#059669":"#b45309",whiteSpace:"nowrap"}}>{f.dir==="in"?"+":"−"}{money(f.amt)}</td>
               </tr>
@@ -3633,7 +3753,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
         </table>
       </div>
       <div style={{marginTop:12,fontSize:".74rem",color:"#64748b",lineHeight:1.6,background:"#f8fafc",borderRadius:10,padding:"11px 14px"}}>
-        <strong>Sources:</strong> collections = outstanding billings (by due date); payments = unpaid payables, released-but-uncleared checks (≈3 days to clear), and loan amortizations. Items with no due date show under “Overdue / now.” Opening cash uses your latest cash position (operating banks only).
+        <strong>Sources:</strong> collections = the unpaid balance of sent invoices, by due date (an invoice with no due date gets one from the project's payment terms; unsent Drafts are left out). Overdue invoices are on the chase list, not in the balance. Payments = the unpaid balance of open supplier bills (bills with no due date count as due now), released-but-uncleared checks (≈3 days to clear), loan amortizations, and payroll estimated from the cash sheet: office on the 5th and 20th, production and project-based every Saturday, each the average of its last 4 payrolls (rows worded “Office payroll”, “Production payroll”, “Project based payroll”). Issued POs with no bill yet (from the last {ORDER_COMMIT_MAX_DAYS} days) are due on their payment terms from the PO date (blank terms = 30 days); a Work Order's unbilled contract is spread over the next 4 weeks. Monthly OPEX from the cash sheet: SSS, PhilHealth and Pag-IBIG remittances (rows worded “SSS contribution” or “SSS loan”, “PhilHealth contribution”, “Pag-IBIG contribution” or “Pag-IBIG loan”, or tagged), rent and utilities (only rows tagged 🔗 “No bill: Rent” or “No bill: Utilities”), each the average of its last 4 payments, on the same day of the month as the last one. Opening cash = the book balance (ending less floating checks) of the operating banks on the latest Daily Cash Position.
       </div>
     </Wrap>
   );
@@ -4561,7 +4681,9 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
         onChanged={patch=>{upPayables(ps=>ps.map(x=>x.id===editId?{...x,...patch}:x));setPayForm(f=>({...f,...patch}));}}/>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
         <Fld label="Amount (₱)" required><Inp type="number" value={payForm.amount} onChange={e=>setPayForm(p=>({...p,amount:e.target.value}))} placeholder="0"/></Fld>
-        <Fld label="Already Paid (₱)"><Inp type="number" value={payForm.paidAmount} onChange={e=>setPayForm(p=>({...p,paidAmount:e.target.value}))} placeholder="0"/></Fld>
+        {canonRole(role)==="Manager"
+          ?<Fld label="Already Paid (₱) · Manager only"><Inp type="number" value={payForm.paidAmount} onChange={e=>setPayForm(p=>({...p,paidAmount:e.target.value}))} placeholder="0"/></Fld>
+          :<Fld label="Already Paid (₱)"><div style={{fontSize:".78rem",color:"#64748b",padding:"8px 0"}}>{fmtPHP(Number(payForm.paidAmount)||0)} · record payments with Pay / Mark paid</div></Fld>}
       </div>
       <Fld label="Due Date" required>
         <Inp type="date" value={payForm.dueDate||""} onChange={e=>setPayForm(p=>({...p,dueDate:e.target.value}))}/>
@@ -4899,7 +5021,7 @@ export default function App(){
             }
             const _exps=data.exps!=null?data.exps.map(e=>{const dt=e.date?new Date(e.date):null;return{...e,dealId:e.deal_id,projectId:e.deal_id||null,receiptNo:e.receipt_no,bankAccount:e.bank_account||"",expDate:e.date||null,poRef:e.po_ref||"",note:e.note||e.description||"",accountCode:e.account_code||"",month:e.month!=null?e.month:(dt?dt.getMonth():new Date().getMonth()),year:e.year||(dt?dt.getFullYear():new Date().getFullYear())};}) : null;
             if(_exps!=null){setExps(prev=>mlo(_exps,prev));idbE.push([KEYS.expenses,_exps]);}
-            const _prs=data.prs?.length?data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",fromMrId:p.from_mr_id||null,prfLineId:p.prf_line_id||null,mbLineKey:p.mb_line_key||null,createdAt:p.created_at||p.createdAt,urgency:p.urgency||"Normal",approvedAt:p.approved_at||null,deliveryHistory:p.delivery_history?(() => { try { return JSON.parse(p.delivery_history); } catch(e) { return []; } })():undefined,acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""})):null;
+            const _prs=data.prs?.length?data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",fromMrId:p.from_mr_id||null,prfLineId:p.prf_line_id||null,mbLineKey:p.mb_line_key||null,createdAt:p.created_at||p.createdAt,urgency:p.urgency||"Normal",approvedAt:p.approved_at||null,deliveryHistory:p.delivery_history?parseDeliveryHistory(p.delivery_history):undefined,acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""})):null;
             if(_prs){setPrs(prev=>{const sbIds=new Set(_prs.map(p=>p.id));const localOnly=prev.filter(p=>!sbIds.has(p.id));return localOnly.length?[..._prs,...localOnly]:_prs;});idbE.push([KEYS.prs,_prs]);}
             const _mreqs=data.mreqs?.length?data.mreqs.map(m=>({...m,dealId:m.deal_id,projectId:m.deal_id,itemName:m.item||"",estimatedCost:Number(m.estimated_cost)||0,estUnitCost:Number(m.estimated_cost)||0,submittedBy:m.submitted_by,requestedBy:m.submitted_by||"",statusChangedAt:m.status_changed_at,urgency:m.urgency||"Normal"})):null;
             if(_mreqs){setMreqs(prev=>mlo(_mreqs,prev));idbE.push([KEYS.mreqs,_mreqs]);}
@@ -5150,12 +5272,20 @@ export default function App(){
         const byTable={};
         // A rule refusal is grouped by its own message, so two different
         // reasons are both shown instead of one hiding the other.
-        batch.forEach(({table,msg,kind})=>{ const k=kind==="rule"?`rule:${msg}`:table; (byTable[k]=byTable[k]||{table,count:0,msg,kind}).count++; });
+        batch.forEach(({table,msg,kind})=>{ const k=kind==="rule"?`rule:${msg}`:kind==="gone"?`gone:${table}`:table; (byTable[k]=byTable[k]||{table,count:0,msg,kind}).count++; });
         Object.values(byTable).forEach(({table,count,msg,kind})=>{
           // A FabHub rule refused the change (a database guard). Show its reason
           // as the server wrote it; "redo it" would just hit the same rule.
           if(kind==="rule"){
             toastEmit(`🚫 Not saved: ${msg||"the server refused this change."} ${count>1?`(${count} changes)`:""}`.trim(),"error",15000);
+            return;
+          }
+          // The record the edit was for is no longer on the server (deleted, or
+          // this login can't see it). Retrying or "Push All Data to Cloud" can't
+          // help, and Push All would put a deliberately deleted record back
+          // (INV-1726, deleted 2026-09-26, still retried on a phone 2026-11-25).
+          if(kind==="gone"){
+            toastEmit(`🗑 ${count} change${count===1?"":"s"} to ${table} discarded: the record ${count===1?"it was":"they were"} for is no longer on the server (deleted, or your login can't see it). Nothing to push. If you still need ${count===1?"it":"them"}, open the record and redo ${count===1?"it":"them"}; a record deleted by mistake can be restored by a Manager from Audit Trail.`,"warning",15000);
             return;
           }
           const low=LOW_STAKES_DROP_TABLES.has(table);
@@ -5481,9 +5611,13 @@ export default function App(){
     from_mr_id:r.fromMrId||null,
     prf_line_id:r.prfLineId||null,
     mb_line_key:r.mbLineKey||null,
+    // Down payment prompt (20261128010000): only sent when the issuer gave a reason.
+    ...(r.dpOverrideReason?{dp_override_reason:r.dpOverrideReason}:{}),
     urgency:r.urgency||"Normal",
     approved_at:r.approvedAt||null,
-    delivery_history:r.deliveryHistory?JSON.stringify(r.deliveryHistory):null,
+    // Sent as a jsonb array, not a JSON string: a stringified history made the
+    // receiving RPCs append to a string, and the app then lost those receipts.
+    delivery_history:r.deliveryHistory?parseDeliveryHistory(r.deliveryHistory):null,
     acct_status:r.acctStatus||"", acct_notes:r.acctNotes||"",
     acct_checked_by:r.acctCheckedBy||"", acct_checked_at:r.acctCheckedAt||null,
     payment_bank:r.paymentBank||"", payment_ref:r.paymentRef||"",
@@ -6056,11 +6190,19 @@ export default function App(){
     sendTelegramNotification("management",msg);
     return recs.length;
   };
-  const updateSWO=(id,changes)=>{
+  // Sends only the fields that changed, as a plain update (2026-11-27). The old
+  // full-row upsert pushed this device's whole copy: a phone that hadn't seen
+  // Finance issue WO-0093 saved it back to Pending Approval and wiped the signature.
+  // The database also refuses to move an issued WO back (trg_swo_aa_issued_no_revert).
+  const updateSWO=(id,changes,{localOnly=false}={})=>{
     upSwos(ws=>ws.map(w=>{
       if(w.id!==id) return w;
       const nw={...w,...changes};
-      if(isSupabaseReady()) sbSyncOne("subcon_work_orders",nw,swoToSb);
+      if(!localOnly&&isSupabaseReady()){
+        const before=swoToSb(w), after=swoToSb(nw), patch={};
+        Object.keys(after).forEach(k=>{ if(k!=="id"&&k!=="created_at"&&JSON.stringify(after[k])!==JSON.stringify(before[k])) patch[k]=after[k]; });
+        if(Object.keys(patch).length) sbUpdate("subcon_work_orders",id,patch).catch(e=>console.error("FabHub updateSWO:",e?.message));
+      }
       return nw;
     }));
   };
@@ -6623,7 +6765,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           requestedBy:rec.requested_by||rec.created_by||"",approvedBy:rec.approved_by||"",
           projectName:rec.project_name||"",fromMrId:rec.from_mr_id||null,prfLineId:rec.prf_line_id||null,mbLineKey:rec.mb_line_key||null,createdAt:rec.created_at||rec.createdAt,urgency:rec.urgency||"Normal",
           approvedAt:rec.approved_at||null,
-          deliveryHistory:rec.delivery_history?(()=>{try{return JSON.parse(rec.delivery_history);}catch(e){return [];}})():undefined,
+          deliveryHistory:rec.delivery_history?parseDeliveryHistory(rec.delivery_history):undefined,
           acctStatus:rec.acct_status||"",acctNotes:rec.acct_notes||"",acctCheckedBy:rec.acct_checked_by||"",
           acctCheckedAt:rec.acct_checked_at||"",paymentBank:rec.payment_bank||"",paymentRef:rec.payment_ref||"",
           paymentOrderedBy:rec.payment_ordered_by||"",paymentOrderedAt:rec.payment_ordered_at||"",
@@ -7210,6 +7352,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       upBillings(bs=>bs.map(b=>b.id===msId?{...b,withholding:true}:b));
       if(milestone.dealId) logActivity(milestone.dealId,"EWT withheld",`${milestone.invoiceNo||milestone.name||"Invoice"} set to with 2% EWT when logging a payment (client's BIR 2307 to follow)`,payment.recordedBy||session?.name);
     }
+    opts.payId=payId;  // the caller may need it (Collections: apply_unapplied_collection)
     if(isSupabaseReady()){
       const res=await sbUpsertDetailed("billing_payments",toSbPayment({...payment,id:payId,milestoneId:msId}),"id");
       if(!res.ok){
@@ -7282,12 +7425,15 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       const payments=(b.payments||[]).filter(p=>p.id!==payId);
       const totalPaid=payments.filter(p=>!p.bounced).reduce((s,p)=>s+Number(p.amount||0),0);
       const bTx=calcTax(b.amount||0,b.receiptType??b.receipt_type??delDeal?.receiptType??"OR",b.withholding??delDeal?.withholding??false);
-      // 'Sent to Client' (a valid BILLING_STATUS) when payments drop to zero —
-      // 'Unpaid' is not a valid status (no badge, not selectable in the dropdown).
-      const status=msPaidStatus(totalPaid,bTx.netReceivable,'Sent to Client');
+      // When payments drop, a paid status falls back to 'Sent to Client'; any
+      // other status (Cancelled, Overdue, Draft) is kept. Before 2026-11-29 a
+      // Cancelled invoice whose last payment was deleted came back as 'Sent to
+      // Client' and re-entered AR and the deal totals.
+      const fallback=PAID_BILLING_STATUSES.includes(b.status)?'Sent to Client':(b.status||'Sent to Client');
+      const status=b.status==='Cancelled'?'Cancelled':msPaidStatus(totalPaid,bTx.netReceivable,fallback);
       if(isSupabaseReady()){
         sbDelete('billing_payments',payId).catch(()=>{});
-        sbUpdate('billing_milestones',msId,{status,updated_at:new Date().toISOString()}).catch(()=>{});
+        if(status!==b.status) sbUpdate('billing_milestones',msId,{status,updated_at:new Date().toISOString()}).catch(()=>{});
       }
       return{...b,payments,status};
     }));
@@ -7572,13 +7718,25 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     // Down payment gate: a PO with any line on a deal that has no payment (and
     // no Manager waiver) is skipped whole. The database rejects those writes,
     // and one bad row would fail its entire 200-row batch below.
-    const dpBlockedNos=new Map();
-    pending.forEach(p=>{const d=deals.find(x=>x.id===(p.projectId||p.dealId));if(d&&!dealDpClear(d,deals))dpBlockedNos.set(p.poNumber,d.ceNo||d.client||"?");});
-    if(dpBlockedNos.size) toastEmit(`Not approved — no down payment yet: ${[...dpBlockedNos].map(([no,ce])=>`${no} (${ce})`).join(", ")}. A Manager must waive it on the deal first.`,"error",10000);
+    // Down payment prompt (Paulo, 2026-11-27; migration 20261128010000): on an
+    // awarded project the approver confirms and gives one reason for the unpaid
+    // POs in this batch (approve_po(po, reason): audit_log + Telegram to
+    // management); a project not yet awarded is still refused.
+    const dpBlockedNos=new Map(), dpAskNos=new Map();
+    pending.forEach(p=>{const d=deals.find(x=>x.id===(p.projectId||p.dealId));if(d&&!dealDpClear(d,deals))(dealDpAwarded(d,deals)?dpAskNos:dpBlockedNos).set(p.poNumber,d);});
+    if(dpBlockedNos.size) toastEmit(`Not approved — project not awarded: ${[...dpBlockedNos].map(([no,d])=>`${no} (${d.ceNo||d.client||"?"})`).join(", ")}. No PO is issued before award.`,"error",10000);
+    const dpReasons=new Map();
+    if(dpAskNos.size){
+      const ds=[...new Set(dpAskNos.values())];
+      const amt=pending.filter(p=>dpAskNos.has(p.poNumber)).reduce((a,p)=>a+(Number(p.estimatedCost)||0),0);
+      const r=await askDpOverride(uiPrompt,{what:`${dpAskNos.size===1?"PO "+[...dpAskNos.keys()][0]:dpAskNos.size+" POs ("+[...dpAskNos.keys()].join(", ")+")"}`,deal:ds.length===1?ds[0]:{ceNo:ds.map(d=>d.ceNo||d.client).join(", ")},amount:amt,toast:toastEmit});
+      if(r) [...dpAskNos.keys()].forEach(no=>dpReasons.set(no,r));
+      else [...dpAskNos].forEach(([no,d])=>dpBlockedNos.set(no,d));
+    }
     const lines=pending.filter(p=>!dpBlockedNos.has(p.poNumber));
     if(!lines.length){if(!dpBlockedNos.size)toastEmit("Nothing to approve — those POs are no longer pending or need another approver.","error");return false;}
     const ids=new Set(lines.map(p=>p.id));
-    const next=prs.map(p=>ids.has(p.id)?{...p,status:"PO Issued",approvedBy:me,approvedAt:today}:p);
+    const next=prs.map(p=>ids.has(p.id)?{...p,status:"PO Issued",approvedBy:me,approvedAt:today,...(dpReasons.has(p.poNumber)?{dpOverrideReason:dpReasons.get(p.poNumber)}:{})}:p);
     upPrs(()=>next);
     let ok=true;
     if(isSupabaseReady()){
@@ -7587,7 +7745,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       // payment, and stamps who approved. Cost Control has no direct write on PO lines.
       let errMsg="";
       for(const no of new Set(lines.map(p=>p.poNumber))){
-        const{error}=await supabase.rpc("approve_po",{p_po:no});
+        const{error}=await supabase.rpc("approve_po",dpReasons.has(no)?{p_po:no,p_dp_reason:dpReasons.get(no)}:{p_po:no});
         if(error){ok=false;errMsg=error.message||String(error);break;}
       }
       // A refused approval must not leave the POs shown as issued, raise
@@ -7705,8 +7863,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       };
       // Surface a rejected write — the sheet already shows "✓ Saved" from the local
       // copy, so a silent console.error here meant the day never reached the server.
-      sbUpsert("cash_positions",payload,"date").catch(e=>{console.error("cash sync:",e.message);toastEmit(`Cash position ${date} did NOT save to the server: ${e?.message||"unknown error"} — it's only on this device. Tap 🔄 sync and save again.`,"error",12000);});
+      // Returns whether the server took it (callers that write something linked
+      // to the sheet, e.g. Loans "Mark paid", wait for this; the sheet ignores it).
+      return sbUpsert("cash_positions",payload,"date").then(ok=>ok!==false).catch(e=>{console.error("cash sync:",e.message);toastEmit(`Cash position ${date} did NOT save to the server: ${e?.message||"unknown error"} — it's only on this device. Tap 🔄 sync and save again.`,"error",12000);return false;});
     }
+    return Promise.resolve(true);
   };
   const upDeals    =useCallback(fn=>setDeals(p=>{const n=fn(p);persist(KEYS.deals,n);return n;}),[persist]);
   // A Manager waives (reason given) or restores the down payment on a deal, so
@@ -7989,7 +8150,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     const msg=`📌 <b>Project Stage Updated</b>\nClient: <b>${deal.client}</b>${deal.ceNo?`\nCE: ${deal.ceNo}`:""}${deal.contact?`\nProject: ${deal.contact}`:""}\nStage: ${st}\nBy: ${session?.name}${note?`\n\n${note}`:""}`;
     ["sales","ops","management"].forEach(ch=>sendTelegramNotification(ch,msg));
     if(st==="12 · Close-Out"){
-      const finMsg=`💰 <b>Final Billing Ready</b>\nProject: <b>${deal.contact||deal.client}</b>${deal.ceNo?`\nCE: ${deal.ceNo}`:""}\nClient: ${deal.client}\nContract Value: ₱${Number(deal.value||0).toLocaleString("en-PH")}\n\nThis project has moved to Close-Out. Please issue the final invoice.\n\n— ${session?.name}`;
+      const finMsg=`💰 <b>Final Billing Ready</b>\nProject: <b>${deal.contact||deal.client}</b>${deal.ceNo?`\nCE: ${deal.ceNo}`:""}\nClient: ${deal.client}\nContract Value: ₱${Number(deal.value||0).toLocaleString("en-PH")}${opts.finNote?`\n${opts.finNote}`:""}\n\nThis project has moved to Close-Out. Please issue the final invoice.\n\n— ${session?.name}`;
       ["sales","finance"].forEach(ch=>sendTelegramNotification(ch,finMsg));
     }
     return true;
@@ -9878,7 +10039,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       if(!ok) return;
     }
     const amount=Number(data.amount);
-    const paidAmount=Number(data.paidAmount)||0;
+    // "Already Paid" marks a bill paid with no payment record (no date, bank or
+    // check no.) and skips approval, the supplier-docs gate and the subcon
+    // certified-% cap, which all sit on payable_payments. Only a Manager may set
+    // it (audit 2026-11-29); anyone else keeps the bill's current paid figure.
+    const prevPaid=editPayId?(Number(payables.find(p=>p.id===editPayId)?.paidAmount)||0):0;
+    const paidAmount=canonRole(role)==="Manager"?(Number(data.paidAmount)||0):prevPaid;
     // Derive status from what's actually been paid so a manually entered payable
     // with a partial prior payment shows correctly, just like the finance ERP.
     const derived=paidAmount<=0?"Unpaid":paidAmount>=amount?"Paid":"Partial";
@@ -10040,6 +10206,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       // Approval gate — enforced here for every pay surface, and again by the DB guard.
       // Subcon: paid only up to the PM-certified % (payable_payments_subcon_gate).
       if(payIsSubcon(p)&&e.kind!=="Retention release"){
+        // Retention is held only by the full payment form (openPayModal). Cash Out ›
+        // Pay bills, "Mark paid together" and the Payment Run paid subcon bills in
+        // full with nothing held (audit 2026-11-29), so they are refused here.
+        if(!e.withRetention&&payableRetentionPct(p,swos).pct>0){toastEmit(`${p.vendor||"This subcontractor"}${p.apNumber?` (${p.apNumber})`:""} has retention on its Work Order. Pay it from Finance › Bills › To pay › Mark paid, which holds the retention.`,"error",9000);return false;}
         const wo=(swos||[]).find(w=>w.woNumber&&w.woNumber===p.poNumber);
         const certPct=subconCertified(p)?(Number(p.verificationPct)||0):0;
         const dpPct=Number(wo?.contractAmount)>0?subconDpAllowPct(wo):0;
@@ -10173,6 +10343,28 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // ── PURCHASING (Orders › Purchasing, src/views/PurchasingHub.jsx) ──
   // Read-only overview; its buttons open the screens that already do the work.
   const billsTab=AP_HIDDEN?"bills":"payables";
+  // ── Where each home alert lands (Paulo, 2026-11-26: "clicking goes to the
+  // assigned page"). Every alert opens its page already showing the records it
+  // counted: Billing's to-collect list, Bills filtered, the PO approvals list
+  // opened, the due-date fixer. setLanding / takeLanding (shared.jsx) carry the
+  // filter to the page's list. Used by AttentionPanel, ManagerHome and the Daily
+  // Cash Position cards, so the same alert always lands in the same place.
+  const goBills=(kind)=>{if(kind) setLanding("bills",kind);setPage("finance");setFinTab(billsTab);};
+  const goCollect=(bucket)=>{setArDrill(bucket||"sent");setPage("billing");};
+  const goCollections=()=>{setLanding("billingTab","collections");setPage("billing");};
+  const goPOApprovals=()=>{setLanding("poApprovals");setPage("procurement");};
+  const attnGo=(to,k)=>{
+    if(k==="ar-overdue") return goCollect("overdue");
+    if(k==="ar-unsent") return goCollect("unsentLate");
+    if(k==="ar-nodue"||k==="ap-nodue") return setDueDateFixOpen(true);
+    if(k==="ar-unbilled"){setLanding("billingFilter","notbilled");return setPage("billing");}
+    if(k==="po-pending") return goPOApprovals();
+    if(k==="ap-due") return goBills("due7");
+    if(k==="ap-pending") return goBills("approve");
+    if(to==="bills") return goBills();
+    setPage(to);
+  };
+
   // ── ORDER BOARD (Orders › Order Board, src/views/OrderBoard.jsx) ──
   // "Create PO" hands the ticked PRF lines to the PO form (poDraft); once the PO
   // is saved, linkPrfLines links each PRF line to it (link_prf_po), retrying
@@ -11079,6 +11271,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {/* Global Modals */}
       <CashOutModal kinds={cashOutKinds}/>
       <BillHistoryModal payPays={payPays}/>
+      {canonRole(role)==="Manager"&&<DailyActivityModal deals={deals} billings={billings}/>}
       <DealModal open={dealModal} onClose={()=>setDealModal(false)} form={dealForm} setForm={setDealForm} onSave={saveDeal} editId={editDeal} deals={deals} addenda={addenda} role={role} me={session?.name||""}/>
       <ExpenseModal open={expModal} onClose={()=>setExpModal(false)} form={expForm} setForm={setExpForm} onSave={saveExp} onSaveAll={batchSaveExps} editId={editExpId} projList={spendProjList} clientName={clientName} chartOfAccounts={chartOfAccounts} suppliers={suppliers} exps={exps} poRefOptions={[...new Set([...prs.map(p=>p.poNumber),...swos.map(w=>w.woNumber)].filter(Boolean))]}/>
       <Modal open={confirmDel!==null} onClose={()=>{setConfirmDel(null);setDelAck(false);}} title="Delete this deal?">
@@ -11504,7 +11697,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {/* What needs a person today, each with a button to fix it */}
       <AttentionPanel billings={billings} deals={deals} prs={prs} payables={payables} today={today}
         pages={role==="FinanceAssistant"?["billing","bills"]:["billing","procurement","bills"]}
-        go={to=>{if(to==="bills"){setFinTab(AP_HIDDEN?"bills":"payables");setPage("finance");}else setPage(to);}}/>
+        go={attnGo}/>
 
       {/* KPI row */}
       {(()=>{
@@ -11630,7 +11823,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         {pageOn("costanalysis")&&<button onClick={()=>setPage("costanalysis")} style={{background:"#8b5cf6",border:"none",borderRadius:9,padding:"9px 18px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",cursor:"pointer"}}>📈 Cost Analysis</button>}
       </div>
       {/* PO approvals: Cost Control approves POs up to ₱150,000 (2026-11-07). */}
-      <POApprovals prs={prs} deals={deals} role={role} session={session} approvePOs={approvePOs}/>
+      <POApprovals prs={prs} deals={deals} role={role} session={session} approvePOs={approvePOs} dpGate={id=><DpGate deal={deals.find(x=>x.id===id)} deals={deals} role={role} onWaiveDp={waiveDp} onCreditTerms={setClientCreditTerms}/>}/>
 
       {(()=>{
         const noBudget=wonDeals.filter(d=>!budgets[d.id]||(!budgets[d.id].Materials&&!budgets[d.id].Labor&&!budgets[d.id].Overhead&&!budgets[d.id].Subcon));
@@ -12541,7 +12734,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     <Wrap>
       <ManagerHome session={session} today={today} deals={deals} billings={billings} payables={payables} prs={prs} pcards={pcards}
         cash={bankCashSummary(cashPositions,today)} arTot={arTot} dealById={dealById} enteredByMe={enteredByMe} isMobile={isMobile}
-        go={setPage} goFin={navGo} openProject={id=>{setJumpDeal(id);setPage("projects");}}/>
+        go={setPage} goFin={navGo} goBills={goBills} goCollect={goCollect} goCollections={goCollections} goPOApprovals={goPOApprovals} openProject={id=>{setJumpDeal(id);setPage("projects");}} openDay={()=>openDailyActivity()}/>
     </Wrap>
   );
 
@@ -12550,7 +12743,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     <Wrap>
       <AttentionPanel billings={billings} deals={deals} prs={prs} payables={payables} today={today}
         pages={role==="FinanceAssistant"?["billing","bills"]:["billing","procurement","bills"]}
-        go={to=>{if(to==="bills"){setFinTab(AP_HIDDEN?"bills":"payables");setPage("finance");}else setPage(to);}}/>
+        go={attnGo}/>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20,flexWrap:"wrap",gap:10}}>
         <div>
           <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:"1.6rem",color:"#0f172a"}}>Good {greeting}, {session?.name?.split(" ")[0]||"there"} 👋</div>
@@ -12971,7 +13164,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     <Wrap>
       <AttentionPanel billings={billings} deals={deals} prs={prs} payables={payables} today={today}
         pages={role==="FinanceAssistant"?["billing","bills"]:["billing","procurement","bills"]}
-        go={to=>{if(to==="bills"){setFinTab(AP_HIDDEN?"bills":"payables");setPage("finance");}else setPage(to);}}/>
+        go={attnGo}/>
       {/* ── COMMAND BAR ─────────────────────────────────────────────── */}
       <div style={{background:"#0f172a",borderRadius:14,padding:ceoMob?"11px 16px":"16px 20px",marginBottom:ceoMob?10:14,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
         <div>
@@ -16230,7 +16423,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -16505,7 +16698,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                     </div>
                     <div style={{display:"flex",gap:10,marginTop:14}}>
                       <Btn full variant="green" disabled={invalid} onClick={async()=>{if(invalid)return;
-                        const ok=await recordPayments([{payableId:p.id,amount:cash,retentionAmount:retention,kind:release?"Retention release":"Payment"}],{date:payPayDate,method:payPayMethod,bank:payPayBank,ref:payPayRef,note:sub&&!release&&payPayDP?"Downpayment (no retention)":""});
+                        const ok=await recordPayments([{payableId:p.id,amount:cash,retentionAmount:retention,kind:release?"Retention release":"Payment",withRetention:true}],{date:payPayDate,method:payPayMethod,bank:payPayBank,ref:payPayRef,note:sub&&!release&&payPayDP?"Downpayment (no retention)":""});
                         if(ok) close();}}>{release?"Release Retention":"Record Payment"}</Btn>
                       <Btn variant="ghost" onClick={close}>Cancel</Btn>
                     </div>
@@ -16669,6 +16862,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         })()}
         {finTab==="loans"&&role!=="Accounting"&&LOANS_V2&&(
           <LoansView loans={loans} cashPositions={cashPositions} today={today} isMobile={isMobile}
+            role={role} username={session?.username||""} userName={session?.name||""} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent}
             canEdit={["Manager","Finance","FinanceAssistant"].includes(role)} canDelete={role==="Manager"}
             sample={loans.some(l=>l.sample)} onLoans={ls=>upLoans(()=>ls)}/>
         )}
@@ -17158,6 +17352,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         <DailyCashPosition
           deals={deals}
           payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments}
+          onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null}
           cashPositions={cashPositions}
           saveDayPos={saveDayPos}
           wonDeals={wonDeals}
@@ -18422,8 +18617,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             <button onClick={()=>setDueDateFixOpen(true)} style={{background:"#b45309",border:"none",borderRadius:8,padding:"8px 14px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",cursor:"pointer",whiteSpace:"nowrap"}}>📅 Set due dates</button>
           </div>
         ):null;})()}
-      {/* Aging Summary */}
-      {(()=>{
+      {/* Aging Summary: hidden on Billing since 2026-11-27. Its VAT-ex total counted
+          unsent Drafts and contradicted the list's cards (VAT-inc, Due now); the
+          overdue aging lives in Billing's "Collection forecast & overdue aging".
+          The drill list below still opens from the dashboard (goCollect). */}
+      {false&&(()=>{
         const now=new Date();
         // Each bucket holds the open balance split into VAT-exclusive base, VAT and
         // EWT (milestoneBalanceParts): base + VAT − EWT = what the client still owes.
@@ -18472,6 +18670,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {arDrill&&<ARDrill bucket={arDrill} billings={billings} dealOf={id=>dealById.get(id)}
         canPay={["Manager","Finance","FinanceAssistant","SalesOpsAdmin"].includes(role)}
         onReceive={(dealId,msId)=>{setArDrill(null);setBillingJumpPay(msId);setBillingJumpDeal(dealId);}}
+        onOpen={dealId=>{setArDrill(null);setBillingJumpDeal(dealId);}}
         onClose={()=>setArDrill(null)}/>}
       <BillingView
         billings={billings} wonDeals={wonDeals} completedDeals={completedDeals} deals={deals} addenda={addenda}
@@ -18883,13 +19082,13 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
   // ── ACCOUNTING DASHBOARD (accessible from Finance & Manager navs) ────────────
   if(page==="audittrail"&&(role==="Finance"||role==="Manager"||role==="Accounting")) return(
-    <AuditTrailView isMobile={isMobile} fmt={fmt} setPage={setPage} restoreFinancial={restoreFinancial} labelFor={t=>(FIN_AUDIT[t]||{}).label||t} Wrap={Wrap}/>
+    <AuditTrailView isMobile={isMobile} fmt={fmt} setPage={setPage} openDay={canonRole(role)==="Manager"?()=>openDailyActivity():null} restoreFinancial={restoreFinancial} labelFor={t=>(FIN_AUDIT[t]||{}).label||t} Wrap={Wrap}/>
   );
   if(page==="wip"&&(role==="Finance"||role==="Manager"||role==="Accounting")) return(
     <WIPView wonDeals={wonDeals} projs={projs} billings={billings} exps={exps} prs={prs} overallProg={overallProg} setPage={setPage} Wrap={Wrap} isMobile={isMobile}/>
   );
   if(page==="cashflow"&&(role==="Finance"||role==="Manager"||role==="Accounting"||role==="FinanceAssistant")) return(
-    <CashFlowView deals={deals} billings={billings} payables={payables} vouchers={vouchers} loans={loans} cashPositions={cashPositions} setPage={setPage} Wrap={Wrap} isMobile={isMobile} onFixDueDates={()=>setDueDateFixOpen(true)}/>
+    <CashFlowView deals={deals} prs={prs} swos={swos} billings={billings} payables={payables} vouchers={vouchers} loans={loans} cashPositions={cashPositions} setPage={setPage} Wrap={Wrap} isMobile={isMobile} onFixDueDates={()=>setDueDateFixOpen(true)}/>
   );
   if(page==="weeklycashflow"&&(role==="Finance"||role==="Manager"||role==="Accounting")) return(
     <Wrap><WeeklyCashFlow cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/></Wrap>
@@ -21706,7 +21905,25 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
   const[profileForm, setProfileForm]=useState({});
   const[,forceUpdate]              = useState(0);
   const fp2=(k,v)=>setProfileForm(p=>({...p,[k]:v}));
+  // Credit terms in the profile modal (Paulo, 2026-11-28): the real terms that skip the
+  // down-payment rule (client_credit_terms through set_client_credit_terms; Manager only,
+  // reason required, logged, Telegram). Matched case-insensitively on the client name.
+  const[ctDays,setCtDays]=useState("30");
+  const[ctReason,setCtReason]=useState("");
+  const[ctBusy,setCtBusy]=useState(false);
+  const termsOf=name=>(creditTerms||[]).find(r=>String(r.client_name||"").trim().toLowerCase()===String(name||"").trim().toLowerCase())||null;
+  const saveTerms=async(on)=>{
+    if(!profileModal||!onCreditTerms||ctBusy) return;
+    const days=Math.round(Number(ctDays));
+    if(on&&!(days>=1&&days<=365)){alert("Credit terms must be 1 to 365 days.");return;}
+    setCtBusy(true);
+    const cur=termsOf(profileModal);
+    const ok=await onCreditTerms(cur?cur.client_name:profileModal,on,on?days:(cur?.days||30),ctReason);
+    setCtBusy(false);
+    if(ok) setCtReason("");
+  };
   const openProfile=(name)=>{
+    {const cur=termsOf(name);setCtDays(String(cur&&cur.active?cur.days:30));setCtReason("");}
     setProfileForm({...({parentGroup:"",contactPerson:"",email:"",phone:"",mobile:"",website:"",billingAddress:"",city:"",province:"",zipCode:"",country:"Philippines",tin:"",paymentTerms:"Due on receipt",notes:""}),...((clientProfiles||{})[name]||{})});
     setProfileModal(name);
   };
@@ -21763,7 +21980,7 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
           <button type="button" onClick={()=>setCtOpen(v=>!v)} aria-expanded={ctOpen} style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",fontSize:".82rem",fontWeight:700,color:"#0f172a"}}>
             {ctOpen?"▾":"▸"} Clients on credit terms ({on.length})
           </button>
-          <div style={{fontSize:".72rem",color:"#64748b",marginTop:2}}>Their projects do not wait for a down payment before POs and Work Orders. A Manager puts a client on terms from a blocked PO or Work Order.</div>
+          <div style={{fontSize:".72rem",color:"#64748b",marginTop:2}}>Their projects do not wait for a down payment before POs and Work Orders. A Manager sets or changes the days in the client profile (Credit terms), or from a blocked PO or Work Order.</div>
           {ctOpen&&(on.length===0?<div style={{fontSize:".76rem",color:"#94a3b8",marginTop:8}}>None yet.</div>:
             <div style={{display:"flex",flexDirection:"column",gap:4,marginTop:8}}>
               {on.map(r=>(
@@ -22097,7 +22314,7 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
               <div style={{fontWeight:700,fontSize:".8rem",color:"#475569",marginBottom:10}}>🏢 Business Details</div>
               <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
                 <Fld label="Client TIN"><Inp value={profileForm.tin||""} onChange={e=>fp2("tin",e.target.value)} placeholder="000-000-000-000"/></Fld>
-                <Fld label="Payment Terms">
+                <Fld label="Invoice terms (note only)" hint="Printed for reference. It does not change the down-payment rule: that is Credit terms below.">
                   <Sel value={profileForm.paymentTerms||"Due on receipt"} onChange={e=>fp2("paymentTerms",e.target.value)}>
                     <option>Due on receipt</option>
                     <option>Net 15</option>
@@ -22109,6 +22326,24 @@ function ClientDirectory({deals, session, role, vvipClients, toggleVvip, customC
                 <div style={{gridColumn:"1/-1"}}><Fld label="Notes"><Inp rows={2} value={profileForm.notes||""} onChange={e=>fp2("notes",e.target.value)} placeholder="Special billing instructions, key contacts…"/></Fld></div>
               </div>
             </div>
+
+            {/* Credit terms: the setting the down-payment rule reads (client_credit_terms). */}
+            {(()=>{const cur=termsOf(profileModal);const on=!!(cur&&cur.active);const mgr=canonRole(role)==="Manager";const rOk=ctReason.trim().length>=5;return(
+            <div style={{background:on?"#f0fdf4":"#f8fafc",borderRadius:10,padding:"14px 16px",marginBottom:16,border:"1px solid "+(on?"#bbf7d0":"#e2e8f0")}}>
+              <div style={{fontWeight:700,fontSize:".8rem",color:"#475569",marginBottom:6}}>{"🧾 Credit terms (down-payment rule)"}</div>
+              <div style={{fontSize:".78rem",color:on?"#166534":"#475569",marginBottom:8}}>
+                {on?<><b>{"On, "+cur.days+" days."}</b>{" POs and Work Orders on this client’s projects don’t wait for a down payment. "}<span style={{color:"#64748b"}}>{"Set by "+(cur.set_by||"?")+" on "+String(cur.set_at||"").slice(0,10)+": "+(cur.reason||"")}</span></>
+                   :"Off. This client’s projects need a down payment (or a reason from whoever issues) before POs and Work Orders."}
+              </div>
+              {mgr&&onCreditTerms?(
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"flex-end"}}>
+                  <div style={{width:110}}><Fld label="Days"><Inp type="number" min="1" max="365" value={ctDays} onChange={e=>setCtDays(e.target.value)}/></Fld></div>
+                  <div style={{flex:"1 1 220px",minWidth:0}}><Fld label="Reason (logged, sent to management)"><Inp value={ctReason} onChange={e=>setCtReason(e.target.value)} placeholder="e.g. Pays on its PO, 30 days after invoice"/></Fld></div>
+                  <button type="button" disabled={ctBusy||!rOk} onClick={()=>saveTerms(true)} style={{background:rOk?"#15803d":"#86efac",border:"none",borderRadius:8,padding:"9px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:"#fff",cursor:rOk?"pointer":"not-allowed"}}>{ctBusy?"Saving…":on?"Change days":"Put on credit terms"}</button>
+                  {on&&<button type="button" disabled={ctBusy||!rOk} onClick={()=>saveTerms(false)} style={{background:"#fff",border:"1.5px solid #fecaca",borderRadius:8,padding:"8px 12px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:"#b91c1c",cursor:rOk?"pointer":"not-allowed"}}>Remove</button>}
+                </div>
+              ):<div style={{fontSize:".74rem",color:"#94a3b8"}}>Only a Manager changes credit terms.</div>}
+            </div>);})()}
 
             <div style={{display:"flex",gap:10}}>
               {CLIENT_PROFILE_EDITORS.includes(role)?(
@@ -23019,14 +23254,15 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
   // on creation any more; before it, a Manager / the Procurement Manager issued directly.
   const woDirect=!PO_TIERS_ON&&canApprovePO(role,session?.name||"",session?.name||"");
   const woIssueBlocked=w=>PO_TIERS_ON&&w&&(w.status==="Pending Approval"||w.status==="Draft");
-  const signWo=async w=>{
+  const signWo=async(w,dpReason=null)=>{
     if(!isSupabaseReady()){toastEmit&&toastEmit("No server connection: work orders are signed online only.","error",8000);return;}
-    const{data,error}=await supabase.rpc("sign_wo",{p_id:w.id});
+    // dpReason: the client has not paid and the signer confirmed issuing anyway (sign_wo(id, reason), 20261128010000).
+    const{data,error}=await supabase.rpc("sign_wo",dpReason?{p_id:w.id,p_dp_reason:dpReason}:{p_id:w.id});
     if(error){toastEmit&&toastEmit(`Not signed: ${error.message||WO_SIGN_MSG}`,"error",9000);return;}
     const me=session?.name||"";
     if(data==="issued"){
       updateSWO(w.id,{status:"Issued",approvedBy:me,acctStatus:w.acctStatus||"For Accounting"});
-      const aMsg=`✅ <b>Work Order Issued — ${w.woNumber}</b>\nSubcontractor: ${w.subcontractor||"—"}\nAmount: ${fmt(w.contractAmount)}\nRequested by: ${w.requestedBy||"—"}\nCost Control: ${w.ccApprovedBy||"—"} · Finance: ${me} · ${today}\n→ Sent to Accounting for documentation`;
+      const aMsg=`✅ <b>Work Order Issued — ${w.woNumber}</b>\nSubcontractor: ${w.subcontractor||"—"}\nAmount: ${fmt(w.contractAmount)}\nRequested by: ${w.requestedBy||"—"}\nCost Control: ${w.ccApprovedBy||"—"} · Finance: ${me} · ${today}${dpReason?"\n⚠️ Client hasn’t paid yet: "+dpReason:""}\n→ Sent to Accounting for documentation`;
       sendTelegramNotification("procurement",aMsg);
       sendTelegramNotification("financialcontrol",aMsg);
       toastEmit&&toastEmit(`${w.woNumber} issued — sent to Accounting`,"success");
@@ -23038,12 +23274,27 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
       toastEmit&&toastEmit(`${w.woNumber} signed — Finance (Paolo Gomez) signs next`,"success");
     }
   };
+  // Manager-only reopen of an issued WO (reopen_wo RPC, migration 20261127010000):
+  // reason 10+ chars, refused once the WO has a bill; back to Pending Approval with
+  // both signatures cleared. A save can't do this (trg_swo_aa_issued_no_revert).
+  const canReopenWo=canonRole(role)==="Manager";
+  const reopenWo=async w=>{
+    if(!isSupabaseReady()){toastEmit&&toastEmit("No server connection: a work order is reopened online only.","error",8000);return;}
+    const reason=await uiPrompt(`Reopen ${w.woNumber||"this work order"}?\n\nIt goes back to Pending Approval and BOTH signatures are cleared: Cost Control and Finance sign it again. Not possible once it has a bill.\n\nReason (10+ characters, sent to management):`,"");
+    if(reason==null) return;
+    if(String(reason).trim().length<10){toastEmit&&toastEmit("Give a reason of at least 10 characters.","error",7000);return;}
+    const{error}=await supabase.rpc("reopen_wo",{p_id:w.id,p_reason:String(reason).trim()});
+    if(error){toastEmit&&toastEmit(`Not reopened: ${error.message}`,"error",9000);return;}
+    // Local mirror only: the server already changed the row (the realtime echo confirms it).
+    updateSWO(w.id,{status:"Pending Approval",approvedBy:"",ccApprovedBy:null,ccApprovedAt:null,acctStatus:w.acctStatus==="For Accounting"?"":w.acctStatus},{localOnly:true});
+    toastEmit&&toastEmit(`${w.woNumber} reopened: Cost Control and Finance sign again`,"success");
+  };
   // Down payment gate (same rule as POs): no work order is issued on a deal the
   // client hasn't paid on, unless a Manager waived the down payment.
   const WO_ISSUED=["Issued","In Progress","Completed"];
   const allD=deals||wonDeals||[];
   const dpBlockedDeal=pid=>{const d=allD.find(x=>x.id===pid);return d&&!dealDpClear(d,allD)?d:null;};
-  const dpMsg=d=>`No down payment received on ${d.ceNo||d.client||"this project"}. A Manager must waive it before a work order can be issued.`;
+  const dpMsg=d=>dealDpAwarded(d,allD)?`The client has not paid on ${d.ceNo||d.client||"this project"}: issue the work order with "Sign & Issue (Finance)", which asks for a reason.`:DP_NOT_AWARDED_MSG(d);
   // Where a WO sits in the engage → complete → pay chain (Policy v2.0). Derived
   // from the WO's own workflow + accounting fields: a subcontractor is only
   // payable once the work is issued, and paid via the Accounting board
@@ -23469,14 +23720,14 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
   };
   // 🖨 WO: the PDF (ordersPdf.js) in a new tab. Plain "how you get paid"
   // (down payment, certified progress, retention), both GMD signatures, the
-  // project as code + site only, and a "not yet issued" stamp until it is.
+  // client + project in the details strip, and a "not yet issued" stamp until it is.
   const printWO=w=>{
     const deal=(deals||wonDeals||[]).find(d=>d.id===w.projectId)||(wonDeals||[]).find(d=>d.id===w.projectId);
     const contract=n(w.contractAmount),dpPct=Number(w.dpPct)||0,retPct=n(w.retentionPct);
     const issued=WO_COMMITTED_STATUSES.includes(w.status);
     const model={
       woNo:w.woNumber||"—",woDate:w.woDate||"",subcon:w.subcontractor||"—",status:w.status||"Draft",issued,
-      forLabel:orderForLabel(deal,jos,w.projectId),workType:w.specialty||"—",
+      forLabel:orderForLabel(deal,jos,w.projectId),project:orderProject(deal,jos,w.projectId),workType:w.specialty||"—",
       schedule:[w.startDate,w.targetEndDate].some(Boolean)?`${w.startDate||"?"} to ${w.targetEndDate||"?"}`:"—",
       scope:w.scopeOfWork||"",notes:w.notes||"",
       contract,dpPct,dpAmt:Math.round(contract*dpPct)/100,retPct,retAmt:woRetentionAmt(w),
@@ -23529,7 +23780,7 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
             <Fld label="WO Date"><Inp type="date" value={form.woDate} onChange={e=>f("woDate",e.target.value)}/></Fld>
             <Fld label="Work Type / Specialty"><Inp value={form.specialty} onChange={e=>f("specialty",e.target.value)} placeholder="e.g. General Works, Stone Works"/></Fld>
             {editingId
-              ?<Fld label="Status"><Sel value={form.status} onChange={e=>f("status",e.target.value)}>{SWO_STATUSES.map(s=><option key={s}>{s}</option>)}</Sel></Fld>
+              ?<Fld label="Status"><Sel value={form.status} onChange={e=>f("status",e.target.value)}>{woStatusOptions(swos.find(w=>w.id===editingId)?.status).map(s=><option key={s}>{s}</option>)}</Sel></Fld>
               :<Fld label="Approval">
                 <div style={{padding:"9px 13px",border:"1.5px dashed "+(woDirect?"#6ee7b7":"#fde68a"),borderRadius:8,fontSize:".76rem",fontWeight:700,color:woDirect?"#059669":"#b45309",background:woDirect?"#f0fdf4":"#fffbeb",boxSizing:"border-box"}}>
                   {woDirect?"✓ Issues immediately":"⏳ Goes to Pending Approval"}
@@ -23821,7 +24072,7 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
                           if(st==="Issued"&&woIssueBlocked(w)){toastEmit&&toastEmit(`${WO_SIGN_MSG} Use the Sign button.`,"error",8000);return;}
                           if(st==="Issued"&&(w.status==="Pending Approval"||w.status==="Draft")&&!canApprovePO(role,session?.name||"",w.requestedBy)){toastEmit&&toastEmit("Needs a Manager or the Procurement Manager to approve.","error");return;}
                           updateSWO(w.id,{status:st,...(st==="Issued"&&w.status!=="Issued"?{approvedBy:session?.name||"",acctStatus:w.acctStatus||"For Accounting"}:{})});}} style={{border:"1.5px solid #e2e8f0",borderRadius:6,padding:"3px 6px",fontFamily:"inherit",fontSize:".7rem",color:"#0f172a",background:"#fff",cursor:"pointer"}}>
-                          {SWO_STATUSES.map(s=><option key={s}>{s}</option>)}
+                          {woStatusOptions(w.status).map(s=><option key={s}>{s}</option>)}
                         </select>
                         {w.acctStatus&&<span style={{fontSize:".62rem",background:(ACCT_CLR[w.acctStatus]||"#94a3b8")+"22",color:ACCT_CLR[w.acctStatus]||"#94a3b8",border:`1px solid ${(ACCT_CLR[w.acctStatus]||"#94a3b8")}44`,borderRadius:20,padding:"1px 8px",fontWeight:700}}>🧾 {w.acctStatus}{w.acctStatus==="Payment Ordered"&&w.paymentBank?` · ${(BANKS.find(b=>b.id===w.paymentBank)||{}).short||w.paymentBank}`:""}</span>}
                         <div style={{marginLeft:"auto",display:"flex",gap:6}}>
@@ -23831,9 +24082,15 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
                               <span style={{fontSize:".66rem",color:"#475569",alignSelf:"center",whiteSpace:"nowrap"}}>
                                 Cost Control: {w.ccApprovedBy?<b style={{color:"#059669"}}>✓ {w.ccApprovedBy}</b>:<b style={{color:"#b45309"}}>waiting</b>} · Finance: <b style={{color:"#b45309"}}>waiting</b>
                               </span>
-                              {step&&<button onClick={()=>{
-                                if(step==="finance"){const dpBlk=dpBlockedDeal(w.projectId);if(dpBlk){toastEmit&&toastEmit(dpMsg(dpBlk),"error",9000);return;}}
-                                signWo(w);
+                              {step&&<button onClick={async()=>{
+                                let dpReason=null;
+                                if(step==="finance"){const dpBlk=dpBlockedDeal(w.projectId);if(dpBlk){
+                                  // Down payment prompt (20261128010000): awarded = confirm + reason; not awarded = refused.
+                                  if(!dealDpAwarded(dpBlk,allD)){toastEmit&&toastEmit(DP_NOT_AWARDED_MSG(dpBlk),"error",9000);return;}
+                                  dpReason=await askDpOverride(uiPrompt,{what:`${w.woNumber||"this work order"} to ${w.subcontractor||"the subcontractor"}`,deal:dpBlk,amount:w.contractAmount,toast:toastEmit});
+                                  if(!dpReason) return;
+                                }}
+                                signWo(w,dpReason);
                               }} style={{background:step==="finance"?"#059669":"#2563eb",border:"none",borderRadius:7,padding:"4px 12px",fontSize:".72rem",color:"#fff",cursor:"pointer",fontFamily:"inherit",fontWeight:700}}>{step==="finance"?"✓ Sign & Issue (Finance)":"✍ Sign (Cost Control)"}</button>}
                             </>;
                           })()}
@@ -23851,6 +24108,7 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
                           {!PO_TIERS_ON&&(w.status==="Pending Approval"||w.status==="Draft")&&!canApprovePO(role,session?.name||"",w.requestedBy)&&(
                             <span style={{fontSize:".68rem",color:"#b45309",fontWeight:600,alignSelf:"center"}}>⏳ Awaiting approval</span>
                           )}
+                          {canReopenWo&&WO_ISSUED.includes(w.status)&&<button aria-label={`Reopen work order ${w.woNumber||""}`.trim()} title="Manager: send this issued WO back to Pending Approval (both signatures cleared)" onClick={()=>reopenWo(w)} style={{background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:7,padding:"4px 10px",fontSize:".72rem",color:"#c2410c",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>↩ Reopen</button>}
                           <button aria-label={`Print work order ${w.woNumber||""}`.trim()} title="Print work order" onClick={()=>printWO(w)} style={{background:"#eff6ff",border:"none",borderRadius:7,padding:"4px 10px",fontSize:".72rem",color:"#1e40af",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>🖨 Print</button>
                           <button aria-label="Generate subcontractor contract" onClick={()=>printSubconContract(w)} title="Generate the Standard Subcontractor Contract" style={{background:"#0B2545",border:"none",borderRadius:7,padding:"4px 10px",fontSize:".72rem",color:"#fff",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>📄 Contract</button>
                           {role!=="QS"&&<button aria-label={`Edit work order ${w.woNumber||""}`.trim()} title="Edit work order" onClick={()=>openEdit(w)} style={{background:"#f1f5f9",border:"none",borderRadius:7,padding:"4px 10px",fontSize:".72rem",color:"#475569",cursor:"pointer",fontFamily:"inherit"}}>✏ Edit</button>}
@@ -24141,7 +24399,9 @@ function DpGate({deal,deals,role,onWaiveDp,onCreditTerms,what="POs"}){
   if(dealDpClear(deal,deals)) return null;
   return(
     <div role="alert" style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:10,padding:"10px 12px",marginBottom:10,fontSize:".76rem",color:"#991b1b",lineHeight:1.5}}>
-      <b>No down payment received on {label}.</b> {what} can't be issued until the client pays, or a Manager waives the down payment for this deal (for example, a client on credit terms).
+      {dealDpAwarded(deal,deals)
+        ?<><b>{`The client hasn’t paid on ${label}.`}</b> {`${what} can still be issued: whoever issues confirms it with a reason (e.g. the client’s PO number), and management is told on Telegram. A Manager can also waive the down payment or put a client that pays on PO on credit terms.`}</>
+        :<><b>{`${label} isn’t awarded yet.`}</b> {`${what} can’t be issued before award, unless a Manager waives the down payment for this deal.`}</>}
       {mgr&&onWaiveDp
         ?<div style={{display:"flex",gap:6,marginTop:8,flexWrap:"wrap"}}>
             <input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason, e.g. SM credit terms, pays 30 days after delivery" aria-label="Reason for waiving the down payment"
@@ -24150,7 +24410,7 @@ function DpGate({deal,deals,role,onWaiveDp,onCreditTerms,what="POs"}){
             {onCreditTerms&&deal.client&&<button type="button" disabled={busy||reason.trim().length<5} onClick={putOnTerms} title={`Every project of ${deal.client} skips the down payment rule`}
               style={{background:"#fff",border:"1.5px solid #b91c1c",borderRadius:7,padding:"6px 12px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#b91c1c",cursor:busy||reason.trim().length<5?"not-allowed":"pointer"}}>Put {deal.client} on credit terms</button>}
           </div>
-        :<div style={{marginTop:4,color:"#7f1d1d"}}>Ask a Manager to waive it, or wait for Finance to record the client's payment.</div>}
+        :!dealDpAwarded(deal,deals)&&<div style={{marginTop:4,color:"#7f1d1d"}}>{"Ask a Manager to waive it, or move the deal to Kickoff once it’s won."}</div>}
     </div>);
 }
 
@@ -24172,6 +24432,16 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     finally{setCcBusy(false);}
   };
   const activeDeals=React.useMemo(()=>(allDeals||wonDeals||[]).filter(d=>!isLostStage(d.stage)),[allDeals,wonDeals]);
+  // Projects a PO line may be charged to: awarded projects (or a sub-project of
+  // one), cost centers and internal GMD jobs. Pipeline deals and mother POs
+  // (standby umbrellas, which earn ₱0; their sub-projects carry the cost) are
+  // left out: on 2026-11-28, 6 POs sat on Trilliant CE-2026-1103 (Did Not Win;
+  // the work was CE-2026-060) and the cancelled Erbe umbrella CE-2026-1431
+  // (the job became CE-2026-1453). A line already on another project keeps it
+  // in its own list (labelled) so an edit never drops the link silently.
+  const poPickDeals=React.useMemo(()=>{const all=allDeals||wonDeals||[];return activeDeals.filter(d=>d.isCostCenter||/^gmd productions/i.test(d.client||"")||(!d.standbyPO&&dealDpAwarded(d,all)));},[activeDeals,allDeals,wonDeals]);
+  const poPickOpts=sel=>{const cur=sel&&!poPickDeals.some(d=>d.id===sel)&&(allDeals||wonDeals||[]).find(d=>d.id===sel);return [...(cur?[{...cur,_notPickable:true}]:[]),...poPickDeals];};
+  const poPickLabel=d=>projDisplayName(d)+(d._notPickable?` — ${d.standbyPO?"mother PO":(d.stage||"").replace(/^\d+ · /,"")}, not awarded: pick the project`:"");
   // A PO line's project label comes from its deal (store name · CE no.), not the
   // stored project_name: 93% of lines carry only the client name, so a client's
   // projects (Yobo SM North Edsa, Yobo SM Nuvali) merged into one unsearchable row.
@@ -24192,21 +24462,34 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
   // down payment (or a Manager's waiver) before anything can be issued on it.
   const ISSUED_ST=["PO Issued","Partially Delivered","Delivered"];
   const dpBlockedDeal=projectId=>{const d=(allDeals||wonDeals||[]).find(x=>x.id===projectId);return d&&!dealDpClear(d,allDeals||wonDeals||[])?d:null;};
-  const dpMsg=d=>`No down payment received on ${d.ceNo||d.client||"this project"}. A Manager must waive it before a PO can be issued.`;
+  const dpMsg=d=>dealDpAwarded(d,allDeals||wonDeals||[])?`The client has not paid on ${d.ceNo||d.client||"this project"}: the PO approver is asked to confirm with a reason when issuing.`:DP_NOT_AWARDED_MSG(d);
+  // Down payment prompt (20261128010000): the reason for issuing on an awarded,
+  // unpaid project; null = refused / cancelled (the toast already said why).
+  const askPoDp=async(d,what,amount)=>{
+    if(!dealDpAwarded(d,allDeals||wonDeals||[])){toastEmit&&toastEmit(DP_NOT_AWARDED_MSG(d),"error",9000);return null;}
+    return askDpOverride(uiPrompt,{what,deal:d,amount,toast:toastEmit});
+  };
   // Apply a status change to one PR, enforcing the issue gate. onDone(patch)
   // runs after the update with the patch that was actually written.
-  const changePoStatus=(pr,st,onDone)=>{
+  const changePoStatus=async(pr,st,onDone)=>{
     let patch={status:st};
     const blocked=ISSUED_ST.includes(st)&&!ISSUED_ST.includes(pr.status)&&dpBlockedDeal(pr.projectId||pr.dealId);
-    if(blocked){toastEmit&&toastEmit(dpMsg(blocked),"error",9000);return;}
+    const canIssue=!(st==="PO Issued"&&pr.status!=="PO Issued")||canApproveFor(pr.requestedBy,poApprovalTotal(pr.poNumber),pr.poNumber);
+    let dpReason=null;
+    if(blocked){
+      if(!canIssue){toastEmit&&toastEmit(dpMsg(blocked),"error",9000);return;}
+      dpReason=await askPoDp(blocked,`PO ${pr.poNumber||""}`.trim(),poApprovalTotal(pr.poNumber)||pr.estimatedCost);
+      if(!dpReason) return;
+    }
     if(st==="PO Issued"&&pr.status!=="PO Issued"){
-      if(!canApproveFor(pr.requestedBy,poApprovalTotal(pr.poNumber),pr.poNumber)){
+      if(!canIssue){
         toastEmit&&toastEmit(`${PO_APPROVER_MSG}: held at Pending Approval.`,"error");
         patch={status:"Pending Approval"};
       }else{
         patch={status:st,approvedBy:session?.name||"",approvedAt:today};
       }
     }
+    if(dpReason) patch={...patch,dpOverrideReason:dpReason};
     updatePR(pr.id,patch);
     onDone&&onDone(patch);
   };
@@ -24343,9 +24626,9 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
         const unitPrice=Number(i.actUnitCost)||Number(i.estUnitCost)||0,qty=Number(i.qty)||0;
         const deal=i.projectId==="__gmd_stocks__"?null:allProjDeals.find(d=>d.id===(i.projectId||i.dealId));
         return{item:i.itemName||"—",note:i.description&&i.description!==i.itemName?i.description:"",qty:String(qty),unit:i.unit||"",unitPrice,amount:unitPrice*qty,
-          forLabel:orderForLabel(deal,jos,i.projectId)};
+          forLabel:orderForLabel(deal,jos,i.projectId),project:orderProject(deal,jos,i.projectId)};
       }),
-      termsLines:((items[0]?.termsText||"").trim()||PO_TERMS_DEFAULT).split("\n").map(x=>x.trim()).filter(Boolean),
+      termsLines:poTermsWithNoDirectDealing(((items[0]?.termsText||"").trim()||PO_TERMS_DEFAULT).split("\n").map(x=>x.trim()).filter(Boolean)),
     };
     openPdfTabShared(async()=>{const {buildPoPdf}=await import("./views/ordersPdf");return buildPoPdf(model);},`PO ${poNo}`,toastEmit);
   };
@@ -24382,7 +24665,14 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     // issued on save by Procurement (canAutoIssuePO, migration 20261123010000).
     const poTot=poLinesTotal(poItems.map(i=>({qty:i.qty,estUnitCost:i.estUnitCost})));
     const canIssueNow=canApprovePOLine(role,session?.name||"",session?.name||"",poTot,poSplitTotalFor(prs,poSupplier,poDate,poNo,poTot));
-    const dpBlocked=ISSUED_ST.includes(poStatus)&&poItems.map(i=>dpBlockedDeal(i.projectId)).find(Boolean);
+    let dpBlocked=ISSUED_ST.includes(poStatus)&&poItems.map(i=>dpBlockedDeal(i.projectId)).find(Boolean);
+    // Down payment prompt (20261128010000): someone who may issue this PO confirms
+    // and gives a reason on an awarded, unpaid project; cancel = saved as Pending.
+    let poDpReason=null;
+    if(dpBlocked&&(poStatus!=="PO Issued"||canIssueNow)){
+      poDpReason=await askPoDp(dpBlocked,`PO ${poNo}`,poTot);
+      if(poDpReason) dpBlocked=null;
+    }
     // "No approved PRF = no project PO" from 1 Dec (migration 20261122020000):
     // hold at Pending Approval instead of letting the database refuse the save.
     // An existing PO may already be covered by a Manager override or a PRF linked
@@ -24420,7 +24710,8 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
         prfLineId:item._prfLineId||null,
         mbLineKey:item._mbLineKey||item.mbLineKey||null,
         supplier:poSupplier,poNumber:poNo,poDate:poDate,
-        status:effStatus,deliveryDate:poExpectedDelivery||""};
+        status:effStatus,deliveryDate:poExpectedDelivery||"",
+        ...(poDpReason?{dpOverrideReason:poDpReason}:{})};
     };
     if(editingPrIds){
       const updatedIds=poItems.filter(i=>i._existingId).map(i=>i._existingId);
@@ -24445,7 +24736,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
       sendTelegramNotification("management",poMsg);
       if(effStatus==="Pending Approval"){
         const tot=poLinesTotal(poItems.map(i=>({qty:i.qty,estUnitCost:i.estUnitCost})));
-        sendTelegramNotification("financialcontrol",`🧾 <b>PO ${poNo} needs approval</b> · ₱${Math.round(tot).toLocaleString("en-PH")}\n${PO_TIERS_ON&&tot>=250000?"₱250,000 and above: Paulo, Mar or Arrius approves.":tot>150000?(PO_TIERS_ON?"₱150,000 to ₱250,000: Paolo Gomez approves.":"Above ₱150,000: Paolo Gomez approves."):PO_TIERS_ON&&tot<=150000?"Up to ₱150,000: Marian (her team's POs) or Cost Control approves.":"Cost Control approves (up to ₱150,000)."}\nSupplier: ${poSupplier} · Project: ${projects}`);
+        sendTelegramNotification("financialcontrol",`🧾 <b>PO ${poNo} needs approval</b> · ₱${Math.round(tot).toLocaleString("en-PH")}\n${PO_TIERS_ON&&tot>=250000?"₱250,000 and above: Paulo, Mar or Arrius approves.":tot>150000?(PO_TIERS_ON?"₱150,000 to ₱250,000: Paolo Gomez approves.":"Above ₱150,000: Paolo Gomez approves."):PO_TIERS_ON&&tot<=150000?"Up to ₱150,000: Cost Control (Ardrin, Rodney) approves.":"Cost Control approves (up to ₱150,000)."}\nSupplier: ${poSupplier} · Project: ${projects}`);
       }
       toastEmit&&toastEmit(`PO ${poNo} saved — ${poItems.length} item${poItems.length>1?"s":""}`,"success");
     }
@@ -24563,7 +24854,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
               <ProjectSelect value={editForm.projectId} onChange={e=>{const v=e.target.value;if(v==="__gmd_stocks__"){ef("projectId","__gmd_stocks__");ef("projectName","GMD Stocks");return;}const d=activeDeals.find(x=>x.id===v);ef("projectId",v);ef("projectName",projDisplayName(d));}}>
                 <option value="">— Select Project —</option>
                 <option value="__gmd_stocks__">GMD Stocks</option>
-                {activeDeals.map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}</option>)}
+                {poPickOpts(editForm.projectId).map(d=><option key={d.id} value={d.id}>{poPickLabel(d)}</option>)}
               </ProjectSelect>
             </Fld>
             <Fld label="Budget Category">
@@ -24608,11 +24899,16 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
             <div style={{gridColumn:"1/-1"}}><Fld label="Notes"><Inp value={editForm.notes} onChange={e=>ef("notes",e.target.value)}/></Fld></div>
           </div>
           <div style={{display:"flex",gap:10,marginTop:16}}>
-            <button onClick={()=>{
+            <button onClick={async()=>{
               const orig=prs.find(p=>p.id===editingId);
               let patch={...editForm};
-              const dpBlk=orig&&ISSUED_ST.includes(editForm.status)&&!ISSUED_ST.includes(orig.status)&&dpBlockedDeal(editForm.projectId||orig.projectId||orig.dealId);
-              if(dpBlk){toastEmit&&toastEmit(dpMsg(dpBlk),"error",9000);patch={...patch,status:orig.status,approvedBy:orig.approvedBy||"",approvedAt:orig.approvedAt||""};}
+              let dpBlk=orig&&ISSUED_ST.includes(editForm.status)&&!ISSUED_ST.includes(orig.status)&&dpBlockedDeal(editForm.projectId||orig.projectId||orig.dealId);
+              // Down payment prompt (20261128010000): an approver confirms with a reason.
+              if(dpBlk&&(editForm.status!=="PO Issued"||canApproveFor(editForm.requestedBy||orig.requestedBy,poApprovalTotal(orig.poNumber),orig.poNumber))){
+                const r=await askPoDp(dpBlk,`PO ${orig.poNumber||""}`.trim(),poApprovalTotal(orig.poNumber)||orig.estimatedCost);
+                if(r){patch={...patch,dpOverrideReason:r};dpBlk=null;}
+              }else if(dpBlk) toastEmit&&toastEmit(dpMsg(dpBlk),"error",9000);
+              if(dpBlk){patch={...patch,status:orig.status,approvedBy:orig.approvedBy||"",approvedAt:orig.approvedAt||""};}
               // Enforce the PO issue gate on edits too — a non-approver cannot
               // flip an existing PO to "PO Issued" via the edit form.
               else if(editForm.status==="PO Issued"&&orig&&orig.status!=="PO Issued"){
@@ -24693,7 +24989,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                     <Fld label="Project" required>
                       {/* Pick from the list only: a typed name that matched no project used
                           to save the line with no project link (34 POs, ₱1.18M, 2026-11-11). */}
-                      <ProjectSelect value={item.projectId&&(item.projectId==="__gmd_stocks__"||activeDeals.some(d=>d.id===item.projectId))?item.projectId:""}
+                      <ProjectSelect value={item.projectId&&(item.projectId==="__gmd_stocks__"||poPickOpts(item.projectId).some(d=>d.id===item.projectId))?item.projectId:""}
                         onChange={e=>{
                           const v=e.target.value;
                           if(v==="__gmd_stocks__"){updatePoItem(item._id,"projectName","GMD Stocks");updatePoItem(item._id,"projectId","__gmd_stocks__");return;}
@@ -24703,7 +24999,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                         }}>
                         <option value="">— Select project —</option>
                         <option value="__gmd_stocks__">GMD Stocks</option>
-                        {activeDeals.map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}</option>)}
+                        {poPickOpts(item.projectId).map(d=><option key={d.id} value={d.id}>{poPickLabel(d)}</option>)}
                       </ProjectSelect>
                       {item.projectName&&item.projectId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.projectId)&&item.projectId!=="__gmd_stocks__"&&(
                         <div style={{fontSize:".67rem",color:"#c2410c",marginTop:3}}>⚠ “{item.projectName}” isn't linked to a project in FabHub. Pick the project from the list.</div>
@@ -24922,7 +25218,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
         <ErpStat tone="ok" label="Total Value" value={"Php "+totalValue.toLocaleString("en-PH",{minimumFractionDigits:0,maximumFractionDigits:0})} foot="materials value"/>
       </div>
       {/* Pending POs the viewer may approve, approved in bulk (hidden when none). */}
-      {approvePOs&&<POApprovals prs={prs} deals={allDeals||wonDeals} role={role} session={session} approvePOs={approvePOs}/>}
+      {approvePOs&&<POApprovals prs={prs} deals={allDeals||wonDeals} role={role} session={session} approvePOs={approvePOs} dpGate={id=>{const ds=allDeals||wonDeals;return <DpGate deal={ds.find(x=>x.id===id)} deals={ds} role={role} onWaiveDp={onWaiveDp} onCreditTerms={onCreditTerms}/>;}}/>}
 
       <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap"}}>
         <select value={filterProj} onChange={e=>setFilterProj(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 12px",fontFamily:"inherit",fontSize:".8rem",color:"#0f172a",background:"#fff",cursor:"pointer"}}>
@@ -26186,7 +26482,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
   const[paySaving,setPaySaving]=useState(false);
   const[editPayForm,setEditPayForm]=useState({});
   const[billingSearch,setBillingSearch]=useState("");
-  const[billingFilter,setBillingFilter]=useState("all"); // all | outstanding | overdue | collected | uncollected | paid
+  const[billingFilter,setBillingFilter]=useState(()=>takeLanding("billingFilter")||"open"); // open (default: not done) | done | all | outstanding | overdue | collected | uncollected | paid
   // Billing Check: double-billing / integrity scan over every project (see
   // billingIntegrityIssues in core.js). Recomputed whenever billing data changes.
   const[showCheck,setShowCheck]=useState(false);
@@ -26198,6 +26494,26 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
   const[showNotBilled,setShowNotBilled]=useState(false);  // hide 0-milestone "Not billed" projects by default
   const[billRowMenu,setBillRowMenu]=useState(null);       // ⋯ row-actions menu {id,client,canDeleteSchedule,canRemoveProject,top,right}
   const[forecastRange,setForecastRange]=useState("week"); // today | week | month — collection forecast horizon
+  // Simpler list (Paulo, 2026-11-25: "my team is still scared to use it"):
+  // grouped by client (one line per client, its projects underneath), a sort
+  // instead of a second grouping, 4 main filters with the rest under "More",
+  // and the Forecast / Aging panels folded away. Per-viewer conveniences only.
+  const _lsB=(k,d)=>{try{const v=localStorage.getItem("gmdv5:billing:"+k);return v==null?d:JSON.parse(v);}catch{return d;}};
+  const _lsBSet=(k,v)=>{try{localStorage.setItem("gmdv5:billing:"+k,JSON.stringify(v));}catch{}};
+  const[billGroup,setBillGroupS]=useState(()=>_lsB("group","client"));  // client | project
+  const[billSort,setBillSortS]=useState(()=>_lsB("sort","client"));     // client | latest | balance
+  const setBillGroup=v=>{setBillGroupS(v);_lsBSet("group",v);};
+  const setBillSort=v=>{setBillSortS(v);_lsBSet("sort",v);};
+  const[openClients,setOpenClients]=useState(()=>new Set());
+  const[showMoreFilters,setShowMoreFilters]=useState(false);
+  // Billing › Collections (2026-11-25): the collection sheet Finance kept in
+  // Google Sheets, built from Billing payments (src/views/CollectionsLog.jsx).
+  const[billTab,setBillTabS]=useState(()=>takeLanding("billingTab")||_lsB("tab","projects"));    // projects | collections
+  const setBillTab=v=>{setBillTabS(v);_lsBSet("tab",v);};
+  const[colEntry,setColEntry]=useState(null);   // {dealId, apply} — "+ Collection" / "Apply →" form
+  const[colReload,setColReload]=useState(0);
+  const[showInsights,setShowInsightsS]=useState(()=>_lsB("insights",false));
+  const setShowInsights=f=>setShowInsightsS(v=>{const nv=typeof f==="function"?f(v):f;_lsBSet("insights",nv);return nv;});
 
   const n =v=>Number(String(v||0).replace(/,/g,""))||0;
   const fmt=v=>"₱"+Number(v).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -26453,9 +26769,12 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
   // One cheque / transfer across several invoices (MultiInvoicePay). Each
   // invoice gets its own billing payment with the same reference, date and
   // bank; one Telegram for the cheque.
-  const saveMultiPay=async({common,lines,total})=>{
-    if(multiSaving||!lines.length) return;
-    const d=deal;
+  // ctx (Billing › Collections): {deal} to save on a project other than the one
+  // open, {applyId} to mark a "received before invoice" collection applied
+  // once its payments are saved. Returns true when everything was saved.
+  const saveMultiPay=async({common,lines,total,unapplied},ctx={})=>{
+    if(multiSaving||(!lines.length&&!unapplied)) return false;
+    const d=ctx.deal||deal;
     if(!canPayDeal(d)){toastEmit("You can't record payments on this project.","error",8000);return;}
     if(isMotherPO(d)&&canonRole(role)!=="Manager"){toastEmit(`${d.ceNo||"This project"} is a mother PO. Only a Manager can record payments on it — record it on the sub-project that was billed.`,"error",9000);return;}
     if(common.date&&common.date>today&&!(await uiConfirm("The Date Received is in the future. Save anyway?")))return;
@@ -26472,7 +26791,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
       if(r.length<10) return;
       common={...common,note:`Not a duplicate: ${r}${String(common.note||"").trim()?` · ${common.note}`:""}`};
     }
-    const dup=nds.length?[]:findDuplicatePayments({dealId:d.id,payment:{amount:total,date:common.date,refNo:common.refNo},billings,deals});
+    const dup=nds.length||ctx.applyId?[]:findDuplicatePayments({dealId:d.id,payment:{amount:total,date:common.date,refNo:common.refNo},billings,deals});
     if(dup.length){
       const ls=dup.map(x=>`• ${x.deal?.ceNo||"No CE"} — ${x.milestone.invoiceNo||x.milestone.name}: ₱${Number(x.payment.amount||0).toLocaleString("en-PH",{minimumFractionDigits:2})} on ${x.payment.date||"—"}${x.payment.refNo?` (Ref ${x.payment.refNo})`:""}`).join("\n");
       if(!(await uiConfirm({title:"This cheque may already be recorded",tone:"warning",confirmLabel:"Record it anyway",cancelLabel:"Go back",
@@ -26481,16 +26800,29 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
     const ewtLines=lines.filter(l=>l.withEwt);
     if(ewtLines.length&&!(await uiConfirm({title:"Set invoices to with EWT",tone:"warning",confirmLabel:"Yes, client withheld EWT",cancelLabel:"Go back",
       message:`${ewtLines.map(l=>l.ms.invoiceNo||l.ms.name).join(", ")} will be set to "with 2% EWT", which lowers what is collectible on them. Only confirm if the client withheld it; Finance needs their BIR 2307.`})))return;
+    if(unapplied&&!isSupabaseReady()){toastEmit("Offline: money received before invoice can only be saved with a server connection.","error",9000);return false;}
     setMultiSaving(true);
-    const saved=[];let queued=false;
+    const saved=[];let queued=false;const payIds=[];let unapOk=!unapplied;
     try{
       for(const l of lines){
         const o={quiet:true,skipDeal:true,...(l.withEwt?{withholding:true}:{})};
         const ok=await logBillingPayment(l.ms.id,{...common,amount:String(l.amount),recordedBy:session?.name||role},o);
         if(ok===false) break;
         if(o.queued) queued=true;
+        if(o.payId) payIds.push(o.payId);
         saved.push(l);
       }
+      if(unapplied&&saved.length===lines.length){
+        const{error}=await _rpcWithTimeout(supabase.rpc("record_unapplied_collection",{p_deal:d.id,p_date:common.date||today,p_amount:unapplied.amount,
+          p_method:common.method||"",p_bank:common.bank||"",p_ref:common.refNo||"",p_note:unapplied.note}));
+        if(error) toastEmit(`${saved.length?"The invoice payments were saved, but the ":"The "}₱${Number(unapplied.amount).toLocaleString("en-PH",{minimumFractionDigits:2})} received before invoice was NOT saved: ${error.message}`,"error",15000);
+        else unapOk=true;
+      }
+      if(ctx.applyId&&saved.length===lines.length&&!queued){
+        const{error}=await _rpcWithTimeout(supabase.rpc("apply_unapplied_collection",{p_id:ctx.applyId,p_payment_ids:payIds}));
+        if(error) toastEmit(`The payments were saved, but the collection wasn't marked applied: ${error.message}. Ask a Manager before recording it again.`,"error",15000);
+      }
+      ctx.onDone&&ctx.onDone();
     }finally{setMultiSaving(false);}
     const f2=v=>`₱${Number(v).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
     if(saved.length){
@@ -26510,8 +26842,12 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
         sendTelegramNotification("management",msg);
       }
     }
-    if(saved.length===lines.length){toastEmit(`Recorded ${f2(total)} across ${saved.length} invoices.`,"success",6000);setMultiPay(false);}
+    if(saved.length===lines.length&&unapOk){
+      toastEmit(unapplied?`Recorded ${f2(total)}: ${saved.length?`${f2(total-unapplied.amount)} on ${saved.length} invoice(s), `:""}${f2(unapplied.amount)} received before invoice.`:`Recorded ${f2(total)} across ${saved.length} invoice${saved.length===1?"":"s"}.`,"success",6000);
+      setMultiPay(false);return true;
+    }
     else if(saved.length) toastEmit(`Only ${saved.length} of ${lines.length} invoices were recorded (${saved.map(l=>l.ms.invoiceNo||l.ms.name).join(", ")}). Check the rest before trying again: don't record those ones twice.`,"error",15000);
+    return false;
   };
   const submitPay=async()=>{
     if(paySaving||!payForm.amount||!showPay) return;
@@ -26738,30 +27074,62 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
     },{gross:0,vat:0,total:0,collectible:0});
     const grossBase=tot.gross, vat=tot.vat, total=tot.total, collectible=tot.collectible;
     const collected=ms.reduce((s,m)=>s+(m.payments||[]).filter(p=>!p.bounced).reduce((ps,p)=>ps+n(p.amount),0),0);
-    const balance  =Math.max(0,collectible-collected);
+    // Under ₱1 left is rounding (centavos), not money owed.
+    const _bal=Math.max(0,collectible-collected), balance=_bal<1?0:_bal;
     const odMs=ms.filter(m=>isBillingOverdue(m,today));
     const hasOverdue=odMs.length>0;
     const maxOverdue=odMs.reduce((x,m)=>Math.max(x,odDays(m)),0);
     const odBalance=odMs.reduce((x,m)=>x+milestoneBalance(m,d),0);
     const ageKeys=new Set(odMs.map(m=>ageKey(odDays(m))));
     const hasUnsent=ms.some(m=>isBillingUnsentLate(m,today));
-    const fullyPaid=total>0&&balance===0;
     const toBill=ms.filter(m=>m.status==="Draft"&&m.plannedDate&&m.plannedDate<today).length;
     // Billing ≠ Contract: the non-cancelled milestones don't add up to the
     // contract (over ₱1). Same rule as billing_contract_gaps() on the daily check.
     const contractGap=active.length&&!isMotherPO(d)?billingContractGap(d,billings).gap:0;
-    const gapOff=Math.abs(contractGap)>1;
-    return{d,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odBalance,odCount:odMs.length,ageKeys,hasUnsent,fullyPaid,toBill,milestoneCount:ms.length,contractGap,gapOff};
+    // The list's money, all in what the client pays (VAT-inclusive):
+    // Contract → Invoiced (sent, or a Draft already paid) → Received → Due now
+    // (balance on sent invoices, EWT off) → Not yet invoiced (contract − invoiced).
+    // An unsent Draft isn't owed (same rule as arSummary). Mother POs earn ₱0;
+    // a Pending addendum isn't contract yet.
+    const r2=x=>Math.round((Number(x)||0)*100)/100;
+    const txOf=m=>calcTax(n(m.amount),m.receiptType??m.receipt_type??d.receiptType??"OR",m.withholding??d.withholding??false);
+    const contractEx=isMotherPO(d)||(d.parentDealId&&!isApprovedAddendumDeal(d))?0:n(d.value);
+    const contract=r2(calcTax(contractEx,d.receiptType||"OR").gross);
+    const sentMs=active.filter(m=>m.status!=="Draft"||milestonePaid(m)>0);
+    const invoiced=r2(sentMs.reduce((s,m)=>s+txOf(m).gross,0));
+    const _due=r2(sentMs.reduce((s,m)=>s+milestoneBalance(m,d),0)), dueNow=_due<1?0:_due;
+    const ewtPaid=r2(sentMs.filter(m=>milestonePaid(m)>0).reduce((s,m)=>s+txOf(m).ewt,0));
+    const _ni=r2(contract-invoiced), notInvoiced=_ni>1?_ni:0;
+    const _nm=r2(contract-total), noMilestone=_nm>1?_nm:0;
+    const draftsReady=active.filter(m=>m.status==="Draft"&&milestonePaid(m)<=0).length;
+    // "Paid" only when the whole contract is invoiced and nothing is due.
+    const fullyPaid=total>0&&balance===0&&notInvoiced===0;
+    // Billing ≠ Contract: the VAT-ex schedule differs from the contract (as
+    // billing_contract_gaps() checks), or the milestones' receipt type (VAT /
+    // non-VAT) makes what the client is billed differ from the contract.
+    const dealRt=d.receiptType||"OR";
+    const rtDiffers=active.some(m=>(m.receiptType??m.receipt_type??dealRt)!==dealRt);
+    const vatMismatch=rtDiffers&&active.length>0&&contract>0&&Math.abs(contract-total)>1&&Math.abs(contractGap)<=1;
+    const gapOff=Math.abs(contractGap)>1||vatMismatch;
+    // Done: the whole contract is invoiced and collected and nothing needs fixing.
+    // The default "Open" view hides these; the "Done" filter lists them.
+    // Done on site (Close-Out / Completed) but contract still to invoice:
+    // Finance sends the final billing. Counts under Needs action.
+    const billFinal=["12 · Close-Out","14 · Completed"].includes(d.stage)&&notInvoiced>0;
+    const done=fullyPaid&&!gapOff&&!hasOverdue&&!hasUnsent;
+    return{d,done,billFinal,vatMismatch,contract,invoiced,dueNow,ewtPaid,notInvoiced,noMilestone,draftsReady,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odBalance,odCount:odMs.length,ageKeys,hasUnsent,fullyPaid,toBill,milestoneCount:ms.length,contractGap,gapOff};
   });
   // Count of awarded projects with no billing set up yet — hidden by default.
   const notBilledCount=_allSummaries.filter(s=>s.milestoneCount===0).length;
   const gapCount=_allSummaries.filter(s=>s.gapOff).length;
-  const projectSummaries=_allSummaries.filter(({d,total,collected,balance,hasOverdue,ageKeys,hasUnsent,fullyPaid,milestoneCount,gapOff})=>{
+  const doneCount=_allSummaries.filter(s=>s.done&&s.milestoneCount>0).length;
+  const openCount=_allSummaries.filter(s=>!s.done&&s.milestoneCount>0).length;
+  const projectSummaries=_allSummaries.filter(({d,done,billFinal,total,collected,balance,dueNow,notInvoiced,hasOverdue,ageKeys,hasUnsent,fullyPaid,milestoneCount,gapOff})=>{
     const q=billingSearch.toLowerCase();
     const matchSearch=!q||(d.client||"").toLowerCase().includes(q)||(d.ceNo||"").toLowerCase().includes(q)||(d.contact||"").toLowerCase().includes(q);
-    const matchFilter=billingFilter==="all"||(billingFilter==="outstanding"&&balance>0&&!fullyPaid)||(billingFilter==="paid"&&fullyPaid)||(billingFilter==="overdue"&&hasOverdue)||(billingFilter.startsWith("age:")&&ageKeys.has(billingFilter.slice(4)))||(billingFilter==="unsent"&&hasUnsent)||(billingFilter==="collected"&&collected>0)||(billingFilter==="uncollected"&&total>0&&collected===0)||(billingFilter==="gap"&&gapOff);
+    const matchFilter=billingFilter==="all"||(billingFilter==="open"&&!done)||(billingFilter==="done"&&done)||(billingFilter==="action"&&(hasOverdue||hasUnsent||gapOff||billFinal))||(billingFilter==="outstanding"&&dueNow>0)||(billingFilter==="paid"&&done)||(billingFilter==="overdue"&&hasOverdue)||(billingFilter.startsWith("age:")&&ageKeys.has(billingFilter.slice(4)))||(billingFilter==="unsent"&&hasUnsent)||(billingFilter==="collected"&&collected>0)||(billingFilter==="uncollected"&&total>0&&collected===0)||(billingFilter==="gap"&&gapOff)||(billingFilter==="toinvoice"&&notInvoiced>0)||(billingFilter==="notbilled"&&milestoneCount===0);
     // Hide "Not billed" (0-milestone) projects unless the toggle is on or the user is searching.
-    const matchNotBilled=milestoneCount>0||showNotBilled||!!q;
+    const matchNotBilled=milestoneCount>0||showNotBilled||!!q||billingFilter==="notbilled"||billingFilter==="toinvoice";
     return matchSearch&&matchFilter&&matchNotBilled;
   });
   // Group each approved addendum directly under its main project, followed by a
@@ -26779,23 +27147,94 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
   const _grp=x=>[x,...(_kidsOf.get(x.d.id)||[])];
   const _grpKey=x=>({days:Math.max(..._grp(x).map(k=>k.maxOverdue)),amount:_grp(x).reduce((t,k)=>t+k.odBalance,0)});
   const _parents=_allSummaries.filter(x=>!(x.d.parentDealId&&_baseIds.has(x.d.parentDealId)));
-  if(_overdueView) _parents.sort((a,b)=>arCallOrder(_grpKey(a),_grpKey(b)));
+  // One entry per main project that matches, with its addenda.
+  const _groups=[];
   _parents.forEach(parent=>{
     const kids=(_kidsOf.get(parent.d.id)||[]).filter(k=>k.milestoneCount>0||showNotBilled||_matchIds.has(k.d.id));
     if(!_matchIds.has(parent.d.id)&&!kids.some(k=>_matchIds.has(k.d.id))) return;
+    _groups.push({parent,kids});
+  });
+  // Sort: the client to call first in overdue views; otherwise the user's pick.
+  // "Latest billing" = the most recent invoice actually sent (Drafts don't count).
+  const _lastSent=x=>x.ms.filter(m=>m.status!=="Draft"&&m.status!=="Cancelled").reduce((t,m)=>{const v=m.invoiceDate||"";return v>t?v:t;},"");
+  const _gLatest=g=>[g.parent,...g.kids].reduce((t,x)=>{const v=_lastSent(x);return v>t?v:t;},"");
+  const _gBalance=g=>[g.parent,...g.kids].reduce((t,x)=>t+(Number(x.dueNow)||0),0);
+  const _byName=(a,b)=>String(a||"").localeCompare(String(b||""),"en",{sensitivity:"base"});
+  if(_overdueView) _groups.sort((a,b)=>arCallOrder(_grpKey(a.parent),_grpKey(b.parent)));
+  else if(billSort==="latest") _groups.sort((a,b)=>_gLatest(b).localeCompare(_gLatest(a))||_byName(a.parent.d.client,b.parent.d.client));
+  else if(billSort==="balance") _groups.sort((a,b)=>_gBalance(b)-_gBalance(a));
+  else _groups.sort((a,b)=>_byName(a.parent.d.client,b.parent.d.client)||_byName(a.parent.d.contact,b.parent.d.contact));
+  const _pushGroup=({parent,kids},out)=>{
     const groupOverdue=parent.hasOverdue||kids.some(k=>k.hasOverdue);
-    billingRows.push({...parent,groupOverdue,addendumCount:kids.length});
-    kids.forEach(k=>billingRows.push({...k,groupOverdue:k.hasOverdue,childOf:parent.d}));
+    out.push({...parent,groupOverdue,addendumCount:kids.length});
+    kids.forEach(k=>out.push({...k,groupOverdue:k.hasOverdue,childOf:parent.d}));
     if(kids.length){
       const all=[parent,...kids];
       const sum=f=>Math.round(all.reduce((t,x)=>t+(Number(x[f])||0),0)*100)/100;
-      billingRows.push({subtotalOf:parent.d,addendumCount:kids.length,grossBase:sum("grossBase"),vat:sum("vat"),total:sum("total"),collected:sum("collected"),balance:sum("balance"),contract:Math.round((Number(parent.d.value)||0)+kids.filter(k=>isApprovedAddendumDeal(k.d)).reduce((t,x)=>t+(Number(x.d.value)||0),0)*100)/100});
+      out.push({subtotalOf:parent.d,addendumCount:kids.length,grossBase:sum("grossBase"),vat:sum("vat"),total:sum("total"),collected:sum("collected"),balance:sum("balance"),invoiced:sum("invoiced"),dueNow:sum("dueNow"),ewtPaid:sum("ewtPaid"),notInvoiced:sum("notInvoiced"),noMilestone:sum("noMilestone"),draftsReady:sum("draftsReady"),contract:sum("contract")});
     }
-  });
+  };
+  // Client key: letters and digits only, lower case, so "Yobo International
+  // Food Corp." and "…Corporation" stay apart only when they really differ.
+  const billClientKey=c=>String(c||"").toLowerCase().replace(/[^a-z0-9]/g,"").replace(/(incorporated|inc|corporation|corp)$/,"")||"(no client)";
+  const _clientMode=billGroup==="client";
+  const _searching=!!billingSearch.trim();
+  let billClientCount=0;
+  if(!_clientMode){
+    _groups.forEach(g=>_pushGroup(g,billingRows));
+  }else{
+    const buckets=new Map();
+    _groups.forEach(g=>{const k=billClientKey(g.parent.d.client);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(g);});
+    billClientCount=buckets.size;
+    // Buckets keep the order of their first group, which already follows the sort.
+    buckets.forEach((gs,key)=>{
+      const all=gs.flatMap(g=>[g.parent,...g.kids]);
+      const sum=f=>Math.round(all.reduce((t,x)=>t+(Number(x[f])||0),0)*100)/100;
+      const names={};all.forEach(x=>{const nm=x.d.client||"(no client)";names[nm]=(names[nm]||0)+1;});
+      const name=Object.entries(names).sort((a,b)=>b[1]-a[1])[0][0];
+      const open=_searching||openClients.has(key);
+      // Projects with no billing schedule are hidden by default, but they are
+      // the biggest "still to schedule" items, so the client line counts them.
+      const shown=new Set(all.map(x=>x.d.id));
+      const noSched=_allSummaries.filter(x=>x.milestoneCount===0&&!shown.has(x.d.id)&&billClientKey((x.d.parentDealId&&deals.find(p=>p.id===x.d.parentDealId)?.client)||x.d.client)===key);
+      const withHidden=[...all,...noSched];
+      const sumAll=f=>Math.round(withHidden.reduce((t,x)=>t+(Number(x[f])||0),0)*100)/100;
+      billingRows.push({clientHead:true,contract:sumAll("contract"),invoiced:sum("invoiced"),dueNow:sum("dueNow"),ewtPaid:sum("ewtPaid"),notInvoiced:sumAll("notInvoiced"),noMilestone:sumAll("noMilestone"),draftsReady:sum("draftsReady"),noSchedCount:withHidden.filter(x=>x.milestoneCount===0&&x.contract>0).length,key,name,soaClient:gs[0].parent.d.client,projects:gs.length,addenda:gs.reduce((t,g)=>t+g.kids.length,0),
+        grossBase:sum("grossBase"),vat:sum("vat"),total:sum("total"),collected:sum("collected"),balance:sum("balance"),
+        hasOverdue:all.some(x=>x.hasOverdue),maxOverdue:all.reduce((t,x)=>Math.max(t,x.maxOverdue||0),0),odCount:all.reduce((t,x)=>t+(x.odCount||0),0),
+        hasUnsent:all.some(x=>x.hasUnsent),gapOff:all.some(x=>x.gapOff),billFinal:all.some(x=>x.billFinal),
+        fullyPaid:all.some(x=>x.total>0)&&all.every(x=>x.total===0||x.fullyPaid),latest:gs.reduce((t,g)=>{const v=_gLatest(g);return v>t?v:t;},""),open});
+      if(open) gs.forEach(g=>_pushGroup(g,billingRows));
+    });
+  }
+  const billAllOpen=_clientMode&&billingRows.filter(r=>r.clientHead).every(r=>r.open);
+  const toggleClient=k=>setOpenClients(s=>{const nx=new Set(s);if(nx.has(k))nx.delete(k);else nx.add(k);return nx;});
+  const setAllClients=open=>setOpenClients(open?new Set(billingRows.filter(r=>r.clientHead).map(r=>r.key)):new Set());
   // Shared grid template for the billing list header + rows:
   // Project | Gross | VAT | Total | Paid | Balance | Status | Actions
-  const BILL_COLS="2fr 1fr 0.85fr 1.05fr 1fr 1fr 90px 170px";
-  const BILL_MINW=940;
+  const BILL_COLS="2fr 1.05fr 1.05fr 1.05fr 1.05fr 1.15fr 100px 170px";
+  const BILL_MINW=1080;
+  // The five money cells (all VAT-inclusive, what the client pays), shared by
+  // client, project and subtotal rows. x has contract / invoiced / collected /
+  // dueNow / notInvoiced / noMilestone / draftsReady / ewtPaid.
+  const NUM={textAlign:"right",fontVariantNumeric:"tabular-nums"};
+  const _dash=<span style={{color:"#e2e8f0"}}>—</span>;
+  const _ok=t=><span style={{color:"#059669"}}>✓ {t}</span>;
+  const _sub=(t,c="#94a3b8",w=600)=><div style={{fontSize:".66rem",fontWeight:w,color:c,marginTop:1}}>{t}</div>;
+  const moneyCells=(x,size=".86rem",w=700)=>{
+    const st={...NUM,fontWeight:w,fontSize:size};
+    const ni=x.notInvoiced>0;
+    return [
+      <div key="c" style={{...st,color:"#475569"}} title="Contract price as the client pays it (VAT-inclusive on VAT receipts)">{x.contract>0?fmt(x.contract):_dash}</div>,
+      <div key="i" style={{...st,color:"#3b82f6"}} title="Invoices sent to the client (VAT-inclusive). Unsent Drafts aren't counted.">{x.invoiced>0?fmt(x.invoiced):_dash}</div>,
+      <div key="r" style={{...st,color:"#059669"}}>{x.collected>0?fmt(x.collected):_dash}{x.ewtPaid>1&&_sub(`+ ${fmt(x.ewtPaid)} EWT`)}</div>,
+      <div key="d" style={{...st,color:x.dueNow>0?"#dc2626":"#059669"}} title="What the client owes now on invoices already sent (EWT taken off)">{x.dueNow>0?fmt(x.dueNow):x.invoiced>0?_ok("Clear"):_dash}</div>,
+      <div key="n" style={{...st,color:ni?"#7c3aed":"#059669"}} title="Contract − Invoiced: still to bill. Pink = part with no billing milestone yet.">
+        {ni?fmt(x.notInvoiced):x.contract>0?_ok("All billed"):_dash}
+        {x.noMilestone>0?_sub(`${fmt(x.noMilestone)} no milestone`,"#be185d",800):ni&&x.draftsReady>0?_sub(`${x.draftsReady} Draft${x.draftsReady===1?"":"s"} ready to send`):null}
+      </div>,
+    ];
+  };
 
   // CSV Export function
   const exportBillingCSV=()=>{
@@ -26905,14 +27344,32 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
         </div>
       )}
 
-      {/* KPIs */}
+      {/* Projects | Collections */}
+      <div role="tablist" style={{display:"flex",gap:4,borderBottom:"1.5px solid #e2e8f0",marginBottom:16}}>
+        {[["projects","📁 Projects & invoices"],["collections","💵 Collections"]].map(([v,l])=>(
+          <button key={v} role="tab" aria-selected={billTab===v} onClick={()=>setBillTab(v)}
+            style={{background:"none",border:"none",borderBottom:`3px solid ${billTab===v?"#f97316":"transparent"}`,marginBottom:-1.5,padding:"9px 14px",fontFamily:"inherit",fontSize:".84rem",fontWeight:billTab===v?800:600,color:billTab===v?"#0f172a":"#64748b",cursor:"pointer"}}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {billTab==="collections"?(
+        <CollectionsLog billings={billings} deals={deals} today={today} session={session} toastEmit={toastEmit}
+          canRecord={canEdit} isManager={canonRole(role)==="Manager"} reloadKey={colReload}
+          onRecord={()=>setColEntry({dealId:"",apply:null})}
+          onApply={row=>setColEntry({dealId:row.deal_id,apply:row})}
+          onOpenProject={id=>setSelDeal(id)}/>
+      ):(<>
+      {/* KPIs: same figures and basis as the list below (VAT-inclusive, what
+          the client pays), totalled over every awarded project. */}
+      {(()=>{const kpi=["contract","invoiced","dueNow","notInvoiced"].reduce((o,f)=>({...o,[f]:Math.round(_allSummaries.reduce((t,x)=>t+(Number(x[f])||0),0)*100)/100}),{});return(
       <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr 1fr":"repeat(5,1fr)",gap:10,marginBottom:16}}>
         {[
-          {l:"Total Billed (VAT-ex)",v:fmt(allBilled),             c:"#3b82f6"},
-          {l:"Total Collected",   v:fmt(allCollected),             c:"#059669", note:allOffset>0?`incl. ${fmt(allOffset)} by offset (no cash)`:""},
-          {l:"Outstanding",       v:fmt(allOutstanding), c:allOutstanding>0?"#ef4444":"#059669", filter:"outstanding", hint:"View all clients with a balance →"},
-          {l:"Overdue Invoices",  v:overdue.length,                c:overdue.length>0?"#ef4444":"#94a3b8", filter:"overdue", hint:"View overdue invoices →"},
-          {l:"Not Yet Sent",      v:unsentLate.length,             c:unsentLate.length>0?"#d97706":"#94a3b8", filter:"unsent", hint:unsentLate.length>0?"Drafts past due — send or re-date →":"No late drafts"},
+          {l:"Contract",          v:fmt(kpi.contract),             c:"#475569", note:"VAT-inclusive"},
+          {l:"Invoiced",          v:fmt(kpi.invoiced),             c:"#3b82f6", note:"Sent to clients"},
+          {l:"Received",          v:fmt(allCollected),             c:"#059669", note:allOffset>0?`incl. ${fmt(allOffset)} by offset (no cash)`:""},
+          {l:"Due now",           v:fmt(kpi.dueNow), c:kpi.dueNow>0?"#dc2626":"#059669", filter:"outstanding", hint:overdue.length>0?`${overdue.length} overdue invoice${overdue.length===1?"":"s"} · view clients →`:"View clients who owe →"},
+          {l:"Not yet invoiced",  v:fmt(kpi.notInvoiced), c:kpi.notInvoiced>0?"#7c3aed":"#059669", filter:"toinvoice", hint:unsentLate.length>0?`${unsentLate.length} Draft${unsentLate.length===1?"":"s"} past bill date · view →`:"View projects still to bill →"},
         ].map(({l,v,c,filter,hint,note})=>{
           const isLink=!!filter;
           return(
@@ -26926,14 +27383,26 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.3rem",color:c}}>{v}</div>
             <div style={{fontSize:".63rem",textTransform:"uppercase",letterSpacing:"1px",color:"#94a3b8",marginTop:5}}>{l}</div>
             {isLink&&<div style={{fontSize:".6rem",color:c,marginTop:4,fontWeight:600,opacity:.85}}>{hint}</div>}
-            {note&&<div style={{fontSize:".6rem",color:"#7c3aed",marginTop:4,fontWeight:600}}>{note}</div>}
+            {note&&<div style={{fontSize:".6rem",color:"#94a3b8",marginTop:4,fontWeight:600}}>{note}</div>}
           </div>
           );
         })}
       </div>
+      );})()}
 
-      {/* ── Collection Forecast — expected net collections by due date ──── */}
-      {(allOutstanding>0||collectionForecast.unscheduledCount>0)&&(()=>{
+      {/* Forecast + aging, folded away by default so the list is on the first screen. */}
+      {(allOutstanding>0||collectionForecast.unscheduledCount>0||overdue.length>0)&&(
+        <button onClick={()=>setShowInsights(v=>!v)} aria-expanded={showInsights}
+          style={{display:"flex",width:"100%",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",background:"#fff",border:"1.5px solid #e2e8f0",borderRadius:12,padding:"10px 16px",marginBottom:showInsights?10:16,fontFamily:"inherit",cursor:"pointer",textAlign:"left"}}>
+          <span style={{fontWeight:800,color:"#0f172a",fontSize:".85rem"}}>📥 Collection forecast &amp; overdue aging</span>
+          <span style={{fontSize:".74rem",color:"#64748b"}}>
+            Due this week <b style={{color:"#059669"}}>{fmt(collectionForecast.week.total)}</b>
+            {overdue.length>0&&<> · Overdue <b style={{color:"#dc2626"}}>{overdue.length}</b></>}
+            {" "}{showInsights?"▴ Hide":"▾ Show"}
+          </span>
+        </button>
+      )}
+      {showInsights&&(allOutstanding>0||collectionForecast.unscheduledCount>0)&&(()=>{
         const cur=collectionForecast[forecastRange];
         const tabs=[["today","Due Today"],["week","This Week"],["month","This Month"]];
         const rangeNote={today:"due on or before today",week:"due within the next 7 days",month:"due within the next 30 days"}[forecastRange];
@@ -26985,7 +27454,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
       })()}
 
       {/* Overdue alert + Aging Summary */}
-      {overdue.length>0&&(()=>{
+      {showInsights&&overdue.length>0&&(()=>{
         const age=odDays;
         const d30 =overdue.filter(m=>ageKey(age(m))==="d30");
         const d60 =overdue.filter(m=>ageKey(age(m))==="d60");
@@ -26999,7 +27468,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                 const lbl=AGE_LABEL[key], f="age:"+key, on=billingFilter===f, can=grp.length>0;
                 return(
                 <div key={key}
-                  {...(can?clickable(()=>{setBillingFilter(on?"all":f);if(!on){const el=document.getElementById("billing-list-top");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}}):{})}
+                  {...(can?clickable(()=>{setBillingFilter(on?"open":f);if(!on){const el=document.getElementById("billing-list-top");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}}):{})}
                   aria-label={can?(on?`Clear the ${lbl} filter`:`Show projects with invoices ${lbl} overdue`):undefined}
                   title={can?(on?"Tap again to show all projects":`Show projects with invoices ${lbl} overdue`):undefined}
                   style={{background:bg,borderRadius:8,padding:"10px 12px",textAlign:"center",border:on?`2px solid ${clr}`:`1px solid ${clr}33`,boxShadow:on?`0 0 0 3px ${clr}22`:"none",cursor:can?"pointer":"default"}}>
@@ -27028,27 +27497,70 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           <input value={billingSearch} onChange={e=>setBillingSearch(e.target.value)} placeholder="Search project, CE no, or contact…"
             style={{width:"100%",paddingLeft:32,paddingRight:10,paddingTop:8,paddingBottom:8,border:"1.5px solid #e2e8f0",borderRadius:8,fontFamily:"inherit",fontSize:".82rem",color:"#0f172a",outline:"none",boxSizing:"border-box"}}/>
         </div>
-        <div style={{display:"flex",gap:6}}>
-          {[["all","All"],["outstanding","Outstanding"],["overdue","Overdue"],["unsent","Not Yet Sent"],["collected","Has Collections"],["uncollected","Uncollected"],["paid","Fully Paid"],...(gapCount||billingFilter==="gap"?[["gap",`Billing ≠ Contract (${gapCount})`]]:[])].map(([v,l])=>(
-            <button key={v} onClick={()=>setBillingFilter(v)}
-              style={{padding:"7px 13px",borderRadius:20,border:`1.5px solid ${billingFilter===v?"#1e293b":"#e2e8f0"}`,background:billingFilter===v?"#1e293b":"#fff",color:billingFilter===v?"#fff":"#64748b",fontFamily:"inherit",fontSize:".75rem",fontWeight:billingFilter===v?700:400,cursor:"pointer",whiteSpace:"nowrap"}}>
-              {l}
-            </button>
+        {(()=>{
+          // 4 main filters; the rest sit under "More" (and still work from the
+          // KPI cards and the aging cards above).
+          const MAIN=[["open",`Open (${openCount})`],["action","Needs action"],["outstanding","Due now"],["done",`Done (${doneCount})`]];
+          const MORE=[["all","All projects"],["toinvoice","Not yet invoiced"],["overdue","Overdue"],["unsent","Not yet sent"],["collected","Has collections"],["uncollected","Nothing collected yet"],["gap",`Billing ≠ Contract (${gapCount})`],["notbilled",`No billing schedule (${notBilledCount})`]];
+          const moreOn=MORE.find(([v])=>v===billingFilter);
+          const chip=(on,clr="#1e293b")=>({padding:"7px 13px",borderRadius:20,border:`1.5px solid ${on?clr:"#e2e8f0"}`,background:on?clr:"#fff",color:on?"#fff":"#64748b",fontFamily:"inherit",fontSize:".75rem",fontWeight:on?700:500,cursor:"pointer",whiteSpace:"nowrap"});
+          return(
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",position:"relative"}}>
+            {MAIN.map(([v,l])=>(
+              <button key={v} onClick={()=>setBillingFilter(v)} style={chip(billingFilter===v)}
+                title={v==="action"?"Overdue invoices, Drafts past their bill-on date, billing that doesn't add up to the contract, or projects done on site but not fully invoiced":undefined}>{l}</button>
+            ))}
+            {moreOn&&<button onClick={()=>setBillingFilter("open")} title="Clear this filter" style={chip(true)}>{moreOn[1]} ✕</button>}
+            {billingFilter.startsWith("age:")&&(
+              <button onClick={()=>setBillingFilter("open")} title="Clear the aging filter" style={chip(true,"#dc2626")}>
+                Overdue {AGE_LABEL[billingFilter.slice(4)]} ✕
+              </button>
+            )}
+            <button onClick={()=>setShowMoreFilters(v=>!v)} aria-expanded={showMoreFilters} style={{...chip(false),borderStyle:"dashed"}}>More ▾</button>
+            {showMoreFilters&&(
+              <>
+                <div onClick={()=>setShowMoreFilters(false)} style={{position:"fixed",inset:0,zIndex:60}}/>
+                <div style={{position:"absolute",top:"110%",right:0,zIndex:61,background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,boxShadow:"0 8px 24px rgba(0,0,0,.14)",minWidth:230,overflow:"hidden"}}>
+                  {MORE.map(([v,l])=>(
+                    <button key={v} onClick={()=>{setBillingFilter(v);setShowMoreFilters(false);}}
+                      style={{display:"block",width:"100%",textAlign:"left",background:billingFilter===v?"#f1f5f9":"#fff",border:"none",borderBottom:"1px solid #f1f5f9",padding:"10px 14px",fontFamily:"inherit",fontSize:".78rem",color:"#0f172a",cursor:"pointer",fontWeight:billingFilter===v?700:500}}>
+                      {billingFilter===v?"✓ ":""}{l}
+                    </button>
+                  ))}
+                  {notBilledCount>0&&(
+                    <button onClick={()=>{setShowNotBilled(v=>!v);setShowMoreFilters(false);}}
+                      style={{display:"block",width:"100%",textAlign:"left",background:"#fff",border:"none",padding:"10px 14px",fontFamily:"inherit",fontSize:".78rem",color:"#64748b",cursor:"pointer",fontWeight:600}}>
+                      {showNotBilled?"Hide":"Show"} projects with no billing yet ({notBilledCount})
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          );
+        })()}
+      </div>
+      {/* Group + sort */}
+      <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap",alignItems:"center",fontSize:".74rem",color:"#64748b"}}>
+        <span style={{fontWeight:700}}>Show</span>
+        <div style={{display:"inline-flex",border:"1.5px solid #e2e8f0",borderRadius:8,overflow:"hidden"}}>
+          {[["client","By client"],["project","By project"]].map(([v,l])=>(
+            <button key={v} onClick={()=>setBillGroup(v)} style={{padding:"6px 12px",border:"none",background:billGroup===v?"#1e293b":"#fff",color:billGroup===v?"#fff":"#64748b",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer"}}>{l}</button>
           ))}
-          {billingFilter.startsWith("age:")&&(
-            <button onClick={()=>setBillingFilter("all")} title="Clear the aging filter"
-              style={{padding:"7px 13px",borderRadius:20,border:"1.5px solid #dc2626",background:"#dc2626",color:"#fff",fontFamily:"inherit",fontSize:".75rem",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>
-              Overdue {AGE_LABEL[billingFilter.slice(4)]} ✕
-            </button>
-          )}
         </div>
-        {notBilledCount>0&&(
-          <button onClick={()=>setShowNotBilled(v=>!v)}
-            title={showNotBilled?"Hide projects with no billing set up":"Show projects with no billing set up"}
-            style={{padding:"7px 13px",borderRadius:20,border:`1.5px dashed ${showNotBilled?"#1e293b":"#cbd5e1"}`,background:showNotBilled?"#1e293b":"#fff",color:showNotBilled?"#fff":"#94a3b8",fontFamily:"inherit",fontSize:".75rem",fontWeight:600,cursor:"pointer",whiteSpace:"nowrap"}}>
-            {showNotBilled?"Hide":"Show"} not billed ({notBilledCount})
+        <span style={{fontWeight:700,marginLeft:6}}>Sort</span>
+        <select value={billSort} onChange={e=>setBillSort(e.target.value)} disabled={_overdueView} title={_overdueView?"Overdue views list the client to call first":undefined}
+          style={{padding:"6px 8px",border:"1.5px solid #e2e8f0",borderRadius:8,fontFamily:"inherit",fontSize:".74rem",color:"#0f172a",background:"#fff"}}>
+          <option value="client">Client A–Z</option>
+          <option value="latest">Latest invoice sent</option>
+          <option value="balance">Biggest balance</option>
+        </select>
+        {_clientMode&&!_searching&&billClientCount>0&&(
+          <button onClick={()=>setAllClients(!billAllOpen)} style={{background:"none",border:"none",color:"#1d4ed8",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer",padding:"4px 6px"}}>
+            {billAllOpen?"Collapse all":"Expand all"}
           </button>
         )}
+        <span style={{marginLeft:"auto"}}>{_clientMode?`${billClientCount} client${billClientCount===1?"":"s"} · `:""}{_groups.length} project{_groups.length===1?"":"s"}</span>
       </div>
 
       {/* ── PROJECT LIST TABLE ──────────────────────────────────────────── */}
@@ -27056,20 +27568,74 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
         {/* Table header — desktop only; mobile uses self-labeling cards */}
         {!mob&&(
         <div style={{display:"grid",gridTemplateColumns:BILL_COLS,background:"#1e293b",padding:"10px 18px",gap:12,minWidth:BILL_MINW}}>
-          {[["Project","left"],["VATEx","right"],["VAT","right"],["Total","right"],["Paid","right"],["Balance","right"],["Status","left"],["Actions","left"]].map(([h,al])=>(
-            <div key={h} style={{fontSize:".68rem",fontWeight:700,color:"rgba(255,255,255,.6)",textTransform:"uppercase",letterSpacing:".8px",textAlign:al}}>{h}</div>
+          {[["Project","left"],["Contract","right","VAT-inc"],["Invoiced","right","sent to client"],["Received","right"],["Due now","right","owed on sent invoices"],["Not yet invoiced","right","still to bill"],["Status","left"],["Actions","left"]].map(([h,al,sub])=>(
+            <div key={h} style={{fontSize:".68rem",fontWeight:700,color:"rgba(255,255,255,.6)",textTransform:"uppercase",letterSpacing:".8px",textAlign:al}}>{h}{sub&&<div style={{fontSize:".58rem",color:"rgba(255,255,255,.4)",textTransform:"none",letterSpacing:".2px",fontWeight:600,marginTop:1}}>{sub}</div>}</div>
           ))}
         </div>
         )}
         {wonDeals.length===0&&<div style={{padding:"32px",textAlign:"center",color:"#94a3b8"}}>No awarded projects. Award a deal to start billing.</div>}
         {billingRows.map((row,i)=>{
+          if(row.clientHead){
+            const r=row;
+            const meta=`${r.projects} project${r.projects===1?"":"s"}${r.addenda?` · ${r.addenda} addend${r.addenda===1?"um":"a"}`:""}${r.latest?` · last invoice ${r.latest}`:""}${r.noSchedCount?` · ${r.noSchedCount} with no billing yet`:""}`;
+            const badges=(
+              <span style={{display:"inline-flex",gap:4,flexWrap:"wrap"}}>
+                {r.hasOverdue&&<span title={`${r.odCount} overdue invoice${r.odCount===1?"":"s"}, oldest ${r.maxOverdue} days`} style={{fontSize:".66rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>📞 {r.maxOverdue}d overdue</span>}
+                {r.hasUnsent&&<span style={{fontSize:".66rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
+                {r.billFinal&&<span title="A project is done on site but not fully invoiced. Open the client to see which." style={{fontSize:".66rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
+                {r.gapOff&&<span title="A project's billing milestones don't add up to its contract. Open the client to see which." style={{fontSize:".66rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
+                {r.fullyPaid&&<span style={{fontSize:".66rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
+              </span>
+            );
+            const soaBtns=(
+              <>
+                <button onClick={e=>{e.stopPropagation();printSOA(r.soaClient);}} title={`Statement of account for ${r.name}`}
+                  style={{background:"#f97316",border:"none",borderRadius:7,padding:mob?"7px 12px":"5px 10px",fontFamily:"inherit",fontSize:".72rem",color:"#fff",cursor:"pointer",fontWeight:700}}>📄 SOA</button>
+                <button onClick={e=>{e.stopPropagation();shareSoaPdf(r.soaClient);}} disabled={billingPdf.busy} title="SOA as a PDF to share (Viber, Mail, Files) or download"
+                  style={{background:"#ecfeff",border:"1.5px solid #67e8f9",borderRadius:7,padding:mob?"7px 12px":"5px 10px",fontFamily:"inherit",fontSize:".72rem",color:"#155e75",cursor:billingPdf.busy?"wait":"pointer",fontWeight:700}}>{billingPdf.busy?"…":"📤 PDF"}</button>
+              </>
+            );
+            const arrow=<span aria-hidden="true" style={{display:"inline-block",width:14,color:"#64748b",transform:r.open?"rotate(90deg)":"none",transition:"transform .12s"}}>▸</span>;
+            const bg=r.open?"#f1f5f9":r.hasOverdue?"#fffafa":"#fff";
+            if(mob) return(
+              <div key={"cl-"+r.key} {...clickable(()=>toggleClient(r.key))} aria-expanded={r.open} aria-label={`${r.open?"Hide":"Show"} projects of ${r.name}`}
+                style={{padding:"12px 16px",borderBottom:"1px solid #e2e8f0",borderTop:i?"1.5px solid #e2e8f0":"none",background:bg,cursor:"pointer"}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}>
+                  <div style={{minWidth:0}}>
+                    <div style={{fontWeight:800,color:"#0f172a",fontSize:".9rem"}}>{arrow}{r.name}</div>
+                    <div style={{fontSize:".68rem",color:"#94a3b8",marginTop:2,paddingLeft:14}}>{meta}</div>
+                  </div>
+                  {badges}
+                </div>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginTop:8,paddingLeft:14}}>
+                  <div style={{fontSize:".78rem"}}>
+                    <div><span style={{color:r.dueNow>0?"#dc2626":"#059669",fontWeight:800}}>{r.dueNow>0?`Due now ${fmt(r.dueNow)}`:"✓ Nothing due"}</span></div>
+                    {r.notInvoiced>0&&<div style={{color:"#7c3aed",fontWeight:700,fontSize:".72rem",marginTop:2}}>{fmt(r.notInvoiced)} not yet invoiced{r.noMilestone>0?<span style={{color:"#be185d"}}> · {fmt(r.noMilestone)} no milestone</span>:null}</div>}
+                  </div>
+                  <div style={{display:"flex",gap:6}}>{soaBtns}</div>
+                </div>
+              </div>
+            );
+            return(
+              <div key={"cl-"+r.key} {...clickable(()=>toggleClient(r.key))} aria-expanded={r.open} aria-label={`${r.open?"Hide":"Show"} projects of ${r.name}`}
+                style={{display:"grid",gridTemplateColumns:BILL_COLS,minWidth:BILL_MINW,padding:"11px 18px",gap:12,borderBottom:"1px solid #e2e8f0",borderTop:i?"1.5px solid #e2e8f0":"none",background:bg,cursor:"pointer",alignItems:"center"}}>
+                <div style={{minWidth:0}}>
+                  <div style={{fontWeight:800,color:"#0f172a",fontSize:".9rem"}}>{arrow}{r.name}</div>
+                  <div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1,paddingLeft:14}}>{meta}</div>
+                </div>
+                {moneyCells(r)}
+                <div>{badges}</div>
+                <div style={{display:"flex",gap:5,alignItems:"center"}}>{soaBtns}</div>
+              </div>
+            );
+          }
           if(row.subtotalOf){
             const {subtotalOf:pd,addendumCount:ac}=row;
             const label=`Total contract · main + ${ac} addend${ac===1?"um":"a"}`;
-            const cells=[["VATEx",fmt(row.grossBase),"#3b82f6"],["VAT",fmt(row.vat),"#f59e0b"],["Total",fmt(row.total),"#0f172a"],["Paid",row.collected>0?fmt(row.collected):"—","#059669"],["Balance",row.balance>0?fmt(row.balance):"✓ Clear",row.balance>0?"#ef4444":"#059669"]];
+            const cells=[["Contract",fmt(row.contract),"#475569"],["Invoiced",fmt(row.invoiced),"#3b82f6"],["Received",row.collected>0?fmt(row.collected):"—","#059669"],["Due now",row.dueNow>0?fmt(row.dueNow):"✓ Clear",row.dueNow>0?"#dc2626":"#059669"],["Not yet invoiced",row.notInvoiced>0?fmt(row.notInvoiced):"✓ All billed",row.notInvoiced>0?"#7c3aed":"#059669"]];
             if(mob) return(
               <div key={"sub-"+pd.id} style={{padding:"10px 16px",borderBottom:"1px solid #e2e8f0",background:"#f8fafc",borderTop:"1.5px solid #e2e8f0"}}>
-                <div style={{fontSize:".66rem",fontWeight:800,color:"#475569",textTransform:"uppercase",letterSpacing:".06em",marginBottom:6}}>{label} · contract {fmt(row.contract)}</div>
+                <div style={{fontSize:".66rem",fontWeight:800,color:"#475569",textTransform:"uppercase",letterSpacing:".06em",marginBottom:6}}>{label}</div>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8}}>
                   {cells.map(([l,v,c])=><div key={l}><div style={{fontSize:".58rem",color:"#94a3b8",textTransform:"uppercase",fontWeight:700}}>{l}</div><div style={{fontWeight:800,color:c,fontSize:".8rem"}}>{v}</div></div>)}
                 </div>
@@ -27077,17 +27643,18 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             );
             return(
               <div key={"sub-"+pd.id} style={{display:"grid",gridTemplateColumns:BILL_COLS,minWidth:BILL_MINW,padding:"9px 18px",gap:12,borderBottom:"1px solid #e2e8f0",borderTop:"1.5px solid #e2e8f0",background:"#f8fafc",alignItems:"center"}}>
-                <div style={{fontSize:".7rem",fontWeight:800,color:"#475569",textTransform:"uppercase",letterSpacing:".06em"}}>{label}<div style={{fontSize:".66rem",fontWeight:600,color:"#94a3b8",textTransform:"none",letterSpacing:0}}>Contract {fmt(row.contract)}</div></div>
-                {cells.map(([l,v,c])=><div key={l} style={{fontWeight:800,color:c,fontSize:".86rem",textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{v}</div>)}
+                <div style={{fontSize:".7rem",fontWeight:800,color:"#475569",textTransform:"uppercase",letterSpacing:".06em"}}>{label}</div>
+                {moneyCells(row,".86rem",800)}
                 <div/><div/>
               </div>
             );
           }
-          const {d,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odCount,hasUnsent,fullyPaid,toBill,milestoneCount,groupOverdue,childOf,addendumCount,contractGap,gapOff}=row;
+          const {d,billFinal,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odCount,hasUnsent,fullyPaid,toBill,milestoneCount,groupOverdue,childOf,addendumCount,contractGap,gapOff}=row;
           const statusBadge=(
             <>
               {hasOverdue&&<span style={{fontSize:".68rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Overdue</span>}
-              {gapOff&&<span title={`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`} style={{fontSize:".68rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
+              {gapOff&&<span title={row.vatMismatch?`The milestones' receipt type (VAT / non-VAT) doesn't match the project's: the client is billed ${fmt(total)} against a ${fmt(row.contract)} contract. Open the project to fix.`:`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`} style={{fontSize:".68rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
+              {billFinal&&<span title="The project is done (Close-Out / Completed) but part of the contract isn't invoiced yet. Send the final billing." style={{fontSize:".68rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
               {hasUnsent&&<span title="A Draft milestone is past its due date and hasn't been sent" style={{fontSize:".68rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
               {fullyPaid&&<span style={{fontSize:".68rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
               {!hasOverdue&&!hasUnsent&&!fullyPaid&&milestoneCount>0&&<span style={{fontSize:".68rem",background:"#eff6ff",color:"#3b82f6",border:"1px solid #93c5fd",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Active</span>}
@@ -27108,6 +27675,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                 style={{background:"#1e293b",border:"none",borderRadius:7,padding:mob?"8px 14px":"5px 12px",fontFamily:"inherit",fontSize:".75rem",color:"#fff",cursor:"pointer",fontWeight:600,flex:mob?1:undefined}}>
                 Open →
               </button>
+              {!_clientMode&&<>
               <button onClick={e=>{e.stopPropagation();printSOA(d.client);}}
                 style={{background:"#f97316",border:"none",borderRadius:7,padding:mob?"8px 14px":"5px 10px",fontFamily:"inherit",fontSize:".72rem",color:"#fff",cursor:"pointer",fontWeight:700,flex:mob?1:undefined}}>
                 📄 SOA
@@ -27116,6 +27684,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                 style={{background:"#ecfeff",border:"1.5px solid #67e8f9",borderRadius:7,padding:mob?"8px 14px":"5px 10px",fontFamily:"inherit",fontSize:".72rem",color:"#155e75",cursor:billingPdf.busy?"wait":"pointer",fontWeight:700,flex:mob?1:undefined}}>
                 {billingPdf.busy?"…":"📤 SOA PDF"}
               </button>
+              </>}
               {hasRowMenu&&(
                 <button onClick={e=>{e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();setBillRowMenu(billRowMenu?.id===d.id?null:{id:d.id,client:d.client,canDeleteSchedule,canRemoveProject,top:r.bottom+4,right:Math.max(8,window.innerWidth-r.right)});}}
                   title="More actions"
@@ -27128,8 +27697,8 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           // The 🔴 on a main project also lights when one of its addenda is
           // overdue, so the client's late invoice shows where people look first.
           const projectCell=(
-            <div style={childOf?{position:"relative",paddingLeft:24}:undefined}>
-              {childOf&&<span aria-hidden="true" style={{position:"absolute",left:6,top:-10,height:22,width:11,borderLeft:"2px solid #67e8f9",borderBottom:"2px solid #67e8f9",borderBottomLeftRadius:6}}/>}
+            <div style={childOf?{position:"relative",paddingLeft:_clientMode?38:24}:_clientMode?{paddingLeft:14}:undefined}>
+              {childOf&&<span aria-hidden="true" style={{position:"absolute",left:_clientMode?20:6,top:-10,height:22,width:11,borderLeft:"2px solid #67e8f9",borderBottom:"2px solid #67e8f9",borderBottomLeftRadius:6}}/>}
               <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
                 {groupOverdue&&<span style={{color:"#ef4444",fontSize:".8rem"}} title={hasOverdue?"Overdue invoice":"An addendum of this project has an overdue invoice"}>🔴</span>}
                 {childOf?(
@@ -27139,8 +27708,14 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                   </>
                 ):(
                   <>
-                    <span style={{fontWeight:700,color:"#0f172a",fontSize:".88rem"}}>{d.client}</span>
-                    {d.contact&&<span style={{fontSize:".72rem",color:"#94a3b8"}}>— {d.contact}</span>}
+                    {_clientMode&&d.contact?(
+                      <span style={{fontWeight:700,color:"#0f172a",fontSize:".86rem"}}>{d.contact}</span>
+                    ):(
+                      <>
+                        <span style={{fontWeight:700,color:"#0f172a",fontSize:".88rem"}}>{d.client}</span>
+                        {d.contact&&<span style={{fontSize:".72rem",color:"#94a3b8"}}>— {d.contact}</span>}
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -27157,15 +27732,6 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             </div>
           );
           const dash=<span style={{color:"#e2e8f0",fontSize:".78rem"}}>—</span>;
-          // Gross = VAT-exclusive base; VAT = 12% output VAT; Total = VAT-inclusive
-          // amount billed to the client; Paid = cash collected; Balance = amount
-          // still owed (net of any EWT withheld).
-          const grossCell=grossBase>0?fmt(grossBase):<span style={{color:"#e2e8f0",fontSize:".78rem"}}>Not billed</span>;
-          const vatCell=vat>0?fmt(vat):dash;
-          const totalCell=total>0?fmt(total):dash;
-          const paidCell=collected>0?fmt(collected):dash;
-          const balanceCell=balance>0?fmt(balance):"✓ Clear";
-          const money=(node,color,al="right")=>(<div style={{fontWeight:600,color,fontSize:".86rem",textAlign:al,fontVariantNumeric:"tabular-nums"}}>{node}</div>);
 
           if(mob){
             // Stacked card — no horizontal scroll, everything visible incl. SOA button
@@ -27177,10 +27743,10 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                   <div style={{flexShrink:0}}>{statusBadge}</div>
                 </div>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,margin:"12px 0",padding:"10px 0",borderTop:"1px solid #f1f5f9",borderBottom:"1px solid #f1f5f9"}}>
-                  {[["VATEx",grossCell,"#3b82f6"],["VAT",vatCell,"#f59e0b"],["Total",totalCell,"#0f172a"],["Paid",paidCell,"#059669"],["Balance",balanceCell,balance>0?"#ef4444":"#059669"]].map(([lbl,val,clr])=>(
+                  {[["Contract",row.contract>0?fmt(row.contract):dash,"#475569"],["Invoiced",row.invoiced>0?fmt(row.invoiced):dash,"#3b82f6"],["Received",collected>0?fmt(collected):dash,"#059669"],["Due now",row.dueNow>0?fmt(row.dueNow):row.invoiced>0?"✓ Clear":dash,row.dueNow>0?"#dc2626":"#059669"],["Not yet invoiced",row.notInvoiced>0?fmt(row.notInvoiced):row.contract>0?"✓ All billed":dash,row.notInvoiced>0?"#7c3aed":"#059669"],["No milestone",row.noMilestone>0?fmt(row.noMilestone):dash,"#be185d"]].map(([lbl,val,clr])=>(
                     <div key={lbl}>
                       <div style={{fontSize:".6rem",color:"#94a3b8",textTransform:"uppercase",letterSpacing:".6px",fontWeight:700}}>{lbl}</div>
-                      <div style={{fontWeight:lbl==="Total"||lbl==="Balance"?700:600,color:clr,fontSize:".82rem",marginTop:2}}>{val}</div>
+                      <div style={{fontWeight:lbl==="Due now"?700:600,color:clr,fontSize:".82rem",marginTop:2}}>{val}</div>
                     </div>
                   ))}
                 </div>
@@ -27196,17 +27762,49 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
               onMouseEnter={e=>e.currentTarget.style.background="#eff6ff"}
               onMouseLeave={e=>e.currentTarget.style.background=hasOverdue?"#fffafa":i%2?"#fafafa":"#fff"}>
               {projectCell}
-              {money(grossCell,"#3b82f6")}
-              {money(vatCell,"#f59e0b")}
-              {money(totalCell,"#0f172a")}
-              {money(paidCell,"#059669")}
-              {money(balanceCell,balance>0?"#ef4444":"#059669")}
+              {moneyCells(row,".86rem",600)}
               <div>{statusBadge}</div>
               <div style={{display:"flex",gap:5,alignItems:"center"}}>{actionButtons}</div>
             </div>
           );
         })}
       </div>
+      </>)}
+
+      {/* ── "+ Collection" / "Apply →" (Billing › Collections) ─────────────── */}
+      {colEntry&&(()=>{
+        const cd=colEntry.dealId?deals.find(x=>x.id===colEntry.dealId):null;
+        const ap=colEntry.apply;
+        const close=()=>{if(!multiSaving)setColEntry(null);};
+        // Projects that can take a payment: awarded deals and approved addenda, not your own as Sales Owner.
+        const opts=[..._baseDeals,..._addendumDeals].filter(x=>canPayDeal(x)).sort((a,b)=>String(a.client||"").localeCompare(String(b.client||""))||String(a.contact||"").localeCompare(String(b.contact||"")));
+        return(
+          <Modal open title={ap?`Apply ${fmt(ap.amount)} received before invoice`:"+ Collection"} onClose={close} wide>
+            {!ap&&(
+              <div style={{marginBottom:12}}>
+                <div style={{fontSize:".72rem",fontWeight:700,color:"#475569",marginBottom:4}}>Project <span style={{color:"#dc2626"}}>*</span></div>
+                <ProjectSelect value={colEntry.dealId} onChange={e=>setColEntry(c=>({...c,dealId:e.target.value}))} autoFocus>
+                  <option value="">— Pick the project the client paid for —</option>
+                  {opts.map(x=><option key={x.id} value={x.id}>{x.client}{x.contact?` — ${x.contact}`:""}{x.ceNo?` (${x.ceNo})`:""}</option>)}
+                </ProjectSelect>
+                <div style={{fontSize:".68rem",color:"#94a3b8",marginTop:4}}>Not a client payment (loan, refund, GMD transfer, reimbursement)? It goes on the Daily Cash Position only.</div>
+              </div>
+            )}
+            {ap&&<div style={{fontSize:".76rem",color:"#78350f",background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"8px 12px",marginBottom:12}}>
+              {cd?.client} — {cd?.contact||cd?.ceNo} · received {ap.received_date} · {ap.note}
+            </div>}
+            {cd&&(
+              <MultiInvoicePay key={cd.id+(ap?.id||"")} deal={cd} today={today} saving={multiSaving}
+                milestones={billings.filter(b=>b.dealId===cd.id)}
+                title={ap?"Put it on the invoice(s) it paid":"💵 What reached the bank"}
+                allowUnapplied={!ap} lockTotal={!!ap}
+                preset={ap?{total:String(ap.amount),bank:ap.bank||"",method:ap.method||"Bank Transfer",date:ap.received_date,refNo:ap.ref_no||"",note:"Received before invoice"}:{method:"Bank Transfer"}}
+                onCancel={close}
+                onSave={async payload=>{const ok=await saveMultiPay(payload,{deal:cd,applyId:ap?.id,onDone:()=>setColReload(k=>k+1)});if(ok)setColEntry(null);}}/>
+            )}
+          </Modal>
+        );
+      })()}
 
       {/* ── Row-actions menu (⋯) — fixed-position so the overflow:auto list
              doesn't clip it. Anchored to the button that opened it. ─────────── */}
@@ -27239,11 +27837,14 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           {/* Project billing summary */}
           {(()=>{
             const ms=billings.filter(b=>b.dealId===selDeal);
-            const rt=deal?.receiptType||"OR", wh=deal?.withholding||false;
-            // Net receivable per milestone — use milestone's own tax settings, fall back to deal
-            const billedNet=ms.filter(m=>m.status!=="Cancelled").reduce((s,m)=>s+calcTax(m.amount,m.receiptType??rt,m.withholding??wh).netReceivable,0);
-            const collected=ms.reduce((s,m)=>s+(m.payments||[]).filter(p=>!p.bounced).reduce((ps,p)=>ps+n(p.amount),0),0);
-            const tx=calcTax(deal?.value||0,rt,wh);
+            // Same basis as AR (arSummary): a Draft with no payment hasn't gone to
+            // the client, so it isn't invoiced or owed yet. Before 2026-11-25 this
+            // box counted Drafts and labelled the VAT-inclusive amount due "net"
+            // (MUJI CE-2026-1449: two unsent Drafts showed PHP 111,580 outstanding).
+            const arS=arSummary(ms,()=>deal);
+            const billedNet=arS.receivable, collected=arS.collected;
+            const unsent=ms.filter(m=>m.status==="Draft"&&milestonePaid(m)<=0);
+            const unsentAmt=unsent.reduce((s,m)=>s+milestoneReceivable(m,deal),0);
             // ── Guardrail: milestone bases must reconcile to the contract value ──
             // Milestone amounts are entered VAT-exclusive (base), same basis as the
             // contract value, so their sum should equal the contract. A sum over the
@@ -27259,21 +27860,31 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             // Change-order milestones on this project that duplicate an addendum
             // billed on its own project, or whose change order no longer exists.
             const coIssues=findAddendumDoubleBilling({dealId:selDeal,billings,deals,addenda});
+            // VAT-inclusive amounts saved as AR on an OR deal: one diagnosis instead
+            // of "Billing ≠ Contract" + "Receipt-type mismatch" pointing two ways.
+            const vatFix=isMotherPO(deal)?null:vatIncSavedAsAr(deal,billings);
+            const ctTax=calcTax(n(deal?.value),deal?.receiptType||"OR",false);
             return(
               <>
               <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr 1fr":"repeat(4,1fr)",gap:10,marginBottom:overBilled||underBilled?10:16}}>
                 {[
-                  {l:"Contract Value",v:fmt(deal?.value||0),    c:"#0f172a"},
-                  {l:"Total Billed (net)",v:fmt(billedNet),     c:"#3b82f6"},
+                  {l:ctTax.vat>0?"Contract (VAT-inc)":"Contract Value",v:fmt(ctTax.gross),c:"#0f172a",sub:ctTax.vat>0?`${fmt(ctTax.base)} + 12% VAT`:null},
+                  {l:"Invoiced (amount due)",v:fmt(billedNet),  c:"#3b82f6"},
                   {l:"Collected",     v:fmt(collected),          c:"#059669"},
-                  {l:"Outstanding",   v:fmt(Math.max(0,billedNet-collected)), c:billedNet>collected?"#ef4444":"#059669"},
-                ].map(({l,v,c})=>(
+                  {l:"Outstanding",   v:fmt(arS.outstanding),    c:arS.outstanding>0.005?"#ef4444":"#059669"},
+                ].map(({l,v,c,sub})=>(
                   <div key={l} style={{textAlign:"center",padding:"10px",background:"#f8fafc",borderRadius:8}}>
                     <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.1rem",color:c}}>{v}</div>
                     <div style={{fontSize:".62rem",color:"#94a3b8",textTransform:"uppercase",letterSpacing:".8px",marginTop:3}}>{l}</div>
+                    {sub&&<div style={{fontSize:".62rem",color:"#94a3b8",marginTop:2}}>{sub}</div>}
                   </div>
                 ))}
               </div>
+              {unsent.length>0&&(
+                <div style={{fontSize:".74rem",color:"#92400e",background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"7px 12px",marginBottom:12}}>
+                  📝 Not sent yet: {fmt(unsentAmt)} in {unsent.length} Draft{unsent.length===1?"":"s"}. Not owed until sent to the client, so not counted above.
+                </div>
+              )}
               {coIssues.map(({milestone:m,child,reason})=>(
                 <div key={m.id} style={{background:"#fef2f2",border:"1.5px solid #fca5a5",borderRadius:10,padding:"10px 14px",marginBottom:10,display:"flex",alignItems:"center",gap:10}}>
                   <span style={{fontSize:"1rem"}}>🚫</span>
@@ -27284,7 +27895,26 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                   </span>
                 </div>
               ))}
-              {(overBilled||underBilled)&&(()=>{
+              {vatFix&&(()=>{
+                const isMgr=canonRole(role)==="Manager";
+                const doFix=async()=>{
+                  if(!(await uiConfirm(`Restate ${vatFix.rows.length} milestone${vatFix.rows.length>1?"s":""} as OR (VAT) with the amount net of VAT?\n\n${vatFix.rows.map(r=>`${r.label}: ${fmt(r.from)} AR → ${fmt(r.to)} + 12% VAT`).join("\n")}\n\nDo this only if the invoices the client received showed 12% VAT. Payments are not changed.`))) return;
+                  vatFix.rows.forEach(r=>updateMilestone(r.id,{amount:r.to,receiptType:"OR"}));
+                  toastEmit(`Restated as OR: billing now ${fmt(vatFix.after)} vs contract ${fmt(vatFix.contract)}.`,"success");
+                };
+                return(
+                <div style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:10,padding:"10px 14px",marginBottom:16,fontSize:".8rem",color:"#b91c1c"}}>
+                  <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+                    <span style={{fontSize:"1rem"}}>⚠️</span>
+                    <strong style={{flex:1,minWidth:200}}>VAT entered twice: {vatFix.rows.map(r=>r.label).join(", ")} {vatFix.rows.length>1?"carry":"carries"} VAT-inclusive amounts but {vatFix.rows.length>1?"are":"is"} set to AR (no VAT) on a VAT (OR) project.</strong>
+                    {isMgr&&<button onClick={doFix} style={{background:"#1d4ed8",color:"#fff",border:"none",borderRadius:8,padding:"6px 12px",fontFamily:"inherit",fontSize:".75rem",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Restate as OR (÷ 1.12)</button>}
+                  </div>
+                  <div style={{marginTop:6,lineHeight:1.5}}>
+                    The price didn't go up: {fmt(vatFix.before)} is the contract plus 12% VAT. As OR at {vatFix.rows.map(r=>fmt(r.to)).join(" + ")} the schedule is {fmt(vatFix.after)} vs contract {fmt(vatFix.contract)}{Math.abs(vatFix.gap)>0.5?` (${fmt(Math.abs(vatFix.gap))} ${vatFix.gap<0?"under":"over"})`:""}, and what the client paid still covers it. {isMgr?"Check the client's copy shows 12% VAT, then restate.":"A Manager restates it (sent invoices are Manager-only)."}
+                  </div>
+                </div>);
+              })()}
+              {!vatFix&&(overBilled||underBilled)&&(()=>{
                 // Billing ≠ Contract (2026-11-24). Before any invoice is sent the
                 // Draft milestones can be rescaled to the contract in one click;
                 // after that the gap is closed with a milestone or a change order.
@@ -27324,11 +27954,11 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           {(()=>{
             const bad=billings.filter(m=>m.dealId===selDeal&&m.status!=="Cancelled"
               &&m.receiptType&&deal?.receiptType&&m.receiptType!==deal.receiptType);
-            if(!bad.length)return null;
+            if(!bad.length||vatIncSavedAsAr(deal,billings))return null;
             return(
               <div style={{marginBottom:12,padding:"10px 14px",background:"#fffbeb",border:"1.5px solid #fcd34d",borderRadius:8,fontSize:".78rem",color:"#92400e"}}>
                 <div style={{fontWeight:700,marginBottom:3}}>⚠️ Receipt-type mismatch</div>
-                {bad.length} milestone{bad.length>1?"s":""} ({bad.map(m=>m.invoiceNo||m.name).join(", ")}) {bad.length>1?"are":"is"} set to <strong>{[...new Set(bad.map(m=>m.receiptType))].join("/")}</strong> but this deal is <strong>{deal.receiptType}</strong>. Printed invoices use the milestone's type, so the invoice and the deal summary can show different tax. Align the deal's receipt type (Edit terms) so new milestones inherit the correct VAT treatment.
+                {bad.length} milestone{bad.length>1?"s":""} ({bad.map(m=>m.invoiceNo||m.name).join(", ")}) {bad.length>1?"are":"is"} set to <strong>{[...new Set(bad.map(m=>m.receiptType))].join("/")}</strong> but this deal is <strong>{deal.receiptType}</strong>. Printed invoices use the milestone's type, so the invoice and the deal summary can show different tax. Fix whichever is wrong: the milestone (edit it) if the client is billed with VAT, or the deal's receipt type (Edit terms) if the whole project is non-VAT.
               </div>
             );
           })()}
@@ -28056,12 +28686,96 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   // global confirm modal → delDeal), it vanishes from wonDeals/completedDeals;
   // fall back to the grid (selDeal above already renders it as unselected).
   useEffect(()=>{if(selDealRaw&&!deal)setSelDeal(null);},[selDealRaw,deal]);
-  const[viewMode,setViewMode]=useState("card");
+  // List is the default (Paulo, 2026-11-28); each viewer's choice is remembered.
+  const[viewMode,setViewModeRaw]=useState(()=>{try{return localStorage.getItem("gmdv5:pc:view")||"list";}catch{return "list";}});
+  const setViewMode=v=>{setViewModeRaw(v);try{localStorage.setItem("gmdv5:pc:view",v);}catch{}};
+  // What's left to bill on a project and its approved addenda, VAT-inclusive
+  // (same rules as the Billing list): contract − invoiced, Drafts ready, and
+  // the part with no milestone yet.
+  const billLeftOf=d=>{
+    const fam=[d,...(deals||[]).filter(k=>k.parentDealId===d.id&&isApprovedAddendumDeal(k))];
+    let con=0,inv=0,sched=0,drafts=0;
+    fam.forEach(x=>{
+      if(!x.standbyPO) con+=calcTax(Number(x.value)||0,x.receiptType||"OR").gross;
+      (billings||[]).filter(m=>m.dealId===x.id&&m.status!=="Cancelled").forEach(m=>{
+        const g=calcTax(Number(m.amount)||0,m.receiptType??m.receipt_type??x.receiptType??"OR").gross;
+        sched+=g; if(m.status!=="Draft"||milestonePaid(m)>0) inv+=g; else drafts++;
+      });
+    });
+    const r=v=>Math.round(v*100)/100;
+    const left=r(con-inv), noMs=r(con-sched);
+    return {left:left>1?left:0,noMs:noMs>1?noMs:0,drafts};
+  };
+  // "Mark as done" = 12 · Close-Out (the "Done" step of the project flow).
+  // changeDealStage keeps every rule (who may, Completed for Manager/Sales only)
+  // and sends Finance the "Final Billing Ready" Telegram, here with what is left
+  // to bill. Billing then shows the project as "Done · bill final".
+  const DONE_STAGE="12 · Close-Out";
+  const markDone=async d=>{
+    const pc=pcards[d.id];
+    const pct=projProgressPct(pc,d);
+    const b=billLeftOf(d);
+    const peso=v=>"₱"+v.toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+    const billLine=b.left>0?`Left to invoice: ${peso(b.left)} (VAT-inclusive)${b.drafts?` · ${b.drafts} Draft${b.drafts===1?"":"s"} ready to send`:""}${b.noMs>0?` · ${peso(b.noMs)} has no billing milestone yet`:""}`:"Nothing left to invoice: the whole contract is billed.";
+    const ok=await uiConfirm(`Mark "${d.contact||d.client}" as done?\n\nIt moves to ${DONE_STAGE} and Finance is told to send the final billing.\n${billLine}${pct<100?`\n\n⚠️ Progress shows ${pct}%. Mark it done only if the work is finished (punchlist included).`:""}`);
+    if(!ok) return;
+    const done=await changeDealStage(d.id,DONE_STAGE,{note:"Marked as done from Projects.",finNote:billLine});
+    if(done) toastEmit(`✓ ${d.contact||d.client} marked as done. Finance has been told to bill.`,"success",6000);
+  };
   const[showTeamLoad,setShowTeamLoad]=useState(false);
   const[teamLoadTab,setTeamLoadTab]=useState("pm");
   const[pcOwner,setPcOwner]=useState(null); // {tab:"pm"|"coor"|"subcon",name}
   const[pcFilter,setPcFilter]=useState(null);
+  const[missKind,setMissKind]=useState("all");   // Missing Info: all | tat | same | pct | pm
   const[pcSort,setPcSort]=useState("tat");
+  // Project status flags (2026-11-28, migration 20261128060000): the list lives
+  // in project_statuses (Managers add to it); a card carries one through
+  // set_project_status. A flag with pauses_health (On hold) isn't judged late.
+  // Until the list loads (or offline): the four statuses the migration seeds.
+  const[projStatuses,setProjStatuses]=useState([
+    {id:"s-hold",name:"On hold",color:"#64748b",pauses_health:true,is_active:true,sort:10},
+    {id:"s-back",name:"Back job / Punchlisting",color:"#db2777",pauses_health:false,is_active:true,sort:20},
+    {id:"s-add",name:"Additional works",color:"#7c3aed",pauses_health:false,is_active:true,sort:30},
+    {id:"s-pull",name:"For pull-out / Egress",color:"#0891b2",pauses_health:false,is_active:true,sort:40},
+  ]);
+  const loadProjStatuses=async()=>{
+    if(!isSupabaseReady()) return;
+    const{data,error}=await supabase.from("project_statuses").select("id,name,color,pauses_health,is_active,sort").order("sort");
+    if(!error&&data) setProjStatuses(data);
+  };
+  useEffect(()=>{loadProjStatuses();},[]);
+  const statusMeta=name=>name?(projStatuses.find(s=>s.name===name)||{name,color:"#64748b",pauses_health:false}):null;
+  const[stForm,setStForm]=useState(null);     // {status, note} while editing a card's status
+  const[stBusy,setStBusy]=useState(false);
+  const[newSt,setNewSt]=useState(null);       // {name, color, pauses} while a Manager adds a status
+  const setProjectStatus=async(dealId,status,note)=>{
+    if(!isSupabaseReady()){toastEmit("Offline: the status can't be saved now.","error");return false;}
+    setStBusy(true);
+    const{data,error}=await supabase.rpc("set_project_status",{p_deal:dealId,p_status:status||null,p_note:note||null});
+    setStBusy(false);
+    if(error){toastEmit(error.message||"The server refused this change.","error",9000);return false;}
+    upPcards(ps=>({...ps,[dealId]:{...(ps[dealId]||{}),siteStatus:status||null,siteStatusNote:status?note:null,siteStatusBy:status?(session?.name||""):null,siteStatusAt:status?data:null}}));
+    toastEmit(status?`Status set: ${status}`:"Status cleared","success");
+    return true;
+  };
+  const addProjectStatus=async()=>{
+    const name=String(newSt?.name||"").trim().replace(/\s+/g," ");
+    if(name.length<3||name.length>40){toastEmit("A status name is 3 to 40 characters.","error");return;}
+    if(projStatuses.some(s=>s.name.toLowerCase()===name.toLowerCase())){toastEmit(`There is already a status called "${name}".`,"error");return;}
+    setStBusy(true);
+    const{error}=await supabase.rpc("add_project_status",{p_name:name,p_color:newSt.color||null,p_pauses_health:!!newSt.pauses});
+    setStBusy(false);
+    if(error){toastEmit(error.message||"The server refused this change.","error",9000);return;}
+    await loadProjStatuses();
+    setStForm(f=>f?{...f,status:name}:f);
+    setNewSt(null);
+    toastEmit(`Status added: ${name}`,"success");
+  };
+  const toggleProjStatus=async s=>{
+    const{error}=await supabase.rpc("set_project_status_active",{p_id:s.id,p_active:!s.is_active});
+    if(error){toastEmit(error.message||"The server refused this change.","error",9000);return;}
+    await loadProjStatuses();
+  };
   const[pcShowClosed,setPcShowClosed]=useState(false);
   const[pcSearch,setPcSearch]=useState("");
   const[showBForm,setShowBForm]=useState(false);
@@ -28139,6 +28853,8 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   const healthOf=(d,pc)=>{
     if(!d) return {key:"none",why:""};
     if(isClosedDeal(d)) return {key:"done",why:"Closed out"};
+    const sm=statusMeta(pc?.siteStatus);
+    if(sm?.pauses_health) return {key:"hold",why:pc.siteStatusNote||`${sm.name}: not judged late`};
     if(!pc||!pc.targetEndDate) return {key:"none",why:"No turnover date"};
     const dl=dLeftOf(pc.targetEndDate);
     if(dl<0) return {key:"red",why:`${Math.abs(dl)}d past turnover`};
@@ -28156,7 +28872,25 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
     return {key:"green",why:used!=null?`${used}% of time used${pct!=null?`, ${pct}% done`:""}`:"On track"};
   };
   const getHealth=(d,pc)=>healthOf(d,pc).key;
-  const HC={green:["#10b981","On Track"],yellow:["#f59e0b","At Risk"],red:["#ef4444","Behind / Overdue"],done:["#059669","Closed"],none:["#94a3b8","No TAT"]};
+  const HC={green:["#10b981","On Track"],yellow:["#f59e0b","At Risk"],red:["#ef4444","Behind / Overdue"],done:["#059669","Closed"],none:["#94a3b8","No TAT"],hold:["#64748b","On hold"]};
+  const H_RANK={red:0,yellow:1,none:2,hold:3,green:4,done:5};
+  // What a project still lacks in FabHub (2026-11-28, Paulo: "a filter for those
+  // missing in FabHub"). Only open projects; each key is one quick filter.
+  const MISS_KINDS=[["tat","No turnover date"],["same","Turnover = award date"],["pct","No progress %"],["pm","No PM"]];
+  // Rows the list shows (same rule as parentList): standby umbrellas hidden,
+  // addenda / change orders sit under their parent, standby sub-jobs are rows.
+  const standbyIdsPc=new Set((deals||[]).filter(x=>x.standbyPO).map(x=>x.id));
+  const isListRow=d=>!(d.standbyPO&&!d.parentDealId)&&(!d.parentDealId||standbyIdsPc.has(d.parentDealId));
+  const missingOf=d=>{
+    if(!d||isClosedDeal(d)||!isListRow(d)) return [];
+    const pc=pcards[d.id],jo=dealJo(jos,d.id),out=[];
+    if(!pc?.targetEndDate) out.push("tat");
+    else if(pc.awardDate&&pc.targetEndDate===pc.awardDate) out.push("same");
+    if(projPct(pc,d)==null) out.push("pct");
+    if(!(pc?.pm1||jo?.pm1)) out.push("pm");
+    return out;
+  };
+  const missLabel=k=>(MISS_KINDS.find(m=>m[0]===k)||[k,k])[1];
   const activeWon=wonDeals.filter(d=>!isClosedDeal(d));
   const isPastDeadline=d=>!isClosedDeal(d)&&!!pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<todayStr;
 
@@ -28220,19 +28954,22 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
 
       {/* KPI bar — only on list view */}
       {!selDeal&&(
-        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(5,1fr)",gap:10,marginBottom:16}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:isMobile?6:10,marginBottom:16}}>
           {[
             {l:"Active",       v:activeWon.length, c:"#0f172a",    f:null},
             {l:"Completed",    v:wonDeals.length-activeWon.length, c:"#059669", f:"completed"},
             {l:"Needs Attention",v:needsAttn,c:"#f59e0b",f:"attention"},
             {l:"Open Blockers",v:openBCount,c:openBCount>0?"#ef4444":"#94a3b8",f:"blockers"},
             {l:"Past Deadline",v:wonDeals.filter(isPastDeadline).length,c:"#c2410c",f:"overdue"},
+            // Data gaps: a project with no turnover date or no % can't be judged on time or late.
+            // Data gaps: no turnover date, turnover = award date, no %, no PM.
+            {l:"Missing Info",v:activeWon.filter(d=>missingOf(d).length>0).length,c:"#db2777",f:"missing"},
             {l:"All Projects", v:wonDeals.length,c:"#64748b",f:"all"},
           ].map(({l,v,c,f})=>(
             <div key={l} {...clickable(()=>setPcFilter(x=>x===f?null:f))} aria-label={`Filter ${l}`}
-              style={{background:pcFilter===f?"#1e293b":"#fff",borderRadius:12,padding:"14px 16px",border:`1.5px solid ${pcFilter===f?c:"#e2e8f0"}`,cursor:"pointer",transition:"all .15s"}}>
-              <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.3rem",color:pcFilter===f?"#fff":c}}>{v}</div>
-              <div style={{fontSize:".63rem",textTransform:"uppercase",letterSpacing:"1px",color:pcFilter===f?"rgba(255,255,255,.6)":"#94a3b8",marginTop:5}}>{l}</div>
+              style={{background:pcFilter===f?"#1e293b":"#fff",borderRadius:isMobile?9:12,padding:isMobile?"8px 8px":"14px 16px",border:`1.5px solid ${pcFilter===f?c:"#e2e8f0"}`,cursor:"pointer",transition:"all .15s"}}>
+              <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:isMobile?"1.1rem":"1.3rem",color:pcFilter===f?"#fff":c}}>{v}</div>
+              <div style={{fontSize:isMobile?".52rem":".63rem",textTransform:"uppercase",letterSpacing:isMobile?".3px":"1px",lineHeight:1.25,color:pcFilter===f?"rgba(255,255,255,.6)":"#94a3b8",marginTop:isMobile?2:5}}>{l}</div>
             </div>
           ))}
         </div>
@@ -28327,6 +29064,16 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </button>
             ))}
             {pcOwner&&<button onClick={()=>setPcOwner(null)} style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${teamTabMeta[pcOwner.tab]?SC_CLR.green[0]:"#c7d2fe"}`,background:"#eef2ff",color:"#4338ca",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer",whiteSpace:"nowrap"}}>{teamTabMeta[pcOwner.tab][0]} {pcOwner.name} ✕</button>}
+            {pcFilter==="missing"&&(
+              <div role="group" aria-label="What is missing" style={{display:"flex",gap:4,flexWrap:"wrap",flexBasis:"100%",marginTop:2}}>
+                {[["all","All gaps"],...MISS_KINDS].map(([k,l])=>{
+                  const n=activeWon.filter(d=>{const m=missingOf(d);return k==="all"?m.length>0:m.includes(k);}).length;
+                  const on=missKind===k;
+                  return <button key={k} onClick={()=>setMissKind(k)} aria-pressed={on}
+                    style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${on?"#db2777":"#fbcfe8"}`,background:on?"#db2777":"#fdf2f8",color:on?"#fff":"#9d174d",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>{l} · {n}</button>;
+                })}
+              </div>
+            )}
             {(pcFilter||pcSearch||pcOwner)&&<button onClick={()=>{setPcFilter(null);setPcSearch("");setPcOwner(null);}} style={{padding:"3px 10px",borderRadius:20,border:"1.5px solid #fecaca",background:"#fef2f2",color:"#dc2626",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>✕ Clear</button>}
           </div>
           {(()=>{
@@ -28339,12 +29086,16 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
             if(pcFilter==="attention") list=list.filter(d=>{const h=getHealth(d,pcards[d.id]);return h==="yellow"||h==="red";});
             if(pcFilter==="blockers") list=list.filter(d=>(blockers||[]).some(b=>b.dealId===d.id&&b.status==="Open"));
             if(pcFilter==="overdue") list=list.filter(isPastDeadline);
+            if(pcFilter==="notat") list=list.filter(d=>!pcards[d.id]?.targetEndDate);
+            if(pcFilter==="noprog") list=list.filter(d=>projPct(pcards[d.id],d)==null);
+            if(pcFilter==="missing") list=list.filter(d=>{const m=missingOf(d);return missKind==="all"?m.length>0:m.includes(missKind);});
             if(pcOwner) list=list.filter(d=>ownerKeys(d,pcOwner.tab).includes(pcOwner.name));
             list=[...list].sort((a,b)=>{
               if(pcSort==="client")return a.client.localeCompare(b.client);
               if(pcSort==="project")return (a.contact||a.client).localeCompare(b.contact||b.client);
               if(pcSort==="pct")return (projPct(pcards[a.id],a)??-1)-(projPct(pcards[b.id],b)??-1);
-              if(pcSort==="tat") return (dLeftOf(pcards[a.id]?.targetEndDate)??999)-(dLeftOf(pcards[b.id]?.targetEndDate)??999);
+              // Urgent: health first (red, at risk, no turnover, on track, closed), then days left.
+              if(pcSort==="tat") return (H_RANK[getHealth(a,pcards[a.id])]??9)-(H_RANK[getHealth(b,pcards[b.id])]??9)||(dLeftOf(pcards[a.id]?.targetEndDate)??999)-(dLeftOf(pcards[b.id]?.targetEndDate)??999);
               return 0;
             });
             // Standby PO umbrellas carry no production of their own — their
@@ -28466,14 +29217,126 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
             );
 
             // ── LIST VIEW ────────────────────────────────────────────────────
+            // Stage and health are two things (2026-11-28): the stage chip is
+            // the step's own colour, never red; health is a dot with its reason
+            // in words ("12d past turnover"). On a phone each project is a card,
+            // not a row of an 820px table whose Turnover column is off-screen.
+            const stepOf=d=>projStageFlow(d)[projStepIndex(d)];
+            const stageCtl=(d,pcL)=>{
+              const stageLabel=projStageLabel(d,pcL);
+              const sc=stepOf(d)?.color||"#64748b";
+              const opts=WON_STAGES.filter(s=>s===d.stage||canSetDealStage(role,d.stage,s));
+              // The button shows only near the end (Installation / Punchlist, or 90%+ done)
+              // so 100+ rows don't each carry one; earlier, picking Close-Out in the
+              // dropdown runs the same Mark as done step.
+              const nearEnd=["10 · Installation","11 · Punchlist"].includes(d.stage)||projProgressPct(pcL,d)>=PUNCHLIST_MIN_PCT;
+              const canDone=nearEnd&&WON_STAGES.indexOf(d.stage)>-1&&WON_STAGES.indexOf(d.stage)<WON_STAGES.indexOf(DONE_STAGE)&&canSetDealStage(role,d.stage,DONE_STAGE);
+              return(
+                <span onClick={e=>e.stopPropagation()} style={{display:"inline-flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                  {opts.length>1?(
+                    <select value={d.stage||""} aria-label={`Stage of ${d.contact||d.client}`} title={stageLabel}
+                      onChange={async e=>{const st=e.target.value;if(st===d.stage)return;if(st===DONE_STAGE){await markDone(d);return;}await changeDealStage(d.id,st);}}
+                      style={{fontFamily:"inherit",fontSize:".72rem",fontWeight:600,padding:"4px 6px",borderRadius:6,border:`1.5px solid ${sc}55`,background:sc+"10",color:"#0f172a",maxWidth:170,cursor:"pointer"}}>
+                      {opts.map(s=><option key={s} value={s}>{s}</option>)}
+                    </select>
+                  ):(
+                    <span style={{fontSize:".7rem",fontWeight:700,padding:"3px 9px",borderRadius:20,background:sc+"14",color:sc,border:`1px solid ${sc}40`,whiteSpace:"nowrap"}}>{stageLabel}</span>
+                  )}
+                  {canDone&&(
+                    <button onClick={()=>markDone(d)} title="Move to Close-Out and tell Finance to send the final billing"
+                      style={{background:"#059669",border:"none",borderRadius:6,padding:"4px 10px",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,color:"#fff",cursor:"pointer",whiteSpace:"nowrap"}}>✓ Mark as done</button>
+                  )}
+                </span>
+              );
+            };
+            const healthLine=(d,pcL)=>{
+              const h=healthOf(d,pcL);const[c,l]=HC[h.key];
+              return(
+                <span title={l} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:".7rem",fontWeight:600,color:h.key==="green"||h.key==="done"?"#475569":c,lineHeight:1.3}}>
+                  <span style={{width:8,height:8,borderRadius:"50%",background:c,flexShrink:0}}/>
+                  {h.why||l}
+                </span>
+              );
+            };
+            const progressBar=(d,pcL)=>{
+              const p=projPct(pcL,d);
+              if(p==null) return <span style={{fontSize:".7rem",color:"#94a3b8",fontStyle:"italic",whiteSpace:"nowrap"}}>No % yet</span>;
+              const c=p>=100?"#059669":p>=PUNCHLIST_MIN_PCT?"#0d9488":"#3b82f6";
+              return(
+                <span style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:0}}>
+                  <span style={{flex:1,minWidth:44,maxWidth:90,height:6,borderRadius:3,background:"#e2e8f0",overflow:"hidden"}}>
+                    <span style={{display:"block",height:"100%",width:`${Math.min(100,p)}%`,background:c}}/>
+                  </span>
+                  <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".7rem",fontWeight:700,color:"#0f172a"}}>{p}%</span>
+                </span>
+              );
+            };
+            // The date, plus days left while there are some; once it's past, the
+            // Health line already says "Nd past turnover", so it isn't said twice.
+            const turnoverTxt=pcL=>{
+              const dl=dLeftOf(pcL?.targetEndDate);
+              if(dl==null) return {t:"—",c:"#cbd5e1"};
+              return {t:dl<0?pcL.targetEndDate:`${pcL.targetEndDate} · ${dl===0?"due today":`${dl}d left`}`,c:dl<0?"#dc2626":dl<=7?"#d97706":"#475569"};
+            };
+            // "David Melendez (PM)" → "David Melendez": the column already says PM.
+            const personName=n=>String(n||"").replace(/\s*\([^)]*\)\s*$/,"");
+            const missLine=d=>{
+              const m=missingOf(d);if(!m.length) return null;
+              return <div style={{marginTop:4,fontSize:".66rem",fontWeight:700,color:"#be185d"}}>⚠ Missing: {m.map(missLabel).join(" · ")}</div>;
+            };
+            const statusChip=pcL=>{
+              const sm=statusMeta(pcL?.siteStatus);if(!sm) return null;
+              return <span title={pcL.siteStatusNote||sm.name} style={{display:"inline-block",fontSize:".62rem",fontWeight:800,textTransform:"uppercase",letterSpacing:".04em",padding:"2px 7px",borderRadius:4,background:sm.color,color:"#fff",whiteSpace:"nowrap"}}>{sm.name}</span>;
+            };
+            const codeChip=(txt,bg,fg,bd)=><span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:bg,color:fg,border:`1px solid ${bd}`,whiteSpace:"nowrap"}}>{txt}</span>;
+
+            if(isMobile) return(
+              <div style={{display:"flex",flexDirection:"column",gap:8}}>
+                {parentList.map(d=>{
+                  const pcL=pcards[d.id];
+                  const hc=HC[getHealth(d,pcL)][0];
+                  const joL=dealJo(jos,d.id);
+                  const pmL=personName(pcL?.pm1||joL?.pm1||"");
+                  const coL=personName(pcL?.coordinator||joL?.coordinator||"");
+                  const due=pcL?.targetEndDate;
+                  return(
+                    <div key={d.id} {...clickable(()=>{setSelDeal(d.id);setShowTeamEdit(false);})} aria-label={`Open ${d.contact||d.client}`}
+                      style={{background:"#fff",border:"1px solid #e2e8f0",borderLeft:`4px solid ${hc}`,borderRadius:10,padding:"11px 12px",cursor:"pointer"}}>
+                      {pcL?.siteStatus&&<div style={{marginBottom:4}}>{statusChip(pcL)}</div>}
+                      <div style={{fontWeight:700,fontSize:".88rem",color:"#0d1117",lineHeight:1.25}}>{d.contact||d.client}</div>
+                      <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap",marginTop:3}}>
+                        {d.client!==d.contact&&<span style={{fontSize:".7rem",color:"#7c3aed"}}>{d.client}</span>}
+                        {d.ceNo&&codeChip(d.ceNo,"#eff6ff","#1d4ed8","#bfdbfe")}
+                        {joL&&codeChip(joL.joNo,"#f0fdf4","#166534","#bbf7d0")}
+                        {pcL?.warehouseOnly&&codeChip("📦 WH","#fffbeb","#92400e","#fde68a")}
+                      </div>
+                      {missLine(d)}
+                      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginTop:9}}>
+                        {stageCtl(d,pcL)}
+                        {progressBar(d,pcL)}
+                      </div>
+                      <div style={{marginTop:8,display:"flex",alignItems:"baseline",gap:6,flexWrap:"wrap"}}>
+                        {healthLine(d,pcL)}
+                        {due&&<span style={{fontSize:".68rem",color:"#64748b"}}>· due {due}</span>}
+                      </div>
+                      <div style={{marginTop:4,fontSize:".68rem",color:"#64748b",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+                        {pmL?<>PM <b style={{color:"#334155",fontWeight:600}}>{pmL}</b></>:<span style={{color:"#94a3b8",fontStyle:"italic"}}>No PM</span>}
+                        {coL&&<> · Coor <b style={{color:"#334155",fontWeight:600}}>{coL}</b></>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+
             return(
               <div style={{background:"#fff",borderRadius:10,border:"1px solid #e2e8f0",overflow:"hidden",boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
                 <div style={{overflowX:"auto"}}>
-                  <table style={{width:"100%",borderCollapse:"collapse",minWidth:820}}>
+                  <table style={{width:"100%",borderCollapse:"collapse",minWidth:980}}>
                     <thead>
                       <tr style={{background:"#f8fafc",borderBottom:"2px solid #e2e8f0"}}>
                         <th style={{width:4,padding:0}}></th>
-                        {["Project / Client","Stage","Location","AE","PM","Coordinator","Subcons","Turnover"].map(h=>(
+                        {["Project / Client","Stage","Progress","Health","Turnover","PM","Coordinator","AE","Subcons"].map(h=>(
                           <th key={h} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,textTransform:"uppercase",letterSpacing:".1em",color:"#94a3b8",padding:"10px 14px",textAlign:"left",whiteSpace:"nowrap"}}>{h}</th>
                         ))}
                       </tr>
@@ -28483,67 +29346,49 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                         const pcL=pcards[d.id];
                         const hL=getHealth(d,pcL);const[hcL]=HC[hL];
                         const joL=dealJo(jos,d.id);
-                        const dLeftL=dLeftOf(pcL?.targetEndDate);
-                        const isOverL=dLeftL!==null&&dLeftL<0;
                         const aeL=pcL?.aeAssigned||joL?.aeAssigned||d.salesOwner||"—";
-                        const pm1L=pcL?.pm1||joL?.pm1||"";
-                        const pm2L=pcL?.pm2||joL?.pm2||"";
-                        const coordL=pcL?.coordinator||joL?.coordinator||"—";
+                        const pm1L=personName(pcL?.pm1||joL?.pm1||"");
+                        const pm2L=personName(pcL?.pm2||joL?.pm2||"");
+                        const coordL=personName(pcL?.coordinator||joL?.coordinator||"")||"—";
                         const projSwosL=(swos||[]).filter(w=>w.projectId===d.id||w.dealId===d.id);
-                        const stageLabel=projStageLabel(d,pcL);
+                        const locL=d.location||joL?.location||"";
+                        const tt=turnoverTxt(pcL);
+                        const dash=<span style={{color:"#cbd5e1"}}>—</span>;
                         return(
                           <tr key={d.id} style={{borderBottom:"1px solid #e2e8f0",cursor:"pointer"}}
                             onClick={()=>{setSelDeal(d.id);setShowTeamEdit(false);}}
                             onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
                             onMouseLeave={e=>e.currentTarget.style.background=""}>
-                            {/* Stage color bar */}
+                            {/* Health colour bar */}
                             <td style={{width:4,padding:0,background:hcL}}></td>
-                            {/* Project / Client */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
+                            {/* Project / Client / location */}
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",maxWidth:260}}>
+                              {pcL?.siteStatus&&<div style={{marginBottom:3}}>{statusChip(pcL)}</div>}
                               <div style={{fontWeight:700,fontSize:".82rem",color:"#0d1117",lineHeight:1.25}}>{d.contact||d.client}</div>
-                              {d.client!==d.contact&&<div style={{fontSize:".68rem",color:"#7c3aed",marginTop:1}}>{d.client}</div>}
+                              <div style={{fontSize:".68rem",color:"#7c3aed",marginTop:1}}>{d.client!==d.contact?d.client:""}{locL&&<span style={{color:"#64748b"}}>{d.client!==d.contact?" · ":""}{locL}</span>}</div>
                               <div style={{display:"flex",gap:4,flexWrap:"wrap",marginTop:4}}>
-                                {d.ceNo&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:"#eff6ff",color:"#1d4ed8",border:"1px solid #bfdbfe"}}>{d.ceNo}</span>}
-                                {joL&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:"#f0fdf4",color:"#166534",border:"1px solid #bbf7d0"}}>{joL.joNo}</span>}
-                                {pcL?.warehouseOnly&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:"#fffbeb",color:"#92400e",border:"1px solid #fde68a"}}>📦 WH</span>}
+                                {d.ceNo&&codeChip(d.ceNo,"#eff6ff","#1d4ed8","#bfdbfe")}
+                                {joL&&codeChip(joL.joNo,"#f0fdf4","#166534","#bbf7d0")}
+                                {pcL?.warehouseOnly&&codeChip("📦 WH","#fffbeb","#92400e","#fde68a")}
                               </div>
+                              {missLine(d)}
                             </td>
-                            {/* Stage pill */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap"}}>
-                              <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,letterSpacing:".05em",textTransform:"uppercase",padding:"3px 8px",borderRadius:4,background:hcL+"18",color:hcL,border:`1px solid ${hcL}44`,whiteSpace:"nowrap"}}>{stageLabel}</span>
-                            </td>
-                            {/* Location */}
-                            <td style={{padding:"10px 14px",fontSize:".78rem",color:"#475569",verticalAlign:"middle",maxWidth:130,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{d.location||joL?.location||<span style={{color:"#cbd5e1"}}>—</span>}</td>
-                            {/* AE */}
-                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{aeL==="—"?<span style={{color:"#cbd5e1"}}>—</span>:aeL}</td>
-                            {/* PM */}
+                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>{stageCtl(d,pcL)}</td>
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",minWidth:120}}>{progressBar(d,pcL)}</td>
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",maxWidth:220}}>{healthLine(d,pcL)}</td>
+                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap",fontFamily:"'IBM Plex Mono',monospace",fontSize:".7rem",fontWeight:600,color:tt.c}}>{tt.t}</td>
                             <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
-                              {pm1L?<><div style={{fontSize:".78rem",fontWeight:500,color:"#0d1117"}}>{pm1L}</div>{pm2L&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1}}>+ {pm2L}</div>}</>:<span style={{fontSize:".78rem",color:"#cbd5e1",fontStyle:"italic"}}>—</span>}
+                              {pm1L?<><div style={{fontSize:".78rem",fontWeight:500,color:"#0d1117"}}>{pm1L}</div>{pm2L&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1}}>+ {pm2L}</div>}</>:dash}
                             </td>
-                            {/* Coordinator */}
-                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{coordL==="—"?<span style={{color:"#cbd5e1"}}>—</span>:coordL}</td>
-                            {/* Subcons */}
+                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{coordL==="—"?dash:coordL}</td>
+                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{aeL==="—"?dash:aeL}</td>
                             <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
                               {projSwosL.length>0?(
                                 <div style={{display:"flex",flexWrap:"wrap",gap:3}}>
                                   {projSwosL.slice(0,2).map(w=><span key={w.id} style={{fontSize:".68rem",fontWeight:600,padding:"1px 7px",borderRadius:20,background:"#eff6ff",border:"1px solid #bfdbfe",color:"#1d4ed8",whiteSpace:"nowrap"}}>{w.subcontractor||"?"}</span>)}
                                   {projSwosL.length>2&&<span style={{fontSize:".65rem",color:"#94a3b8"}}>+{projSwosL.length-2}</span>}
                                 </div>
-                              ):<span style={{color:"#cbd5e1",fontSize:".72rem",fontStyle:"italic"}}>—</span>}
-                            </td>
-                            {/* Turnover */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap"}}>
-                              {pcL?.targetEndDate?(
-                                <>
-                                  <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".72rem",fontWeight:700,color:isOverL?"#dc2626":dLeftL!==null&&dLeftL<=7?"#d97706":"#059669"}}>{pcL.targetEndDate}</div>
-                                  {dLeftL!==null&&<span style={{display:"inline-block",marginTop:2,fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:700,padding:"1px 6px",borderRadius:3,
-                                    color:isOverL?"#991b1b":dLeftL<=7?"#92400e":"#065f46",
-                                    background:isOverL?"#fef2f2":dLeftL<=7?"#fffbeb":"#ecfdf5",
-                                    border:`1px solid ${isOverL?"#fecaca":dLeftL<=7?"#fde68a":"#a7f3d0"}`}}>
-                                    {isOverL?`⚠ ${Math.abs(dLeftL)}d over`:`${dLeftL}d left`}
-                                  </span>}
-                                </>
-                              ):<span style={{color:"#cbd5e1",fontSize:".72rem"}}>—</span>}
+                              ):dash}
                             </td>
                           </tr>
                         );
@@ -28933,7 +29778,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                   checkboxes are gone from this page (never used: 0 of 3,627
                   sub-tasks ticked). */}
               {(()=>{
-                const STEP_CLR={30:"#f59e0b",60:"#3b82f6",90:"#8b5cf6",100:"#059669"};
+                const STEP_CLR=PROGRESS_STEP_CLR;
                 const closed=deal?.stage==="12 · Close-Out"||deal?.stage==="14 · Completed";
                 const barClr=pct==null?"#e2e8f0":pct>=100?"#059669":isOver?"#ef4444":"#3b82f6";
                 return(
@@ -28976,14 +29821,14 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                     );
                   })()}
                   {card&&!closed&&!isConstructionDeal(deal)&&(
-                    <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,maxWidth:420}}>
-                      {[30,60,90,100].map(s=>{
+                    <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(3,1fr)":"repeat(6,1fr)",gap:6,maxWidth:520}}>
+                      {FAB_PROGRESS_STEPS.map(s=>{
                         const on=card.manualProgress===s;
                         const belowPunch=deal?.stage==="11 · Punchlist"&&s<PUNCHLIST_MIN_PCT;
                         const lowerBlocked=card.manualProgress!=null&&s<card.manualProgress&&role!=="Manager";
                         const dis=!canSetPct||belowPunch||lowerBlocked;
                         return(
-                          <button key={s} disabled={dis} aria-pressed={on} onClick={()=>!on&&setPctRpc(s)} title={belowPunch?`A project at Punchlist is at least ${PUNCHLIST_MIN_PCT}%`:lowerBlocked?"Only a Manager can lower progress":undefined}
+                          <button key={s} disabled={dis} aria-pressed={on} onClick={()=>!on&&setPctRpc(s)} title={belowPunch?`A project at Punchlist is at least ${PUNCHLIST_MIN_PCT}%`:lowerBlocked?"Only a Manager can lower progress":`${s}% = ${progressStepLabel(s,false)}`}
                             style={{border:`1.5px solid ${on?STEP_CLR[s]:"#e2e8f0"}`,borderRadius:8,padding:"8px 0",background:on?STEP_CLR[s]:"#fff",color:on?"#fff":"#475569",fontWeight:800,fontSize:".86rem",cursor:dis?"default":"pointer",fontFamily:"inherit",opacity:(belowPunch||lowerBlocked)?.35:1}}>{s}%</button>
                         );
                       })}
@@ -28991,7 +29836,60 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                   )}
                   {card&&!closed&&!canSetPct&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:6}}>Set by the PM, Operations or a Manager (Coordinators on their own projects).</div>}
                   {card&&!closed&&canSetPct&&<div style={{fontSize:".66rem",color:"#94a3b8",marginTop:6}}>Every change asks for a short update (work done, next step, issues); it goes to Team Updates and the Operations chat.{role!=="Manager"?" Only a Manager can lower the %.":""}</div>}
-                  {card&&!isConstructionDeal(deal)&&card.manualProgress!=null&&![30,60,90,100].includes(card.manualProgress)&&<div style={{fontSize:".68rem",color:"#8b5cf6",marginTop:6}}>{card.manualProgress}% was typed in before the 30/60/90/100 rule. Pick one of the four.</div>}
+                  {card&&card.manualProgress!=null&&<div style={{fontSize:".7rem",color:"#475569",marginTop:6}}>{card.manualProgress}% = {progressStepLabel(card.manualProgress,isConstructionDeal(deal))}</div>}
+                  {card&&!isConstructionDeal(deal)&&card.manualProgress!=null&&!FAB_PROGRESS_STEPS.includes(card.manualProgress)&&<div style={{fontSize:".68rem",color:"#8b5cf6",marginTop:6}}>{card.manualProgress}% was typed in before the step rule. Pick one of the steps.</div>}
+                </div>
+                );
+              })()}
+
+              {/* ── Project status flag (On hold, Back job…) ── */}
+              {card&&!isClosedDeal(deal)&&(()=>{
+                const sm=statusMeta(card.siteStatus);
+                const active=projStatuses.filter(s=>s.is_active);
+                const isMgrSt=role==="Manager";
+                const noteOk=String(stForm?.note||"").trim().length>=10;
+                const inpSt={padding:"7px 9px",borderRadius:8,border:"1.5px solid #e2e8f0",fontFamily:"inherit",fontSize:".8rem",boxSizing:"border-box"};
+                return(
+                <div style={{background:"#fff",borderRadius:14,border:`1.5px solid ${sm?sm.color+"66":"#e2e8f0"}`,padding:isMobile?"12px 14px":"14px 20px"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                      <span style={{fontWeight:800,fontSize:".88rem",color:"#0f172a"}}>🏷 Status</span>
+                      {sm?<span style={{fontSize:".7rem",fontWeight:800,textTransform:"uppercase",padding:"2px 8px",borderRadius:4,background:sm.color,color:"#fff"}}>{sm.name}</span>
+                        :<span style={{fontSize:".74rem",color:"#94a3b8"}}>Normal (no flag)</span>}
+                    </div>
+                    {canSetPct&&!stForm&&<button onClick={()=>setStForm({status:card.siteStatus||"",note:""})} style={hqBtn("#f8fafc","#e2e8f0","#334155")}>{sm?"Change":"Set status"}</button>}
+                  </div>
+                  {sm&&card.siteStatusNote&&<div style={{fontSize:".74rem",color:"#475569",marginTop:6}}>{card.siteStatusNote}<span style={{color:"#94a3b8"}}>{card.siteStatusBy?` · ${card.siteStatusBy}`:""}{card.siteStatusAt?` · ${String(card.siteStatusAt).slice(0,10)}`:""}</span></div>}
+                  {sm?.pauses_health&&<div style={{fontSize:".68rem",color:"#64748b",marginTop:4}}>While it carries this status the project isn't counted as late.</div>}
+                  {stForm&&(
+                    <div style={{marginTop:10,display:"flex",flexDirection:"column",gap:8}}>
+                      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                        {active.map(s=>{const on=stForm.status===s.name;return(
+                          <button key={s.id} onClick={()=>setStForm(f=>({...f,status:on?"":s.name}))} aria-pressed={on}
+                            style={{border:`1.5px solid ${s.color}`,background:on?s.color:"#fff",color:on?"#fff":s.color,borderRadius:20,padding:"4px 11px",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer"}}>{s.name}</button>);})}
+                        {isMgrSt&&!newSt&&<button onClick={()=>setNewSt({name:"",color:"#ea580c",pauses:false})} style={{border:"1.5px dashed #94a3b8",background:"#fff",color:"#475569",borderRadius:20,padding:"4px 11px",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer"}}>+ New status</button>}
+                      </div>
+                      {newSt&&(
+                        <div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:10,padding:10,display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+                          <input value={newSt.name} onChange={e=>setNewSt(n=>({...n,name:e.target.value}))} placeholder="e.g. Waiting for mall permit" maxLength={40} style={{...inpSt,flex:"1 1 180px"}}/>
+                          <input type="color" value={newSt.color} onChange={e=>setNewSt(n=>({...n,color:e.target.value}))} aria-label="Status colour" style={{width:36,height:32,border:"none",background:"none",cursor:"pointer"}}/>
+                          <label style={{fontSize:".72rem",color:"#475569",display:"flex",alignItems:"center",gap:5}}><input type="checkbox" checked={newSt.pauses} onChange={e=>setNewSt(n=>({...n,pauses:e.target.checked}))}/>Don't count as late</label>
+                          <button disabled={stBusy} onClick={addProjectStatus} style={hqBtn("#0f172a","#0f172a","#fff")}>Add</button>
+                          <button onClick={()=>setNewSt(null)} style={hqBtn("#fff","#e2e8f0","#64748b")}>Cancel</button>
+                          <div style={{flexBasis:"100%",fontSize:".66rem",color:"#94a3b8"}}>Added to the list for every project. Managers only; logged.</div>
+                        </div>
+                      )}
+                      {stForm.status&&<textarea value={stForm.note} onChange={e=>setStForm(f=>({...f,note:e.target.value}))} rows={2} placeholder="Why? e.g. Client asked to stop until the mall approves the new layout" style={{...inpSt,resize:"vertical",borderColor:stForm.note&&!noteOk?"#fca5a5":"#e2e8f0"}}/>}
+                      {stForm.status&&!noteOk&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>Say why (at least 10 characters). It goes to Team Updates and the Operations chat.</div>}
+                      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                        <button disabled={stBusy||(stForm.status?!noteOk:!card.siteStatus)} onClick={async()=>{if(await setProjectStatus(deal.id,stForm.status,stForm.note.trim()))setStForm(null);}}
+                          style={hqBtn(stForm.status?"#0f172a":"#fef2f2",stForm.status?"#0f172a":"#fecaca",stForm.status?"#fff":"#dc2626")}>{stForm.status?"Save status":"Clear status"}</button>
+                        <button onClick={()=>{setStForm(null);setNewSt(null);}} style={hqBtn("#fff","#e2e8f0","#64748b")}>Cancel</button>
+                      </div>
+                      {isMgrSt&&projStatuses.some(s=>!s.is_active)&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>Hidden: {projStatuses.filter(s=>!s.is_active).map(s=><button key={s.id} onClick={()=>toggleProjStatus(s)} style={{background:"none",border:"none",color:"#2563eb",cursor:"pointer",fontSize:".66rem",padding:"0 4px"}}>{s.name} (show)</button>)}</div>}
+                      {isMgrSt&&active.length>0&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>Hide from the list: {active.map(s=><button key={s.id} onClick={()=>toggleProjStatus(s)} style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".66rem",padding:"0 4px",textDecoration:"underline"}}>{s.name}</button>)}</div>}
+                    </div>
+                  )}
                 </div>
                 );
               })()}

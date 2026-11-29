@@ -117,6 +117,8 @@
     "amount",
     "bank",
     "bounced",
+    "checked_at",
+    "checked_by",
     "created_at",
     "date",
     "id",
@@ -887,6 +889,7 @@
     "delivery_note",
     "disc_type",
     "disc_value",
+    "dp_override_reason",
     "dr_no",
     "estimated_cost",
     "from_mr_id",
@@ -959,6 +962,7 @@
     "created_at",
     "deal_id",
     "delivery",
+    "dp_override_reason",
     "dp_pct",
     "id",
     "notes",
@@ -1065,5 +1069,27 @@
   "wo_counter": [
     "id",
     "last_no"
+  ],
+  "unapplied_collections": [
+    "amount",
+    "applied_at",
+    "applied_by",
+    "applied_payment_ids",
+    "bank",
+    "checked_at",
+    "checked_by",
+    "created_at",
+    "deal_id",
+    "entered_by",
+    "entered_username",
+    "id",
+    "method",
+    "note",
+    "received_date",
+    "ref_no",
+    "return_reason",
+    "returned_at",
+    "returned_by",
+    "status"
   ]
 }
