@@ -3668,9 +3668,9 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
         </div>
       )}
 
-      {!(opexKeys.has("rent")&&opexKeys.has("utilities"))&&(
+      {!opexKeys.has("rent")&&(
         <div style={{background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:12,padding:"10px 16px",marginBottom:16,fontSize:".8rem",color:"#475569",lineHeight:1.5}}>
-          🏢 {[!opexKeys.has("rent")&&"Rent",!opexKeys.has("utilities")&&"Utilities"].filter(Boolean).join(" and ")} {opexKeys.has("rent")||opexKeys.has("utilities")?"is":"are"} not in the forecast yet: no cash-sheet row in the last 90 days is tagged for {opexKeys.has("rent")||opexKeys.has("utilities")?"it":"them"}. Tag the payment's row on the Cash Position with 🔗 → “No bill: Rent” or “No bill: Utilities” and it is forecast every month from then on.
+          🏢 Rent is not in the forecast: no cash-sheet payment or cheque in the last 90 days is typed “Rent” or worded “Rental payment” / “Office rent”. Set the Type of the rent payment's row on the Cash Position to “Rent” and it is forecast every month from then on.
         </div>
       )}
       {commit.stale.n>0&&(
