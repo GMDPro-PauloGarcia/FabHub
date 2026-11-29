@@ -15,8 +15,8 @@
 -- App mirror: toSbBilling / toSbPayment / logBillingPayment round to 2 decimals
 -- (src/App.jsx). Keep them in sync.
 --
--- Note: rounding a payment's amount clears its Manager check
--- (trg_billing_payments_check_guard) if it had one; these 15 predate the check.
+-- The one-off rounding of payments runs with fabhub.collection_check = 'on', so
+-- trg_billing_payments_check_guard keeps any Manager check stamp on them.
 
 create table if not exists public.billing_money_round_backup_20261126 as
   select 'billing_milestones'::text as tbl, id, amount, now() as backed_up_at
@@ -28,7 +28,11 @@ alter table public.billing_money_round_backup_20261126 enable row level security
 revoke all on public.billing_money_round_backup_20261126 from public, anon, authenticated;
 
 update public.billing_milestones set amount = round(amount, 2) where amount <> round(amount, 2);
+-- Keep any Manager check stamp: rounding a payment by a fraction of a centavo is
+-- not a change trg_billing_payments_check_guard should clear (audit 2026-11-29).
+select set_config('fabhub.collection_check', 'on', true);
 update public.billing_payments   set amount = round(amount, 2) where amount <> round(amount, 2);
+select set_config('fabhub.collection_check', '', true);
 
 create or replace function public.billing_round_amount()
 returns trigger
