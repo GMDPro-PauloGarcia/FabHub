@@ -131,7 +131,9 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
 
   // Bulk: only approved open bills can be picked; a pick that has since been
   // paid elsewhere simply drops out.
-  const canPick=p=>canPay&&!showPaid&&approved(p)&&isOpen(p);
+  // Subcontractor bills are paid one at a time through the full form, which holds
+  // retention, so they can't be ticked here.
+  const canPick=p=>canPay&&!showPaid&&approved(p)&&isOpen(p)&&sourceOf(p)!=="WO";
   const picked=openAll.filter(p=>sel.has(p.id)&&approved(p));
   const pickedTotal=picked.reduce((s,p)=>s+balanceOf(p),0);
   const shown=rows.slice(0,limit);
