@@ -2297,20 +2297,67 @@ export const PAYROLL_STREAMS = [
   { key:"projectBased", tag:"Payroll – project-based", label:"Project-based payroll", re:/project[\s-]*based\s+payroll/i, when:"weekly" },
 ];
 // Monthly OPEX paid from the cash sheet, learned the same way (Paulo, 2026-11-27:
-// "add rent and OPEX"). On 2026-11-27 the sheet's last 3 months held no office
-// rent, electricity or internet row and FabHub held no bill for them, so rent and
-// utilities are tag-only (the words "rent" / "water" / "electrical" there were
-// truck rental, a water refilling station and site electricians). Government
-// remittances are worded consistently ("SSS CONTRIBUTION OCTOBER 2026", "SSS
-// LOAN …", "PHILHEALTH CONTRIBUTION …", "PAGIBIG CONTRIBUTION / LOAN …"), about
-// PHP 370K a month; "SSS SICKNESS" (a benefit) is not a remittance.
+// "add rent and OPEX"). Government remittances are worded consistently ("SSS
+// CONTRIBUTION OCTOBER 2026", "PHILHEALTH CONTRIBUTION …", "PAGIBIG CONTRIBUTION
+// / LOAN …"); "SSS SICKNESS" (a benefit) is not a remittance. Rent and the
+// utilities are paid by BDO cheque, kept in the sheet's floating checks
+// (2026-11-29: "RENTAL PAYMENT (… 16, 2026)" PHP 110,000 monthly, Meralco,
+// Manila Water, Globe bill plans), so cheques count too (chequeEvents) and the
+// vendor may be in the payee or the particulars. "GENSET / TRUCK RENTAL" and
+// "PURIFIED WATER" don't match.
 export const OPEX_STREAMS = [
   { key:"sss",        tag:"Gov't – SSS",        label:"SSS remittance",        re:/\bsss\s+(contribution|loan)/i,       when:"monthly" },
   { key:"philhealth", tag:"Gov't – PhilHealth", label:"PhilHealth remittance", re:/phil\s*health\s+contribution/i,      when:"monthly" },
   { key:"pagibig",    tag:"Gov't – Pag-IBIG",   label:"Pag-IBIG remittance",   re:/pag-?\s*ibig\s+(contribution|loan)/i, when:"monthly" },
-  { key:"rent",       tag:"Rent",               label:"Rent",                  re:null,                                  when:"monthly" },
-  { key:"utilities",  tag:"Utilities",          label:"Utilities",             re:null,                                  when:"monthly" },
+  { key:"rent",       tag:"Rent",               label:"Rent",                  re:/\brental\s+payment\b|\boffice\s+rent\b/i, when:"monthly" },
+  { key:"power",      tag:"Utilities – electricity", label:"Electricity (Meralco)", re:/\bmeralco\b/i,                 when:"monthly" },
+  { key:"water",      tag:"Utilities – water",  label:"Water",                 re:/\bmanila\s+water\b|\bmaynilad\b/i, when:"monthly" },
+  { key:"telecom",    tag:"Utilities – phone / internet", label:"Phone / internet", re:/\bglobe\b|\bpldt\b|\bconverge\b/i, when:"monthly" },
 ];
+// Older rows tagged plain "Utilities" (before the split) count as electricity.
+const _streamTagAlias = { "Utilities": "Utilities – electricity" };
+
+// ── Cheques: one list (cash sheet item 3, 2026-11-29) ──
+// A cheque sits in the Daily Cash Position's floatingChecks and is carried from
+// day to day until it clears, so the same cheque is on many sheets. One event
+// per cheque: keyed by bank + cheque no. (a re-entered cheque with a new id is
+// the same cheque), else by id; dated on the first sheet it appears on; its tag
+// (noBill / payableIds / billPending) taken from any copy that has one.
+const _chkNo = v => String(v == null ? "" : v).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+export const chequeKey = r => {
+  const no = _chkNo(r && r.checkNo);
+  if (no) return `${String((r && r.bank) || "").toLowerCase()}|${no}`;
+  return r && r.id ? `id|${r.id}` : null;
+};
+const _hasTag = r => !!(r && ((Array.isArray(r.payableIds) && r.payableIds.length) || r.payableId || String(r.noBill || "").trim() || r.billPending));
+export const chequeEvents = (cashPositions = {}) => {
+  const m = new Map();
+  Object.entries(cashPositions || {}).forEach(([date, pos]) => {
+    const d = String((pos && pos.date) || date).slice(0, 10);
+    ((pos && pos.floatingChecks) || []).forEach(r => {
+      if (!r) return;
+      const amt = Math.round((Number(String(r.amount == null ? 0 : r.amount).replace(/,/g, "")) || 0) * 100) / 100;
+      if (!(amt > 0)) return;
+      const k = chequeKey(r);
+      if (!k) return;
+      const e = m.get(k);
+      if (!e) { m.set(k, { key: k, date: d, lastDate: d, first: r, last: r, amount: amt, clearedDate: r.cleared ? (r.clearedDate || d) : null, tagRow: _hasTag(r) ? r : null, tagDate: _hasTag(r) ? d : null }); return; }
+      if (d < e.date) { e.date = d; e.first = r; e.amount = amt; }
+      if (d > e.lastDate) { e.lastDate = d; e.last = r; }
+      if (r.cleared && (!e.clearedDate || (r.clearedDate || d) < e.clearedDate)) e.clearedDate = r.clearedDate || d;
+      if (_hasTag(r) && (!e.tagRow || d > e.tagDate)) { e.tagRow = r; e.tagDate = d; }
+    });
+  });
+  return [...m.values()].map(e => {
+    const t = e.tagRow || {};
+    return { key: e.key, date: e.date, lastDate: e.lastDate, clearedDate: e.clearedDate, amount: e.amount,
+      id: e.first.id || null, bank: e.last.bank || e.first.bank || "", checkNo: e.last.checkNo || e.first.checkNo || "",
+      payee: String(e.last.payee ?? "").trim() || String(e.first.payee ?? "").trim(),
+      particulars: String(e.last.particulars ?? "").trim() || String(e.first.particulars ?? "").trim(),
+      payableIds: Array.isArray(t.payableIds) ? t.payableIds.filter(Boolean) : (t.payableId ? [t.payableId] : []),
+      noBill: String(t.noBill || ""), billPending: !!t.billPending };
+  });
+};
 const _allStreams = () => [...PAYROLL_STREAMS, ...OPEX_STREAMS];
 const _ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const _dt = iso => new Date(String(iso).slice(0,10)+"T00:00:00");
@@ -2318,16 +2365,21 @@ const _dt = iso => new Date(String(iso).slice(0,10)+"T00:00:00");
 // (a payroll is sometimes split over two days or two banks).
 export const payrollEvents = (cashPositions, stream) => {
   const rows = [];
+  const take = (r, date) => {
+    // The row's Type tag decides when it names a stream; otherwise the wording
+    // of the particulars and the payee.
+    const nb = _streamTagAlias[String(r.noBill || "")] || String(r.noBill || "");
+    const text = `${r.payee || ""} ${r.particulars || ""}`;
+    if (_allStreams().some(x => x.tag === nb) ? nb !== stream.tag : !(stream.re && stream.re.test(text))) return;
+    const amt = Number(String(r.amount == null ? 0 : r.amount).replace(/,/g, "")) || 0;
+    if (amt > 0) rows.push({ date, amt });
+  };
   Object.values(cashPositions || {}).forEach(p => {
     if (!p || !p.date) return;
-    (p.disbursements?.manual || []).forEach(r => {
-      // The 🔗 tag decides when a row has a stream tag; otherwise the wording.
-      const nb = String(r.noBill || "");
-      if (_allStreams().some(x => x.tag === nb) ? nb !== stream.tag : !(stream.re && stream.re.test(String(r.particulars || "")))) return;
-      const amt = Number(String(r.amount == null ? 0 : r.amount).replace(/,/g, "")) || 0;
-      if (amt > 0) rows.push({ date: String(p.date).slice(0,10), amt });
-    });
+    (p.disbursements?.manual || []).forEach(r => take(r, String(p.date).slice(0,10)));
   });
+  // Cheques count once each, on the day they were issued.
+  chequeEvents(cashPositions).forEach(c => take(c, c.date));
   rows.sort((a, b) => a.date.localeCompare(b.date));
   const gap = stream.when === "weekly" ? 3 : 5, ev = [];
   rows.forEach(r => {
