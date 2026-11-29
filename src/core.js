@@ -2052,6 +2052,26 @@ export const SUPPLIER_DOCS_GOLIVE="2026-11-09T00:00:00+08:00";
 export const termsDays=t=>{const m=String(t||"").match(/(\d+)/);return m?Number(m[1]):0;};
 export const apVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8);
 const addDaysYmd=(ymd,n)=>{const d=new Date(ymd+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+// purchase_requests.delivery_history is jsonb, but older app saves stored it as a
+// JSON *string*, and receiving RPCs that append to such a row produce an array
+// whose first element is that string. Flatten all shapes to receipt objects.
+export const parseDeliveryHistory=h=>{
+  const out=[];
+  const walk=(v,depth)=>{
+    if(v==null||depth>3) return;
+    if(typeof v==="string"){const t=v.trim();if(t.startsWith("[")||t.startsWith("{")){try{walk(JSON.parse(t),depth+1);}catch(e){}}return;}
+    if(Array.isArray(v)){v.forEach(x=>walk(x,depth+1));return;}
+    if(typeof v==="object") out.push(v);
+  };
+  walk(h,0);
+  return out;
+};
+// A receipt that counts as the Delivery Receipt for the supplier-docs gate:
+// something received, with a DR no., a signed-DR photo or a receiving route
+// (Warehouse board / Site Receiving). Mirrors po_receipt_on_file() in
+// migration 20261129010000_supplier_docs_receipts_and_uploads.sql.
+export const isProvenReceipt=e=>!!e&&((Number(e.qty)||0)>0||(Number(e.total)||0)>0)
+  &&(String(e.drNo||"").trim()!==""||String(e.photo||"").trim()!==""||["warehouse","site"].includes(String(e.via||"")));
 export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   if(!p) return {applies:false,ok:true,missing:[],items:[]};
   const created=p.created_at||p.createdAt||"";
@@ -2063,6 +2083,8 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   const poOk=poLines.some(x=>["PO Issued","Partially Delivered","Delivered"].includes(x.status));
   const dr=po?drs.filter(d=>d.poNumber===po&&String(d.drNo||"").trim()&&String(d.receivedBy||"").trim())
     .sort((a,b)=>String(b.drDate||"").localeCompare(String(a.drDate||"")))[0]:null;
+  const rcpt=!dr&&po?poLines.flatMap(x=>parseDeliveryHistory(x.deliveryHistory).filter(isProvenReceipt).map(e=>({...e,line:x})))
+    .sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")))[0]:null;
   const supTin=suppliers.find(s=>apVendorKey(s.companyName||s.company_name)===apVendorKey(p.vendor)&&String(s.tinNo||s.tin_no||"").trim());
   const tin=String(p.tin||"").trim()||String(supTin?.tinNo||supTin?.tin_no||"").trim();
   const terms=(poLines.find(x=>String(x.paymentTerms||x.payment_terms||"").trim())||{});
@@ -2070,13 +2092,13 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   const dueDate=p.dueDate||(p.invoiceDate?addDaysYmd(p.invoiceDate,termsDays(termsLabel)):"");
   const items=[
     {key:"po",     label:"Approved PO",            ok:poOk,                              detail:po?`${po}${poLines[0]?` · ${poLines[0].status}`:" · not found"}`:"No PO on this bill"},
-    {key:"dr",     label:"Delivery Receipt",       ok:!!dr,                              detail:dr?`${dr.drNo} · received by ${dr.receivedBy}`:"Warehouse hasn't logged a DR for this PO"},
+    {key:"dr",     label:"Delivery Receipt",       ok:!!dr||!!rcpt,                      detail:dr?`${dr.drNo} · received by ${dr.receivedBy}`:rcpt?`${String(rcpt.drNo||"").trim()?`DR ${rcpt.drNo}`:"Received"} ${rcpt.date||""}${rcpt.via?` · ${rcpt.via==="site"?"Site Receiving":"Warehouse"}`:""}${rcpt.recordedBy?` · ${rcpt.recordedBy}`:""}`:"Nobody has received this PO yet (Site Receiving or the Warehouse board)"},
     {key:"invno",  label:"Invoice no.",            ok:!!String(p.invoiceNumber||"").trim(), detail:p.invoiceNumber||"—"},
     {key:"invdate",label:"Invoice date",           ok:!!p.invoiceDate,                   detail:p.invoiceDate||"—"},
     {key:"invdoc", label:"Invoice copy",           ok:!!String(p.invoice_doc_path||"").trim(), detail:p.invoice_doc_path?"Uploaded":"Not uploaded"},
     {key:"tin",    label:"Supplier TIN",           ok:!!tin,                             detail:tin||"Not on the bill or the supplier master"},
   ];
-  const labelFor={po:"Approved PO",dr:"Delivery Receipt (logged by Warehouse)",invno:"Invoice no.",invdate:"Invoice date",invdoc:"Invoice copy",tin:"Supplier TIN"};
+  const labelFor={po:"Approved PO",dr:"Delivery Receipt (PO received)",invno:"Invoice no.",invdate:"Invoice date",invdoc:"Invoice copy",tin:"Supplier TIN"};
   const missing=items.filter(i=>!i.ok).map(i=>labelFor[i.key]);
   return {applies,overridden,ok:missing.length===0,missing,items,dueDate,terms:termsLabel,tin};
 };
