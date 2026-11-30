@@ -10137,7 +10137,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const canApprovePayables=isBillApprover(session?.username)
     || PAYABLE_APPROVAL_GRANTEES.includes((session?.username||"").toLowerCase());
   const payApproved=p=>((p?.approvalStatus)||"Approved")==="Approved"; // legacy rows (no field) treated as approved
-  const enteredByMe=p=>{const nm=v=>String(v||"").trim().toLowerCase();const c=nm(p?.createdBy);return !!c&&(c===nm(session?.name)||c===nm(session?.username));};
+  // "Entered" = created it by hand, or last set its amount / supplier / invoice no.
+  // A bill the app raised when a PO was issued (autoFromPo, kept by the server)
+  // isn't entered by the PO approver. Mirrors enforce_payable_approval(),
+  // migration 20261130030000.
+  const enteredByMe=p=>{const nm=v=>String(v||"").trim().toLowerCase();const me=[nm(session?.name),nm(session?.username)].filter(Boolean);const is=v=>!!nm(v)&&me.includes(nm(v));return (!p?.autoFromPo&&is(p?.createdBy))||is(p?.billEnteredBy);};
   // Approve / reject on the server first, sending only the decision plus the
   // amount and supplier the approver is looking at. The database refuses the
   // approval if the bill changed since this device loaded it, stamps who and
@@ -10157,7 +10161,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(!canApprovePayables){toastEmit("Only a Manager or the Finance Manager can approve a payable.","error");return;}
     // No self-approval, for anyone (the database refuses it too).
     if(enteredByMe(p)){
-      toastEmit("You entered this bill — another Manager must approve it.","error",7000);return;
+      toastEmit("You entered this bill or its amount / supplier / invoice no. — another approver (Paolo Gomez, Mar or Paulo) approves it.","error",7000);return;
     }
     if(payIsSubcon(p)&&!subconCertified(p)){
       // Not certified: approvable only as the WO's down payment, counting the
