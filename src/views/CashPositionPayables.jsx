@@ -208,7 +208,7 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
         </td>
         <td style={{padding:"8px 10px",verticalAlign:"top",textAlign:"right"}}>
           {showPaid?(canPay&&btn("Undo",()=>undo(p),"#64748b"))
-            :!approved(p)?(canApprove&&p.approvalStatus!=="Rejected"&&(enteredByMe(p)?<span style={{fontSize:".68rem",color:"#94a3b8"}} title="Another Manager approves bills you entered">You entered this</span>:btn("Approve",()=>onApprove(p.id),"#d97706")))
+            :!approved(p)?(canApprove&&p.approvalStatus!=="Rejected"&&(enteredByMe(p)?<span style={{fontSize:".68rem",color:"#94a3b8"}} title="You entered this bill or its amount / supplier / invoice no., so Paolo Gomez, Mar or Paulo approves it">You entered this</span>:btn("Approve",()=>onApprove(p.id),"#d97706")))
             :(canPay&&btn("Mark paid",()=>(onPayFull&&sourceOf(p)==="WO")?onPayFull(p):startPay(p),"#059669"))}
           {/* Bill tools (moved from the AP Log, 2026-11-15): edit, release retention, delete. */}
           {(onEdit||onDelete||(onReleaseRetention&&canReleaseRetention(p)))&&(

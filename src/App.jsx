@@ -5751,7 +5751,7 @@ export default function App(){
   const INSERT_ROLES={
     deals:["Manager","Sales","SalesOpsAdmin"],
     job_orders:["Manager","ProjectMover"],
-    purchase_requests:["Manager","Procurement"], // orders: Procurement only (migration 20261111100000)
+    purchase_requests:["Manager","Procurement","ProcurementManager","QS"], // orders: Procurement + QS (migrations 20261111100000, 20261130020000)
     material_requests:["Manager","Sales","Procurement","SalesOpsAdmin"],
     budget_requests:["Manager","Sales","Procurement","SalesOpsAdmin"],
     subcon_work_orders:["Manager","Procurement"],
@@ -10144,38 +10144,78 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const canApprovePayables=isBillApprover(session?.username)
     || PAYABLE_APPROVAL_GRANTEES.includes((session?.username||"").toLowerCase());
   const payApproved=p=>((p?.approvalStatus)||"Approved")==="Approved"; // legacy rows (no field) treated as approved
-  const enteredByMe=p=>{const nm=v=>String(v||"").trim().toLowerCase();const c=nm(p?.createdBy);return !!c&&(c===nm(session?.name)||c===nm(session?.username));};
+  // "Entered" = created it by hand, or last set its amount / supplier / invoice no.
+  // A bill the app raised when a PO was issued (autoFromPo, kept by the server)
+  // isn't entered by the PO approver. Mirrors enforce_payable_approval(),
+  // migration 20261130030000.
+  const enteredByMe=p=>{const nm=v=>String(v||"").trim().toLowerCase();const me=[nm(session?.name),nm(session?.username)].filter(Boolean);const is=v=>!!nm(v)&&me.includes(nm(v));return (!p?.autoFromPo&&is(p?.createdBy))||is(p?.billEnteredBy);};
   // Approve / reject on the server first, sending only the decision plus the
   // amount and supplier the approver is looking at. The database refuses the
   // approval if the bill changed since this device loaded it, stamps who and
   // when, and refuses self-approval (migration 20261105042430).
-  const setPayableDecision=async(p,decision,notes)=>{
+  // opts.errs: collect the error instead of a dialog per bill (bulk approve).
+  const setPayableDecision=async(p,decision,notes,opts={})=>{
     if(!isSupabaseReady()){toastEmit("No server connection: approvals are made online only. Try again when you're back online.","error",8000);return false;}
     const patch={approval_status:decision,amount:Math.round((Number(p.amount)||0)*100)/100,vendor:p.vendor||""};
     if(notes!=null) patch.notes=notes;
     const{data,error}=await supabase.from("payables").update(patch).eq("id",p.id).select("approval_status,approved_by,approved_at,amount,vendor,notes").maybeSingle();
-    if(error||!data){await uiAlert({title:decision==="Approved"?"Not approved":"Not rejected",message:error?.message||"The bill wasn't found on the server. Refresh and try again."});return false;}
+    if(error||!data){
+      const msg=error?.message||"The bill wasn't found on the server. Refresh and try again.";
+      if(opts.errs){opts.errs.push(`${p.apNumber||p.vendor||"Bill"}: ${msg}`);return false;}
+      await uiAlert({title:decision==="Approved"?"Not approved":"Not rejected",message:msg});return false;}
     upPayables(ps=>ps.map(x=>x.id===p.id?{...x,approvalStatus:data.approval_status,approvedBy:data.approved_by||"",approvedAt:data.approved_at,notes:data.notes??x.notes}:x));
-    if(data.approval_status!==decision){toastEmit(`The server kept this bill as ${data.approval_status}.`,"warning",8000);return false;}
+    if(data.approval_status!==decision){
+      if(opts.errs){opts.errs.push(`${p.apNumber||p.vendor||"Bill"}: the server kept it as ${data.approval_status}`);return false;}
+      toastEmit(`The server kept this bill as ${data.approval_status}.`,"warning",8000);return false;}
     return true;
   };
-  const approvePayable=async(id)=>{
-    const p=payables.find(x=>x.id===id); if(!p) return;
-    if(!canApprovePayables){toastEmit("Only a Manager or the Finance Manager can approve a payable.","error");return;}
+  // Why I can't approve this bill now (null = I can). One rule for Approve in
+  // Bills and the bulk approve on Purchasing; the database checks it again.
+  // batchWo: amount already approved earlier in the same bulk run on that WO.
+  const payableApproveBlock=(p,batchWo=0)=>{
+    if(!canApprovePayables) return "Only Paolo Gomez, Mar or Paulo approve bills.";
+    if(payApproved(p)) return "Already approved.";
     // No self-approval, for anyone (the database refuses it too).
-    if(enteredByMe(p)){
-      toastEmit("You entered this bill — another Manager must approve it.","error",7000);return;
-    }
+    if(enteredByMe(p)) return "You entered this bill or its amount / supplier / invoice no.: another approver (Paolo Gomez, Mar or Paulo) approves it.";
     if(payIsSubcon(p)&&!subconCertified(p)){
       // Not certified: approvable only as the WO's down payment, counting the
       // WO's bills already approved (payables_subcon_cert_guard).
       const wo=(swos||[]).find(w=>w.woNumber&&w.woNumber===p.poNumber);
       const dp=subconDpAllowPct(wo), contract=Number(wo?.contractAmount)||0;
-      const approved=payables.filter(b=>b.id!==p.id&&payIsSubcon(b)&&b.poNumber===p.poNumber&&b.approvalStatus==="Approved"&&!["Cancelled","Void"].includes(b.status)).reduce((t,b)=>t+(Number(b.amount)||0),0);
-      if(!(dp>0&&contract>0&&approved+(Number(p.amount)||0)<=dp/100*contract+1)){
-        toastEmit(`${p.vendor||"This subcontractor"}${p.apNumber?` (${p.apNumber})`:""} isn't certified by the project PM or Operations yet${dp>0?` and is beyond the WO's ${dp}% down payment (₱${(dp/100*contract).toLocaleString("en-PH")})`:wo&&Number(wo.dpPct)>0?` and its Work Order isn't issued yet, so the down payment can't be used`:""} — no approval until they certify the work done.`,"error",9000);return;
-      }
+      const approved=batchWo+payables.filter(b=>b.id!==p.id&&payIsSubcon(b)&&b.poNumber===p.poNumber&&b.approvalStatus==="Approved"&&!["Cancelled","Void"].includes(b.status)).reduce((t,b)=>t+(Number(b.amount)||0),0);
+      if(!(dp>0&&contract>0&&approved+(Number(p.amount)||0)<=dp/100*contract+1))
+        return `Not certified by the project PM or Operations yet${dp>0?` and beyond the WO's ${dp}% down payment (₱${(dp/100*contract).toLocaleString("en-PH")})`:wo&&Number(wo.dpPct)>0?`, and its Work Order isn't issued, so the down payment can't be used`:""}.`;
     }
+    return null;
+  };
+  // Bulk approve (Purchasing › a supplier's "Bills to approve", 2026-11-30): the
+  // same checks per bill, one confirmation with the total, then one server update
+  // per bill. Bills that fail a check are skipped and listed.
+  const approvePayables=async(list)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection: approvals are made online only.","error",8000);return false;}
+    const byWo=new Map(), go=[], skip=[];
+    for(const b of list){
+      const p=payables.find(x=>x.id===b.id); if(!p) continue;
+      const why=payableApproveBlock(p,byWo.get(p.poNumber)||0);
+      if(why){skip.push(`${p.apNumber||p.vendor}: ${why}`);continue;}
+      go.push(p);
+      if(payIsSubcon(p)) byWo.set(p.poNumber,(byWo.get(p.poNumber)||0)+(Number(p.amount)||0));
+    }
+    if(!go.length){await uiAlert({title:"Nothing approved",message:skip.join("\n")||"No bill selected."});return false;}
+    const total=go.reduce((s,p)=>s+(Number(p.amount)||0),0);
+    const vendors=[...new Set(go.map(p=>p.vendor||"—"))];
+    if(!(await uiConfirm({title:`Approve ${go.length} bill${go.length===1?"":"s"}?`,confirmLabel:"Approve",
+      message:`${vendors.join(", ")}: ₱${total.toLocaleString("en-PH",{minimumFractionDigits:2})} in total. This clears them for payment.\n\n${go.map(p=>`${p.apNumber||"(no AP no.)"}${p.poNumber?` · ${p.poNumber}`:""} · ₱${(Number(p.amount)||0).toLocaleString("en-PH",{minimumFractionDigits:2})}`).join("\n")}${skip.length?`\n\nSkipped ${skip.length}:\n${skip.join("\n")}`:""}`}))) return false;
+    const errs=[];let ok=0;
+    for(const p of go) if(await setPayableDecision(p,"Approved",null,{errs})) ok++;
+    if(ok) toastEmit(`✅ Approved ${ok} bill${ok===1?"":"s"}: cleared for payment.`,"success");
+    if(errs.length) await uiAlert({title:`${errs.length} not approved`,message:errs.join("\n")});
+    return ok>0;
+  };
+  const approvePayable=async(id)=>{
+    const p=payables.find(x=>x.id===id); if(!p) return;
+    const why=payableApproveBlock(p);
+    if(why){toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}`,"error",9000);return;}
     if(!(await uiConfirm(`Approve ${p.vendor||"this payable"}${p.apNumber?` (${p.apNumber})`:""} for ₱${Number(p.amount||0).toLocaleString("en-PH",{minimumFractionDigits:2})}? This clears it for payment.`))) return;
     if(!(await setPayableDecision(p,"Approved"))) return;
     toastEmit(`✅ Approved — ${p.vendor||"payable"} is now cleared for payment.`,"success");
@@ -10412,6 +10452,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const canRaiseOrders=canRaiseOrder(role);
   const purchasingPage=()=>(
     <PurchasingHub prs={prs} swos={swos} payables={payables} payPays={payPays} deals={deals} exps={exps} role={role} today={today}
+      canApproveBills={canApprovePayables}
+      onApproveBills={canApprovePayables?approvePayables:null} approveBlock={b=>payableApproveBlock(b)}
       onNewPO={canRaiseOrders?sup=>{setPoDraft({supplier:sup||"",lines:[]});setPage("procurement");}:null}
       onNewWO={canRaiseOrders?sub=>{setWoDraft({subcontractor:sub||""});setPage("subconwo");}:null}
       onGo={id=>{if(id==="bills"){setPage("finance");setFinTab(billsTab);}else setPage(id);}}
@@ -10640,7 +10682,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     QS:[
       {group:"Overview", items:[{id:"home",l:"Dashboard"}]},
       {group:"Sales",    items:[{id:"pipeline",l:"Sales Pipeline"},{id:"boq",l:"BOQ"}]},
-      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"}]},
+      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Order Materials"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"}]},
       {group:"Operations", items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"}]},
     ],
     Operations:[
@@ -19376,7 +19418,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // ── Unified Purchase Orders view (Aerwin-style) — Materials POs + Subcontractor
   // WOs in one clean list. Read/launch only: creation stays in the Procurement
   // and Work Order modules so each keeps its own form + features. ──────────────
-  // Cost Control (QS) sees it view-only (2026-11-12): no create, verify, pay or
+  // Cost Control (QS) sees it view-only (2026-11-12) apart from "+ Material PO"
+  // (QS raise the first material orders, 2026-11-30): no verify, pay or
   // open buttons. The database already lets QS read PO lines, WOs and bills and
   // write none of them; creating and approving stay where they are.
   if(page==="purchaseorders"&&(role==="Finance"||role==="Manager"||role==="FinanceAssistant"||role==="Accounting"||role==="QS")) return(
@@ -19431,6 +19474,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 <div style={{fontWeight:700,color:ERP.navy,fontSize:16}}>Purchase Orders</div>
                 <div style={{fontSize:12.5,color:ERP.muted,marginTop:2,maxWidth:620}}><strong>Materials POs</strong> are verified by Warehouse and billed in full. <strong>Subcontractor Work Orders</strong> are verified by Operations based on % of project completion — only the verified % reaches Accounts Payable.</div>
               </div>
+              {poViewOnly&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                <button onClick={()=>setPage("procurement")} style={{background:ERP.navy,border:"none",borderRadius:7,padding:"9px 16px",fontFamily:"inherit",fontSize:13,color:"#fff",cursor:"pointer",fontWeight:600}}>+ Material PO</button>
+              </div>}
               {!poViewOnly&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 <button onClick={()=>setPage("procurement")} style={{background:ERP.navy,border:"none",borderRadius:7,padding:"9px 16px",fontFamily:"inherit",fontSize:13,color:"#fff",cursor:"pointer",fontWeight:600}}>+ Material PO</button>
                 <button onClick={()=>setPage("subconwo")} style={{background:ERP.gold,border:"none",borderRadius:7,padding:"9px 16px",fontFamily:"inherit",fontSize:13,color:ERP.navy,cursor:"pointer",fontWeight:600}}>+ Work Order</button>
@@ -24896,7 +24942,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                 {PO_TERMS.map(t=><option key={t} value={t}>{t}</option>)}
               </Sel>
             </Fld>
-            <Fld label="Requested By"><Inp value={editForm.requestedBy} onChange={e=>ef("requestedBy",e.target.value)}/></Fld>
+            <Fld label="Requested By"><Inp value={editForm.requestedBy} disabled={role==="QS"} onChange={e=>ef("requestedBy",e.target.value)}/></Fld>
             {["PO Issued","Approved"].includes(editForm.status)&&(
               <Fld label="Expected Delivery Date"><Inp type="date" value={editForm.deliveryDate} onChange={e=>ef("deliveryDate",e.target.value)}/></Fld>
             )}
@@ -25369,7 +25415,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                   <div><span style={{fontSize:".62rem",background:STATUS_CLR[status]+"22",color:STATUS_CLR[status],border:`1px solid ${STATUS_CLR[status]}44`,borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>{status}</span></div>
                   <div style={{display:"flex",gap:5,justifyContent:"flex-end"}}>
                     <button aria-label={`Print PO ${poNo}`} title="Print PO" onClick={e=>{e.stopPropagation();printPO(poNo,supplier);}} style={{background:"#eff6ff",border:"none",borderRadius:6,padding:"3px 8px",fontSize:".68rem",color:"#1e40af",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>🖨</button>
-                    {(role==="Manager"||isProcurementRole(role))&&<button aria-label={`Edit PO ${poNo}`} title="Edit PO" onClick={e=>{e.stopPropagation();openEditPO(poNo,items);}} style={{background:"#f0fdf4",border:"none",borderRadius:6,padding:"3px 8px",fontSize:".68rem",color:"#059669",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>✏</button>}
+                    {canRaiseOrder(role)&&<button aria-label={`Edit PO ${poNo}`} title="Edit PO" onClick={e=>{e.stopPropagation();openEditPO(poNo,items);}} style={{background:"#f0fdf4",border:"none",borderRadius:6,padding:"3px 8px",fontSize:".68rem",color:"#059669",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>✏</button>}
                     {(role==="Manager"||isProcurementRole(role))&&<button aria-label={`Delete PO ${poNo}`} title="Delete PO" onClick={async e=>{e.stopPropagation();
                       // Policy v2.0: a PO that has already raised an Accounts Payable
                       // entry can't be deleted silently — deleting the PR leaves the
