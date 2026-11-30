@@ -1484,9 +1484,13 @@ const _paidOrWaived = d => !!(d && (d.dpWaivedAt || Number(d.amountPaid) > 0));
 export const dealDpClear = (deal, deals = []) => {
   if (!deal) return true;
   if (/^GMD Production/i.test(deal.client || "")) return true;
-  if (_paidOrWaived(deal) || clientOnCreditTerms(deal.client)) return true;
+  // Credit terms clear the rule only on an awarded deal (Paulo, 2026-11-30: "credit
+  // term clients must have an awarded deal"). Mirrors deal_dp_clear(), migration
+  // 20261130010000_procurement_rules.sql.
+  const termsOk = c => clientOnCreditTerms(c) && dealDpAwarded(deal, deals);
+  if (_paidOrWaived(deal) || termsOk(deal.client)) return true;
   const parent = deal.parentDealId && deals.find(d => d.id === deal.parentDealId);
-  if (parent && (_paidOrWaived(parent) || clientOnCreditTerms(parent.client)
+  if (parent && (_paidOrWaived(parent) || termsOk(parent.client)
       || (parent.standbyPO && deals.some(s => s.parentDealId === parent.id && _paidOrWaived(s))))) return true;
   return !!deal.standbyPO && deals.some(c => c.parentDealId === deal.id && _paidOrWaived(c));
 };
@@ -2040,7 +2044,11 @@ export const isSubconPayable=p=>!!p&&(p.category==="Subcontractor"||SUBCON_ACCOU
 // before any PM certification, but only once the WO is issued. Keep in sync
 // with subcon_dp_allow_pct() and the "(\d+)% start|down|dp…" backfill there.
 export const SUBCON_DP_STATUSES=["Issued","In Progress","Completed"];
-export const SUBCON_DP_MAX_NON_MANAGER=50;
+// Advance to a subcontractor (WO down payment): at most 30% for everyone (Paulo,
+// 2026-11-30; was 50% for non-Managers, any % for a Manager). Mirrors
+// swo_dp_pct_guard(), migration 20261130010000_procurement_rules.sql.
+export const SUBCON_DP_MAX_NON_MANAGER=30;
+export const SUBCON_DP_MAX=30;
 // "upon" counts only when it's about starting ("50% upon signing"), never
 // "100% upon completion / delivery", which would let the whole contract be paid
 // before any PM certification.
@@ -2113,10 +2121,32 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   const missing=items.filter(i=>!i.ok).map(i=>labelFor[i.key]);
   return {applies,overridden,ok:missing.length===0,missing,items,dueDate,terms:termsLabel,tin};
 };
+// Who approves supplier bills (Paulo, 2026-11-30): Paolo Gomez, Mar or Paulo,
+// never a bill they entered. Mirrors bill_approver(), migration
+// 20261130010000_procurement_rules.sql.
+export const BILL_APPROVERS=["paolo","mar","paulo"];
+export const isBillApprover=username=>BILL_APPROVERS.includes(String(username||"").trim().toLowerCase());
+// Advance to a supplier before delivery / invoice copy (Paulo, 2026-11-30): up to
+// 30% of the PO's total, across all payments on that PO. Mirrors
+// po_advance_ok() in the payment docs gate, same migration.
+export const SUPPLIER_ADVANCE_PCT=30;
+const ADVANCE_WAIVABLE=new Set(["Delivery Receipt (PO received)","Invoice copy","Invoice no.","Invoice date"]);
+export const poAdvanceRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
+  const po=String(poNo||"").trim();
+  if(!po) return 0;
+  const total=prs.filter(x=>x.poNumber===po&&x.status!=="Cancelled").reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.estimatedCost??x.estUnitCost)||0),0);
+  const billIds=new Set(payables.filter(b=>String(b.poNumber||b.poId||"").trim()===po&&!isSubconPayable(b)).map(b=>b.id));
+  const paid=payPays.filter(x=>billIds.has(x.payableId)&&x.status!=="Cancelled"&&(x.kind||"Payment")==="Payment").reduce((s,x)=>s+(Number(x.amount)||0),0);
+  return Math.max(0,Math.round((total*SUPPLIER_ADVANCE_PCT/100-paid)*100)/100);
+};
 // Why a supplier payment dated payDate would be refused (null = allowed).
-export const supplierPayBlock=(p,payDate,ctx)=>{
+export const supplierPayBlock=(p,payDate,ctx,amount)=>{
   const s=supplierDocsStatus(p,ctx);
   if(!s.applies) return null;
+  // Advance: within 30% of the PO it may be paid before delivery, the supplier's
+  // invoice (no., date, copy) and the due date. The balance needs all of them.
+  const adv=amount!=null&&(Number(amount)||0)<=poAdvanceRoom(p.poNumber||p.poId,ctx)+1;
+  if(adv&&s.missing.every(m=>ADVANCE_WAIVABLE.has(m))) return null;
   if(!s.ok) return `${p.apNumber||p.vendor||"This bill"} is missing: ${s.missing.join(", ")}. A Manager can override with a reason.`;
   if(s.dueDate&&payDate&&payDate<s.dueDate) return `${p.apNumber||p.vendor||"This bill"} is not due until ${s.dueDate} (${s.terms||"invoice-date"} terms). A Manager can override with a reason.`;
   return null;
