@@ -29,6 +29,9 @@ const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["
   Finance:["approveBill","finance"],FinanceAssistant:["finance"],Accounting:["finance"],Warehouse:["warehouse"],ProjectMover:["pm"],Operations:["pm"]};
 const PH_CUTOVER=/^Closed at AP cutover/i;
 const phLineVal=l=>num(l.actUnitCost)||num(l.estUnitCost);
+// A bill waiting for a decision: not approved, not rejected (a rejected bill is
+// edited and re-submitted first), something left to pay.
+const phToApprove=b=>!["Approved","Rejected"].includes(b.approvalStatus||"Approved")&&payBalance(b)>0;
 
 export function purchasingRows({prs=[],swos=[],payables=[],deals=[]}){
   const dealById=new Map(deals.map(d=>[d.id,d]));
@@ -106,7 +109,7 @@ const PH_GAP=10, PH_MIN_W=960;
 const phVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8)||"—";
 
 export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],deals=[],exps=[],role="",today=TODAY,
-  onNewBilling=null,onPayBill=null,onGo=null,onNewPO=null,onNewWO=null,onPaySupplier=null,canApproveBills=null}){
+  onNewBilling=null,onPayBill=null,onGo=null,onNewPO=null,onNewWO=null,onPaySupplier=null,canApproveBills=null,onApproveBills=null,approveBlock=null}){
   const mob=useIsMobile();
   // Bill approvers are named people, not a role (Paulo, 2026-11-30: paolo / mar /
   // paulo, BILL_APPROVERS in core.js). App passes canApproveBills, so other
@@ -126,6 +129,9 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
   // open underneath. Finance and Procurement see the same lines.
   const[groupBy,setGroupBy]=useState("supplier");
   const[openSup,setOpenSup]=useState(()=>new Set());
+  // Bulk approve: bills ticked in a supplier's "Bills to approve" box.
+  const[selB,setSelB]=useState(()=>new Set());
+  const[approving,setApproving]=useState(false);
   const all=useMemo(()=>purchasingRows({prs,swos,payables,deals}),[prs,swos,payables,deals]);
 
   const mine=r=>!!r.owner&&myKeys.includes(r.owner);
@@ -150,7 +156,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
         nPO:g.rows.filter(r=>!r.isWO).length,nWO:g.rows.filter(r=>r.isWO).length,mine:g.rows.filter(mine).length,
         // Every bill waiting for approval, also on a PO not fully received yet (a
         // supplier advance up to 30% can be approved before delivery, 2026-11-30).
-        toApprove:g.rows.reduce((s,r)=>s+r.pendingBills,0)};
+        toApprove:g.rows.reduce((s,r)=>s+r.bills.filter(phToApprove).length,0)};
     }).sort((a,b)=>b.payNow-a.payNow||b.owed-a.owed||String(a.name).localeCompare(String(b.name)));
   })();
   const supOpen=k=>!!needle||openSup.has(k);
@@ -222,8 +228,10 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
   };
   // Bills waiting for approval: approvers jump to Supplier Bills, where approving happens.
   const approveBtn=g=>{
-    if(!onGo||!myKeys.includes("approveBill")||!g.toApprove) return null;
-    return <button onClick={e=>{e.stopPropagation();onGo("bills");}} title={`${g.toApprove} bill${g.toApprove===1?"":"s"} to approve, in Bills`}
+    if(!(onApproveBills||onGo)||!myKeys.includes("approveBill")||!g.toApprove) return null;
+    const go=e=>{e.stopPropagation();
+      if(onApproveBills) setOpenSup(s=>{const n=new Set(s);n.add(g.key);return n;}); else onGo("bills");};
+    return <button onClick={go} title={`${g.toApprove} bill${g.toApprove===1?"":"s"} to approve${onApproveBills?"":", in Bills"}`}
       style={actBtn("#ede9fe","#5b21b6","#c4b5fd")}>Approve</button>;
   };
   // "+ New PO" for a supplier, "+ New WO" for a subcontractor (both when it has both),
@@ -239,6 +247,62 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
   const cash=(v,st={})=>(
     <div style={{textAlign:"right",whiteSpace:"nowrap",...st}}>{v>0.5?phPeso(v):<span style={{color:"#cbd5e1",fontWeight:400}}>—</span>}</div>);
   const sub=(t,c)=><div style={{fontSize:".66rem",fontWeight:500,color:c||PHC.faint,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{t}</div>;
+  // "Bills to approve" in a supplier's panel (2026-11-30, Paulo: "can it be done in
+  // bulk or selected?"). Approvers tick bills and approve them together; the
+  // approval runs in App (approvePayables: same checks as Approve in Bills, one
+  // confirmation with the total, server first). A bill the viewer can't approve
+  // (entered it, subcon not certified…) shows why and can't be ticked.
+  const approveBox=g=>{
+    if(!onApproveBills||!myKeys.includes("approveBill")) return null;
+    const list=g.rows.flatMap(r=>r.bills.filter(phToApprove).map(b=>({b,r,why:approveBlock?approveBlock(b):null})));
+    if(!list.length) return null;
+    const ok=list.filter(x=>!x.why), picked=ok.filter(x=>selB.has(x.b.id));
+    const all=ok.length>0&&picked.length===ok.length;
+    const tick=(ids,on)=>setSelB(s=>{const n=new Set(s);ids.forEach(id=>on?n.add(id):n.delete(id));return n;});
+    const total=picked.reduce((s,x)=>s+num(x.b.amount),0);
+    const run=async()=>{if(!picked.length||approving)return;setApproving(true);
+      try{await onApproveBills(picked.map(x=>x.b));}finally{setApproving(false);tick(picked.map(x=>x.b.id),false);}};
+    const cb={width:18,height:18,accentColor:"#6d28d9",cursor:"pointer",flex:"0 0 auto",margin:0};
+    return(
+      <div style={{margin:mob?"8px 12px":"10px 16px 10px 36px",border:"1px solid #ddd6fe",borderRadius:10,background:"#faf8ff",overflow:"hidden"}}>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,padding:"8px 12px",borderBottom:"1px solid #ede9fe"}}>
+          <label style={{display:"flex",alignItems:"center",gap:8,fontSize:".76rem",fontWeight:700,color:"#5b21b6",cursor:ok.length?"pointer":"default"}}>
+            <input type="checkbox" checked={all} disabled={!ok.length} onChange={e=>tick(ok.map(x=>x.b.id),e.target.checked)} style={cb} aria-label="Select all bills to approve"/>
+            Bills to approve ({list.length})
+          </label>
+          {onGo&&<button onClick={()=>onGo("bills")} style={{...linkBtn,fontSize:".72rem"}}>Open in Bills</button>}
+          <button onClick={run} disabled={!picked.length||approving}
+            style={{...actBtn(picked.length?"#6d28d9":"#ede9fe",picked.length?"#fff":"#a78bfa",picked.length?"#6d28d9":"#ddd6fe"),marginLeft:"auto",cursor:picked.length&&!approving?"pointer":"default"}}>
+            {approving?"Approving…":picked.length?`Approve ${picked.length} · ${phPeso(total)}`:"Tick bills to approve"}
+          </button>
+        </div>
+        {list.map(({b,r,why})=>{
+          const on=selB.has(b.id);
+          const over=r.billed>r.ordered+1;
+          const recv=r.isWO?`${r.certPct}% certified`:`${r.recPct}% received`;
+          return(
+            <label key={b.id} style={{display:mob?"flex":"grid",flexWrap:"wrap",gridTemplateColumns:"18px minmax(0,1.3fr) minmax(0,1.6fr) minmax(0,1.2fr) 110px",gap:mob?"4px 10px":12,alignItems:"center",padding:"8px 12px",
+              borderTop:"1px solid #f3f0ff",fontSize:".74rem",fontVariantNumeric:"tabular-nums",background:on?"#f3efff":"transparent",cursor:why?"not-allowed":"pointer",opacity:why?.65:1}}>
+              <input type="checkbox" checked={on} disabled={!!why} onChange={e=>tick([b.id],e.target.checked)} style={{...cb,cursor:why?"not-allowed":"pointer"}} aria-label={`Approve ${b.apNumber||"bill"}`}/>
+              <div style={{minWidth:0}}>
+                <div style={{fontWeight:700,fontFamily:"'IBM Plex Mono',monospace"}}>{b.apNumber||"(no AP no.)"}</div>
+                <div style={{color:PHC.faint,fontSize:".68rem",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{b.invoiceNumber?`inv ${b.invoiceNumber}`:"no invoice no."}{b.invoiceDate?` · ${b.invoiceDate}`:""}</div>
+              </div>
+              <div style={{minWidth:0}}>
+                <div style={{display:"flex",gap:6,alignItems:"center"}}>{phTag(r.type)}<span style={{fontWeight:600}}>{r.no}</span></div>
+                <div title={r.project} style={{color:PHC.faint,fontSize:".68rem",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.project}</div>
+              </div>
+              <div style={{minWidth:0,fontSize:".7rem"}}>
+                <div style={{color:(r.isWO?r.certPct:r.recPct)>=100?PHC.ok:PHC.warn,fontWeight:600}}>{recv}</div>
+                {why?<div style={{color:PHC.bad}}>{why}</div>
+                  :over?<div style={{color:PHC.bad}}>Billed {phPeso(r.billed)} on a {phPeso(r.ordered)} order</div>
+                  :b.createdBy?<div style={{color:PHC.faint}}>entered by {b.createdBy}</div>:null}
+              </div>
+              <div style={{textAlign:"right",fontWeight:700,marginLeft:mob?"auto":0}}>{php2(b.amount)}</div>
+            </label>);
+        })}
+      </div>);
+  };
   const orderRow=(r,inGroup=false)=>{
           const isOpen=openKey===r.key, me=mine(r);
           const head=(
@@ -381,6 +445,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                   {raiseBtns(g)}
                   <span style={{marginLeft:"auto",fontSize:".7rem",color:PHC.faint}}>{g.rows.length} order{g.rows.length===1?"":"s"}{needle?" matching the search":""}</span>
                 </div>
+                {approveBox(g)}
                 {g.rows.map(r=>orderRow(r,true))}
               </div>}
             </div>);
