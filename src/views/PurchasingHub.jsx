@@ -256,8 +256,13 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
     if(!onApproveBills||!myKeys.includes("approveBill")) return null;
     const list=g.rows.flatMap(r=>r.bills.filter(phToApprove).map(b=>({b,r,why:approveBlock?approveBlock(b):null})));
     if(!list.length) return null;
+    // "Select all" leaves out bills on a PO not fully received (Paulo, 2026-11-30):
+    // approving one can release a supplier advance before anything arrived, so it
+    // is ticked one by one, on purpose.
+    const early=x=>!x.r.isWO&&x.r.recPct<100;
     const ok=list.filter(x=>!x.why), picked=ok.filter(x=>selB.has(x.b.id));
-    const all=ok.length>0&&picked.length===ok.length;
+    const bulk=ok.filter(x=>!early(x)), nEarly=ok.length-bulk.length;
+    const all=bulk.length>0&&bulk.every(x=>selB.has(x.b.id));
     const tick=(ids,on)=>setSelB(s=>{const n=new Set(s);ids.forEach(id=>on?n.add(id):n.delete(id));return n;});
     const total=picked.reduce((s,x)=>s+num(x.b.amount),0);
     const run=async()=>{if(!picked.length||approving)return;setApproving(true);
@@ -267,9 +272,10 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
       <div style={{margin:mob?"8px 12px":"10px 16px 10px 36px",border:"1px solid #ddd6fe",borderRadius:10,background:"#faf8ff",overflow:"hidden"}}>
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,padding:"8px 12px",borderBottom:"1px solid #ede9fe"}}>
           <label style={{display:"flex",alignItems:"center",gap:8,fontSize:".76rem",fontWeight:700,color:"#5b21b6",cursor:ok.length?"pointer":"default"}}>
-            <input type="checkbox" checked={all} disabled={!ok.length} onChange={e=>tick(ok.map(x=>x.b.id),e.target.checked)} style={cb} aria-label="Select all bills to approve"/>
+            <input type="checkbox" checked={all} disabled={!bulk.length} onChange={e=>tick(e.target.checked?bulk.map(x=>x.b.id):ok.map(x=>x.b.id),e.target.checked)} style={cb} aria-label="Select all received bills to approve"/>
             Bills to approve ({list.length})
           </label>
+          {nEarly>0&&<span style={{fontSize:".7rem",color:PHC.warn}}>{nEarly} on a PO not fully received: not in select all, tick to approve</span>}
           {onGo&&<button onClick={()=>onGo("bills")} style={{...linkBtn,fontSize:".72rem"}}>Open in Bills</button>}
           <button onClick={run} disabled={!picked.length||approving}
             style={{...actBtn(picked.length?"#6d28d9":"#ede9fe",picked.length?"#fff":"#a78bfa",picked.length?"#6d28d9":"#ddd6fe"),marginLeft:"auto",cursor:picked.length&&!approving?"pointer":"default"}}>
@@ -293,7 +299,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                 <div title={r.project} style={{color:PHC.faint,fontSize:".68rem",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.project}</div>
               </div>
               <div style={{minWidth:0,fontSize:".7rem"}}>
-                <div style={{color:(r.isWO?r.certPct:r.recPct)>=100?PHC.ok:PHC.warn,fontWeight:600}}>{recv}</div>
+                <div style={{color:(r.isWO?r.certPct:r.recPct)>=100?PHC.ok:PHC.warn,fontWeight:600}}>{recv}{!why&&early({r})?" · advance before delivery":""}</div>
                 {why?<div style={{color:PHC.bad}}>{why}</div>
                   :over?<div style={{color:PHC.bad}}>Billed {phPeso(r.billed)} on a {phPeso(r.ordered)} order</div>
                   :b.createdBy?<div style={{color:PHC.faint}}>entered by {b.createdBy}</div>:null}
