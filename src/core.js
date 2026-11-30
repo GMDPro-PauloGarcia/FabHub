@@ -169,6 +169,18 @@ export const projStageLabel=(deal,pc)=>{
   const f=projStageFlow(deal)[projStepIndex(deal)];
   return f?projStepLabel(f,pc):(String(deal?.stage||"").replace(/^\d+ · /,"")||"—");
 };
+// One row per project wherever projects are listed or counted: a standby PO
+// umbrella is hidden (its sub-jobs are the rows) and an addendum / change order
+// rolls into its parent. Until 2026-11-30 the Projects tiles counted both, so
+// "Active" said 59 while the list had 39 rows.
+export const standbyIdSet=deals=>new Set((deals||[]).filter(x=>x.standbyPO).map(x=>x.id));
+export const isProjectRow=(d,standbyIds)=>!!d&&!(d.standbyPO&&!d.parentDealId)&&(!d.parentDealId||standbyIds.has(d.parentDealId));
+// Board columns: both flows have 7 steps at the same positions, so a column is a
+// step index (Fabrication ↔ Mobilization, Installation ↔ Works).
+export const PROJECT_BOARD_COLS=PROJECT_STAGE_FLOWS.fabrication.map((s,i)=>{
+  const c=PROJECT_STAGE_FLOWS.construction[i];
+  return {i,key:s.key,label:s.label,color:s.color,alt:c.label!==s.label?c.label:"",closed:s.key==="done"||s.key==="complete"};
+});
 // Punchlist is the sign a project has reached 90 %.
 export const PUNCHLIST_MIN_PCT=90;
 // Progress steps for non-construction projects (Operations' tracker, Paulo 2026-11-28).
