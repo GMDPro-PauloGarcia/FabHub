@@ -4,10 +4,13 @@ import {Modal,Fld,Inp,Sel,toastEmit,uiConfirm,uiPrompt,addPrintClose,docLogo,tod
 import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
 
 // ─── PRF — Purchase Request Form ──────────────────────────────────────────────
-// Coordinator / PM writes the PRF → PM of the project approves (skipped when a
-// project PM or a Manager wrote it) → Warehouse marks what comes from stock →
-// Cost Control (QS) verifies the unit cost of what's left to buy → Procurement
-// links each line to buy to a PO → Ordered. Nobody signs their own PRF.
+// Coordinator / PM writes the PRF for a special item → PM of the project
+// approves (skipped when a project PM, Operations or a Manager wrote it) →
+// Procurement finds the best supplier, raises the PO and links each line →
+// Ordered. Nobody signs their own PRF. Since 2026-11-30 (Paulo) there is no
+// Warehouse or Cost Control step (Cost Control approves the PO itself) and the
+// estimated cost is optional (migration 20261130020000). Standard materials
+// are ordered by QS (Rodney, Ardrin) directly, without a PRF.
 //
 // The database owns all of it (migration 20261027120000_prf_workflow.sql): the
 // prfs / prf_lines / prf_events tables have no client write policies and every
@@ -93,7 +96,9 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
     const msg=`${head}\n<b>${prfEsc(p.prf_no||"Draft PRF")}</b> · ${prfEsc(projName(p.deal_id))}\nBy: ${prfEsc(p.requested_by_name||p.requested_by)} · ${ls.length} item${ls.length!==1?"s":""} · est ${prfPeso(estTotal(p.id))}${p.required_date?`\nNeeded: ${p.required_date}`:""}\nAction by: ${prfEsc(myName)}`;
     chs.forEach(ch=>sendTelegramNotification(ch,msg));
   };
-  const NEXT_CH={"For PM Approval":["ops"],"For Warehouse":["warehouse"],"For Cost Control":["financialcontrol"],"For Procurement":["financialcontrol"],"From Stock":["ops","warehouse"],"Ordered":["ops","warehouse"]};
+  // Since 2026-11-30 a PRF goes PM -> Procurement (migration 20261130020000); the
+  // Warehouse / Cost Control entries stay only for PRFs already at those steps.
+  const NEXT_CH={"For PM Approval":["ops"],"For Warehouse":["warehouse"],"For Cost Control":["financialcontrol"],"For Procurement":["procurement"],"From Stock":["ops","warehouse"],"Ordered":["ops","warehouse"]};
   const NEXT_HEAD={"For PM Approval":"📝 PRF needs PM approval","For Warehouse":"📦 PRF for warehouse stock check","For Cost Control":"🧮 PRF for cost verification",
     "For Procurement":"🛒 PRF ready to order","From Stock":"✅ PRF — all items from stock","Ordered":"✅ PRF ordered"};
 
@@ -148,7 +153,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:12,marginBottom:16}}>
         <div>
           <h2 style={{margin:0,fontWeight:800,color:"#0f172a",fontSize:"1.15rem"}}>📦 Purchase Requests (PRF)</h2>
-          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Coordinator / PM → PM approval → Warehouse stock check → Cost Control → Procurement</div>
+          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM → PM approval → Procurement orders it (same day if in by 10:15)</div>
         </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={load} style={prfBtn("#f1f5f9","#475569")}>↻ Refresh</button>
@@ -255,7 +260,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
         <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,1fr)",gap:8}}>
           {[["Prepared by",p.requested_by_name||p.requested_by,p.submitted_at],
             ["Checked by PM",p.pm_skipped?"Not needed (PM / Manager wrote it)":p.pm_signed_by,p.pm_signed_at],
-            ["Warehouse",p.wh_signed_by,p.wh_signed_at],["Cost Control",p.qs_signed_by,p.qs_signed_at]].map(([k,v,t])=>(
+            ...((p.wh_signed_by||p.qs_signed_by)?[["Warehouse",p.wh_signed_by,p.wh_signed_at],["Cost Control",p.qs_signed_by,p.qs_signed_at]]:[])].map(([k,v,t])=>(
             <div key={k} style={{border:`1.5px solid ${v?"#a7f3d0":"#e2e8f0"}`,borderRadius:8,padding:"7px 10px",background:v?"#f0fdf4":"#fff"}}>
               <div style={{fontSize:".58rem",textTransform:"uppercase",letterSpacing:".8px",color:"#94a3b8"}}>{k}</div>
               <div style={{fontSize:".78rem",fontWeight:700,color:v?"#065f46":"#cbd5e1"}}>{v||"—"}</div>
@@ -313,7 +318,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
           {mine&&p.status==="Draft"&&<button disabled={busy} onClick={()=>run("submit_prf",{p_id:p.id},p,"PRF submitted")} style={prfBtn("#f97316","#fff")}>Submit</button>}
           {(mine?["Draft","Rejected","For PM Approval","For Warehouse"].includes(p.status):role==="Manager"&&!["Ordered","From Stock","Cancelled"].includes(p.status))&&<button disabled={busy} onClick={cancel} style={prfBtn("#fff","#64748b","#e2e8f0")}>Cancel PRF</button>}
           {canAct&&<button disabled={busy} onClick={reject} style={prfBtn("#fef2f2","#dc2626","#fecaca")}>↩ Reject</button>}
-          {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Warehouse")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve (PM)</button>}
+          {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Procurement")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve (PM)</button>}
           {canAct&&step==="For Warehouse"&&<button disabled={busy} onClick={()=>run("sign_prf_warehouse",{p_id:p.id,p_lines:lines.map(l=>({id:l.id,stock_qty:wh[l.id]?.stock_qty??"",note:wh[l.id]?.note||""}))},p,"Warehouse check signed")} style={prfBtn("#0ea5e9","#fff")}>✓ Sign stock check</button>}
           {canAct&&step==="For Cost Control"&&<button disabled={busy} onClick={()=>run("sign_prf_qs",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,unit_cost:qs[l.id]?.unit_cost??"",note:qs[l.id]?.note||""}))},p,"Cost verified — sent to Procurement")} style={prfBtn("#f59e0b","#fff")}>✓ Verify cost</button>}
           {canAct&&step==="For Procurement"&&<button disabled={busy} onClick={()=>run("link_prf_po",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,po_number:po[l.id]||""}))},p,"PO links saved")} style={prfBtn("#f97316","#fff")}>Save PO links</button>}
@@ -370,7 +375,7 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
           <Fld label="Site / location"><Inp value={form.location} onChange={e=>setF("location",e.target.value)}/></Fld>
           <Fld label="Department"><Inp value={form.department} onChange={e=>setF("department",e.target.value)}/></Fld>
         </div>
-        {form.required_date&&form.required_date<=today&&<PrfBanner c="#b45309" bg="#fffbeb">Needed today or earlier — this goes through PM, Warehouse and Cost Control first. Mark it Urgent if it truly is.</PrfBanner>}
+        {form.required_date&&form.required_date<=today&&<PrfBanner c="#b45309" bg="#fffbeb">Needed today or earlier — it still needs the PM's approval before Procurement orders it. Mark it Urgent if it truly is.</PrfBanner>}
 
         <datalist id="prf-units">{PO_UNITS.map(u=><option key={u} value={u}/>)}</datalist>
         <datalist id="prf-cats">{PR_CATS.map(c=><option key={c} value={c}/>)}</datalist>
@@ -384,7 +389,7 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
                 <div><label style={lbl}>Brand / supplier</label><input value={l.brand} onChange={e=>setL(i,"brand",e.target.value)} style={inp}/></div>
                 <div><label style={lbl}>Qty *</label><input type="number" min={0} value={l.qty} onChange={e=>setL(i,"qty",e.target.value)} style={inp}/></div>
                 <div><label style={lbl}>Unit *</label><input list="prf-units" value={l.unit} onChange={e=>setL(i,"unit",e.target.value)} style={inp}/></div>
-                <div><label style={lbl}>Est. unit cost *</label>
+                <div><label style={lbl}>Est. unit cost (optional)</label>
                   <div style={{display:"flex",gap:3}}>
                     <input type="number" min={0} value={l.est_unit_cost} onChange={e=>setL(i,"est_unit_cost",e.target.value)} placeholder="₱" style={inp}/>
                     <button type="button" onClick={()=>lookup(i)} title="Last purchase price" aria-label="Look up last purchase price" style={{border:"1.5px solid #e2e8f0",background:"#fff",borderRadius:6,cursor:"pointer",fontSize:".72rem",padding:"0 6px"}}>₱?</button>
@@ -449,7 +454,7 @@ function printPrf(p,lines,projName,deal){
     <table><tr><th>No.</th><th>Category</th><th>Material / Item</th><th>Specification</th><th>Brand / Supplier</th><th>Qty</th><th>Unit</th><th>Est. Unit Cost</th><th>Est. Total</th>
     ${checked?"<th>From Stock</th><th>To Buy</th><th>PO</th>":""}<th>Remarks</th></tr>${rows}
     <tr><td colspan="8" class="r"><b>TOTAL ESTIMATE</b></td><td class="r"><b>${prfPeso(est)}</b></td><td colspan="${checked?4:1}"></td></tr></table><br>
-    <table class="sig"><tr>${sig("Prepared by",p.requested_by_name||p.requested_by,p.submitted_at)}${sig("Checked by PM",p.pm_skipped?"(not needed)":p.pm_signed_by,p.pm_signed_at)}${sig("Warehouse",p.wh_signed_by,p.wh_signed_at)}${sig("Cost Control",p.qs_signed_by,p.qs_signed_at)}${sig("Procurement",p.status==="Ordered"?"Ordered":"",p.ordered_at)}</tr></table>
+    <table class="sig"><tr>${sig("Prepared by",p.requested_by_name||p.requested_by,p.submitted_at)}${sig("Checked by PM",p.pm_skipped?"(not needed)":p.pm_signed_by,p.pm_signed_at)}${(p.wh_signed_by||p.qs_signed_by)?sig("Warehouse",p.wh_signed_by,p.wh_signed_at)+sig("Cost Control",p.qs_signed_by,p.qs_signed_at):""}${sig("Procurement",p.status==="Ordered"?"Ordered":"",p.ordered_at)}</tr></table>
     <p style="font-size:10px;color:#555">Status: ${prfEsc(p.status)} · Printed from FabHub ${prfEsc(new Date().toLocaleString("en-PH"))}</p>
     </body></html>`);
   w.document.close();addPrintClose(w);setTimeout(()=>{try{w.print();}catch(e){}},300);

@@ -563,7 +563,9 @@ export const isProcurementRole = r => r === "Procurement" || r === "ProcurementM
 // Who raises (creates) POs and subcon WOs: Procurement, the Procurement Manager and
 // Managers. Finance pays, so it never raises an order (Paulo, 2026-11-11). The
 // database refuses a new PO line / WO from Finance roles (migration 20261114050000).
-export const canRaiseOrder = r => r === "Manager" || isProcurementRole(r);
+// QS (Cost Control: Rodney, Ardrin) raise the first material orders (Paulo, 2026-11-30);
+// their POs are approved by the other QS or a Manager (migration 20261130020000).
+export const canRaiseOrder = r => r === "Manager" || isProcurementRole(r) || r === "QS";
 // Who adds an internal cost center (GMD OPEX, GMD Tools, an office renovation…):
 // a Manager or the Finance role (Paulo, 2026-11-22). Mirrors create_cost_center
 // (migration 20261122010000_cost_center_create_finance.sql). Keep in sync.
@@ -612,7 +614,7 @@ export const PERMISSIONS = {
   payables:            { label:"Payables",                 group:"Finance",     select:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","SalesOpsAdmin"], insert:["Manager","Procurement","ProcurementManager","Finance","FinanceAssistant","Accounting"], update:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","SalesOpsAdmin"], delete:["Manager"] }, // insert: Finance roles only for no-PO bills on a cost center (migration 20261111100000, canBillOpex)
   payable_payments:    { label:"Payable Payments",         group:"Finance",     select:["Manager","Finance","Accounting","FinanceAssistant","Procurement","SalesOpsAdmin"], insert:["Manager","Finance","Accounting","FinanceAssistant"], update:["Manager","Finance","Accounting","FinanceAssistant"], delete:[] },
   check_vouchers:      { label:"Check Vouchers",           group:"Finance",     select:["Manager","Finance","Accounting","FinanceAssistant"], insert:["Manager","Accounting"], update:["Manager","Finance","Accounting","FinanceAssistant"], delete:["Manager"] },
-  purchase_requests:   { label:"Purchase Orders",          group:"Procurement", select:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","QS"], insert:["Manager","Procurement","ProcurementManager"], update:["Manager","Finance","FinanceAssistant","Procurement","ProcurementManager"], delete:["Manager","Procurement","ProcurementManager"] },
+  purchase_requests:   { label:"Purchase Orders",          group:"Procurement", select:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","QS"], insert:["Manager","Procurement","ProcurementManager","QS"], update:["Manager","Finance","FinanceAssistant","Procurement","ProcurementManager","QS"], delete:["Manager","Procurement","ProcurementManager"] },
   subcon_work_orders:  { label:"Subcon Work Orders",       group:"Procurement", select:["Manager","Sales","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","SalesOpsAdmin"], insert:["Manager","Procurement","ProcurementManager"], update:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager"], delete:["Manager","Procurement","ProcurementManager"] },
   material_requests:   { label:"Material Requests",        group:"Procurement", select:["Manager","ProjectMover","Sales","Finance","FinanceAssistant","Procurement","SalesOpsAdmin"], insert:["Manager","Sales","Procurement","SalesOpsAdmin"], update:["Manager","Finance","FinanceAssistant","Procurement"], delete:["Manager","Procurement"] },
   budget_requests:     { label:"Budget Requests",          group:"Procurement", select:["Manager","ProjectMover","Sales","Finance","FinanceAssistant","Procurement","SalesOpsAdmin"], insert:["Manager","Sales","Procurement","SalesOpsAdmin"], update:["Manager","Finance","FinanceAssistant","Procurement"], delete:["Manager","Procurement"] },
