@@ -542,13 +542,26 @@ function DesignBoard({projList,projs,drfs,upProj,session,role,today,setSelProj,s
   const[showClosed,setShowClosed]=React.useState(false);
   const[dragId,setDragId]=React.useState(null);
   const[mobStatus,setMobStatus]=React.useState(""); // mobile-only status filter (no columns on phones)
+  const[showPast,setShowPast]=React.useState(false);
+  const[openCols,setOpenCols]=React.useState({}); // columns expanded past COL_CAP
+  const COL_CAP=10;
 
-  const items=(projList||[]).map(dl=>{
+  const allItems=(projList||[]).map(dl=>{
     const p=projs[dl.id];if(!p)return null;
     const design=p.design||{};
     const drf=(drfs||[]).find(r=>r.dealId===dl.id);
     return {id:dl.id,deal:dl,design,drf,u:designUrgency(design,drf,today),promised:designPromisedDate(design,drf)};
   }).filter(Boolean);
+  // Every awarded project has a design record that defaults to "Briefing", so the
+  // board used to list all of them (251, 245 in Briefing). A project belongs here
+  // only while it is at Kickoff / Briefing, or once Design has touched it (moved
+  // its status, assigned a designer, set a date, or it has a DRF). Projects already
+  // in fabrication or later with an untouched record are hidden behind a toggle.
+  const DESIGN_PHASE_STAGES=["06 · Kickoff","07 · Briefing"];
+  const designTouched=it=>(it.design.status&&it.design.status!=="Briefing")||!!it.design.designer||!!it.design.committedDate||!!it.design.dueDate||!!it.drf;
+  const isPastDesign=it=>!DESIGN_PHASE_STAGES.includes(it.deal.stage)&&!designTouched(it);
+  const pastCount=allItems.filter(isPastDesign).length;
+  const items=showPast?allItems:allItems.filter(it=>!isPastDesign(it));
 
   // Filter-tile widgets. Each is {key,label,color,test,count}.
   const tiles=[
@@ -584,16 +597,22 @@ function DesignBoard({projList,projs,drfs,upProj,session,role,today,setSelProj,s
         onDragStart={()=>setDragId(it.id)}
         onDragEnd={()=>setDragId(null)}
         onClick={()=>openCard(it.id)}
-        style={{background:"#fff",border:`1.5px solid ${it.u.rank>=3?"#fecaca":"#e2e8f0"}`,borderLeft:`4px solid ${it.u.color}`,borderRadius:10,padding:"9px 11px",marginBottom:8,cursor:"pointer",boxShadow:dragId===it.id?"0 8px 20px rgba(0,0,0,.15)":"none",opacity:dragId===it.id?.5:1}}>
-        <div style={{fontWeight:700,color:"#0f172a",fontSize:".8rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{it.deal.client}</div>
-        <div style={{fontSize:".7rem",color:"#94a3b8",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginTop:1}}>{it.design.projectTitle||it.deal.product||"—"}</div>
-        <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center",marginTop:6}}>
-          <span style={{fontSize:".64rem",fontWeight:700,color:it.u.color,background:it.u.color+"18",border:`1px solid ${it.u.color}44`,borderRadius:12,padding:"1px 7px"}}>{it.u.label}</span>
-          {openB>0&&<span style={{fontSize:".64rem",fontWeight:700,color:"#dc2626"}}>🚧 {openB}</span>}
-          {designNeedsArtwork(it.design)&&<span style={{fontSize:".62rem",fontWeight:700,color:"#7c3aed",background:"#f5f3ff",borderRadius:12,padding:"1px 6px"}}>🎨</span>}
-          {isProductionBriefed(it.design)&&<span style={{fontSize:".62rem"}} title="Briefed to Production">📦</span>}
+        style={{background:"#fff",border:`1px solid ${it.u.rank>=3?"#fecaca":"#e2e8f0"}`,borderLeft:`3px solid ${it.u.color}`,borderRadius:8,padding:"6px 9px",marginBottom:5,cursor:"pointer",boxShadow:dragId===it.id?"0 8px 20px rgba(0,0,0,.15)":"none",opacity:dragId===it.id?.5:1}}>
+        {/* Compact card: who + which project, then one status line. The old
+            "Fabrication / General" line (product type) was the same on almost
+            every card and told two MUJI projects apart from nothing. */}
+        <div style={{display:"flex",alignItems:"baseline",gap:6,minWidth:0}}>
+          <span style={{fontWeight:700,color:"#0f172a",fontSize:".78rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",flex:1,minWidth:0}} title={it.deal.client}>{it.deal.client}</span>
+          {it.deal.ceNo&&<span style={{fontSize:".6rem",color:"#94a3b8",flexShrink:0}}>{String(it.deal.ceNo).replace(/^CE-\d{4}-/,"#")}</span>}
         </div>
-        <div style={{fontSize:".66rem",color:"#94a3b8",marginTop:5}}>{it.design.designer||"Unassigned"}{it.promised?` · ${it.promised}`:""}</div>
+        {(()=>{const nm=it.design.projectTitle||it.deal.project||"";return nm&&nm!==it.deal.client?<div style={{fontSize:".68rem",color:"#64748b",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={nm}>{nm}</div>:null;})()}
+        <div style={{display:"flex",gap:5,alignItems:"center",marginTop:4,fontSize:".62rem",minWidth:0}}>
+          <span style={{fontWeight:700,color:it.u.color,background:it.u.color+"18",borderRadius:10,padding:"0 6px",flexShrink:0}}>{it.u.tier==="undated"?"No date":it.u.label}</span>
+          {openB>0&&<span style={{fontWeight:700,color:"#dc2626",flexShrink:0}}>🚧{openB}</span>}
+          {designNeedsArtwork(it.design)&&<span style={{flexShrink:0}} title="Artwork / signage">🎨</span>}
+          {isProductionBriefed(it.design)&&<span style={{flexShrink:0}} title="Briefed to Production">📦</span>}
+          <span style={{color:it.design.designer?"#64748b":"#cbd5e1",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginLeft:"auto"}} title={it.promised?`Due ${it.promised}`:""}>{it.design.designer?it.design.designer.split(" ")[0]:"—"}</span>
+        </div>
         {mob&&(
           <select value={it.design.status} onClick={e=>e.stopPropagation()} onChange={e=>{e.stopPropagation();const s=e.target.value;if(s==="Done"&&!it.design.link){toastEmit&&toastEmit("⚠ Add a file / link first.","warning");openCard(it.id);return;}applyDesignStatus(upProj,it.id,projs[it.id],it.deal,s,session,today,sendTelegramNotification);}}
             style={{marginTop:7,width:"100%",boxSizing:"border-box",border:`1.5px solid ${c}`,borderRadius:7,padding:"5px 8px",fontFamily:"inherit",fontSize:".72rem",color:c,background:c+"12",fontWeight:700}}>
@@ -626,6 +645,11 @@ function DesignBoard({projList,projs,drfs,upProj,session,role,today,setSelProj,s
               {DESIGN_STATUSES.map(s=><option key={s} value={s}>{s}</option>)}
             </select>
           )}
+          {pastCount>0&&(
+            <label style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:".72rem",color:"#64748b",cursor:"pointer"}} title="Awarded projects already in fabrication or later whose design record was never touched (no designer, no date, no DRF, still Briefing)">
+              <input type="checkbox" checked={showPast} onChange={e=>setShowPast(e.target.checked)} style={{cursor:"pointer"}}/>Show {pastCount} past design, never tracked
+            </label>
+          )}
           <label style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:".72rem",color:"#64748b",cursor:"pointer"}}>
             <input type="checkbox" checked={showClosed} onChange={e=>setShowClosed(e.target.checked)} style={{cursor:"pointer"}}/>Show closed
           </label>
@@ -656,7 +680,13 @@ function DesignBoard({projList,projs,drfs,upProj,session,role,today,setSelProj,s
                     <span style={{fontSize:".72rem",fontWeight:800,color:c}}>{st}</span>
                     <span style={{fontSize:".66rem",fontWeight:700,color:"#94a3b8",background:"#fff",borderRadius:10,padding:"1px 7px"}}>{list.length}</span>
                   </div>
-                  {list.length===0?<div style={{fontSize:".68rem",color:"#cbd5e1",textAlign:"center",padding:"14px 0"}}>—</div>:list.map(Cardlet)}
+                  {list.length===0?<div style={{fontSize:".68rem",color:"#cbd5e1",textAlign:"center",padding:"14px 0"}}>—</div>:(openCols[st]?list:list.slice(0,COL_CAP)).map(Cardlet)}
+                  {list.length>COL_CAP&&(
+                    <button onClick={()=>setOpenCols(o=>({...o,[st]:!o[st]}))}
+                      style={{width:"100%",background:"transparent",border:"1px dashed #cbd5e1",borderRadius:8,padding:"5px 0",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,color:"#64748b",cursor:"pointer",marginBottom:4}}>
+                      {openCols[st]?"Show fewer":`+ ${list.length-COL_CAP} more`}
+                    </button>
+                  )}
                 </div>
               );
             })}
