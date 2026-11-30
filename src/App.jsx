@@ -5751,7 +5751,7 @@ export default function App(){
   const INSERT_ROLES={
     deals:["Manager","Sales","SalesOpsAdmin"],
     job_orders:["Manager","ProjectMover"],
-    purchase_requests:["Manager","Procurement"], // orders: Procurement only (migration 20261111100000)
+    purchase_requests:["Manager","Procurement","ProcurementManager","QS"], // orders: Procurement + QS (migrations 20261111100000, 20261130020000)
     material_requests:["Manager","Sales","Procurement","SalesOpsAdmin"],
     budget_requests:["Manager","Sales","Procurement","SalesOpsAdmin"],
     subcon_work_orders:["Manager","Procurement"],
@@ -10633,7 +10633,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     QS:[
       {group:"Overview", items:[{id:"home",l:"Dashboard"}]},
       {group:"Sales",    items:[{id:"pipeline",l:"Sales Pipeline"},{id:"boq",l:"BOQ"}]},
-      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"}]},
+      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Order Materials"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"}]},
       {group:"Operations", items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"}]},
     ],
     Operations:[
@@ -19370,7 +19370,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // ── Unified Purchase Orders view (Aerwin-style) — Materials POs + Subcontractor
   // WOs in one clean list. Read/launch only: creation stays in the Procurement
   // and Work Order modules so each keeps its own form + features. ──────────────
-  // Cost Control (QS) sees it view-only (2026-11-12): no create, verify, pay or
+  // Cost Control (QS) sees it view-only (2026-11-12) apart from "+ Material PO"
+  // (QS raise the first material orders, 2026-11-30): no verify, pay or
   // open buttons. The database already lets QS read PO lines, WOs and bills and
   // write none of them; creating and approving stay where they are.
   if(page==="purchaseorders"&&(role==="Finance"||role==="Manager"||role==="FinanceAssistant"||role==="Accounting"||role==="QS")) return(
@@ -19425,6 +19426,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 <div style={{fontWeight:700,color:ERP.navy,fontSize:16}}>Purchase Orders</div>
                 <div style={{fontSize:12.5,color:ERP.muted,marginTop:2,maxWidth:620}}><strong>Materials POs</strong> are verified by Warehouse and billed in full. <strong>Subcontractor Work Orders</strong> are verified by Operations based on % of project completion — only the verified % reaches Accounts Payable.</div>
               </div>
+              {poViewOnly&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                <button onClick={()=>setPage("procurement")} style={{background:ERP.navy,border:"none",borderRadius:7,padding:"9px 16px",fontFamily:"inherit",fontSize:13,color:"#fff",cursor:"pointer",fontWeight:600}}>+ Material PO</button>
+              </div>}
               {!poViewOnly&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 <button onClick={()=>setPage("procurement")} style={{background:ERP.navy,border:"none",borderRadius:7,padding:"9px 16px",fontFamily:"inherit",fontSize:13,color:"#fff",cursor:"pointer",fontWeight:600}}>+ Material PO</button>
                 <button onClick={()=>setPage("subconwo")} style={{background:ERP.gold,border:"none",borderRadius:7,padding:"9px 16px",fontFamily:"inherit",fontSize:13,color:ERP.navy,cursor:"pointer",fontWeight:600}}>+ Work Order</button>
@@ -24890,7 +24894,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                 {PO_TERMS.map(t=><option key={t} value={t}>{t}</option>)}
               </Sel>
             </Fld>
-            <Fld label="Requested By"><Inp value={editForm.requestedBy} onChange={e=>ef("requestedBy",e.target.value)}/></Fld>
+            <Fld label="Requested By"><Inp value={editForm.requestedBy} disabled={role==="QS"} onChange={e=>ef("requestedBy",e.target.value)}/></Fld>
             {["PO Issued","Approved"].includes(editForm.status)&&(
               <Fld label="Expected Delivery Date"><Inp type="date" value={editForm.deliveryDate} onChange={e=>ef("deliveryDate",e.target.value)}/></Fld>
             )}
@@ -25363,7 +25367,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
                   <div><span style={{fontSize:".62rem",background:STATUS_CLR[status]+"22",color:STATUS_CLR[status],border:`1px solid ${STATUS_CLR[status]}44`,borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>{status}</span></div>
                   <div style={{display:"flex",gap:5,justifyContent:"flex-end"}}>
                     <button aria-label={`Print PO ${poNo}`} title="Print PO" onClick={e=>{e.stopPropagation();printPO(poNo,supplier);}} style={{background:"#eff6ff",border:"none",borderRadius:6,padding:"3px 8px",fontSize:".68rem",color:"#1e40af",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>🖨</button>
-                    {(role==="Manager"||isProcurementRole(role))&&<button aria-label={`Edit PO ${poNo}`} title="Edit PO" onClick={e=>{e.stopPropagation();openEditPO(poNo,items);}} style={{background:"#f0fdf4",border:"none",borderRadius:6,padding:"3px 8px",fontSize:".68rem",color:"#059669",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>✏</button>}
+                    {canRaiseOrder(role)&&<button aria-label={`Edit PO ${poNo}`} title="Edit PO" onClick={e=>{e.stopPropagation();openEditPO(poNo,items);}} style={{background:"#f0fdf4",border:"none",borderRadius:6,padding:"3px 8px",fontSize:".68rem",color:"#059669",cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>✏</button>}
                     {(role==="Manager"||isProcurementRole(role))&&<button aria-label={`Delete PO ${poNo}`} title="Delete PO" onClick={async e=>{e.stopPropagation();
                       // Policy v2.0: a PO that has already raised an Accounts Payable
                       // entry can't be deleted silently — deleting the PR leaves the
