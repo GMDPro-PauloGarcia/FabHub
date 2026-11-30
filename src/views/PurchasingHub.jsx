@@ -84,7 +84,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[]}){
     else if(isWO&&billed<ordered-1){next=billed>0?"Waiting for the next billing":"Waiting for the first billing";owner="subcon";status=billed>0?"In progress":"Issued";}
     else{next="Waiting";status="Open";}
     return {key:o.kind+":"+o.no,isWO,type:isWO?"WO":"PO",no:o.no,vendor:o.vendor||"—",dealId:o.projectIds?.[0]||null,project,date:o.date||"",
-      ordered,received,recPct,recNote,cutover,certPct,billed,paid,payNow,bills,wo,lines:o.items||[],
+      ordered,received,recPct,recNote,cutover,certPct,billed,paid,payNow,bills,wo,lines:o.items||[],pendingBills:pendingBills.length,
       next,owner,status,done,terms:isWO&&wo?(num(wo.dpPct)?`${num(wo.dpPct)}% DP`:"no DP"):""};
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
@@ -97,12 +97,23 @@ const phTag=t=><span style={{fontSize:".64rem",fontWeight:800,padding:"2px 6px",
 const phPeso=v=>"₱"+num(v).toLocaleString("en-PH",{maximumFractionDigits:0});
 // Supplier key for grouping: the same rule as ap_vendor_key() in the database
 // (first 8 letters/digits), so "FCI" spellings of one supplier land together.
+// One column grid for the header, supplier lines and order lines, so every figure
+// lines up under its heading: Supplier | Ordered | Received | Billed | Paid |
+// Unpaid | Payable now | Next step. Below PH_MIN_W the table scrolls sideways
+// instead of squeezing the figures.
+const PH_GRID="minmax(0,3fr) repeat(6,minmax(0,1fr)) minmax(160px,1.6fr)";
+const PH_GAP=10, PH_MIN_W=960;
 const phVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8)||"—";
 
 export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],deals=[],exps=[],role="",today=TODAY,
-  onNewBilling=null,onPayBill=null,onGo=null,onNewPO=null,onNewWO=null,onPaySupplier=null}){
+  onNewBilling=null,onPayBill=null,onGo=null,onNewPO=null,onNewWO=null,onPaySupplier=null,canApproveBills=null}){
   const mob=useIsMobile();
-  const myKeys=PH_ROLE_KEYS[role]||PH_ROLE_KEYS[canonRole(role)]||[];
+  // Bill approvers are named people, not a role (Paulo, 2026-11-30: paolo / mar /
+  // paulo, BILL_APPROVERS in core.js). App passes canApproveBills, so other
+  // Managers and the Finance role don't get Approve or "need you" for bills.
+  const roleKeys=PH_ROLE_KEYS[role]||PH_ROLE_KEYS[canonRole(role)]||[];
+  const myKeys=canApproveBills===null?roleKeys
+    :[...roleKeys.filter(k=>k!=="approveBill"),...(canApproveBills?["approveBill"]:[])];
   const[kind,setKind]=useState("all");
   // Opens on Open (every unpaid order), so each supplier line shows its full balance; "Needs me" is one click away.
   const[view,setView]=useState("open");
@@ -131,9 +142,15 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
     return [...m.values()].map(g=>{
       const t=k=>r2(g.rows.reduce((s,r)=>s+num(r[k]),0));
       const ordered=t("ordered"),paid=t("paid");
-      return {...g,ordered,received:t("received"),billed:t("billed"),paid,payNow:t("payNow"),owed:Math.max(0,r2(ordered-paid)),
+      // One supplier is often typed several ways ("Durawood", "DURAWOOD", "Durawood
+      // Construction and Lumber Supply Inc."): show the spelling on the most orders.
+      const nameN=new Map();g.rows.forEach(r=>nameN.set(r.vendor,(nameN.get(r.vendor)||0)+1));
+      const name=[...nameN.entries()].sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length)[0][0];
+      return {...g,name,ordered,received:t("received"),billed:t("billed"),paid,payNow:t("payNow"),owed:Math.max(0,r2(ordered-paid)),
         nPO:g.rows.filter(r=>!r.isWO).length,nWO:g.rows.filter(r=>r.isWO).length,mine:g.rows.filter(mine).length,
-        toApprove:g.rows.filter(r=>r.status==="Bill to approve").length};
+        // Every bill waiting for approval, also on a PO not fully received yet (a
+        // supplier advance up to 30% can be approved before delivery, 2026-11-30).
+        toApprove:g.rows.reduce((s,r)=>s+r.pendingBills,0)};
     }).sort((a,b)=>b.payNow-a.payNow||b.owed-a.owed||String(a.name).localeCompare(String(b.name)));
   })();
   const supOpen=k=>!!needle||openSup.has(k);
@@ -184,67 +201,81 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
     </div>
   );
 
-  // "+ PO" for a supplier, "+ WO" for a subcontractor (both when it has both), opening
-  // the existing form with the name filled in. Only passed for Procurement / Managers.
+  // Row buttons (2026-11-30, "this looks so messy"): a supplier line carries only
+  // the action that is waiting on the viewer, Approve and/or Pay, in one shape.
+  // Payment history and + New PO / + New WO sit in the line's expanded panel.
+  const actBtn=(bg,fg,bd)=>({minHeight:30,padding:"0 12px",borderRadius:7,border:`1px solid ${bd}`,background:bg,color:fg,fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"});
+  const ghostBtn={minHeight:30,padding:"0 11px",borderRadius:7,border:"1px solid #cbd5e1",background:"#fff",color:PHC.ink,fontFamily:"inherit",fontSize:".74rem",fontWeight:600,cursor:"pointer",whiteSpace:"nowrap"};
   // Pay this supplier: opens the existing payment form (Supplier Bills) for its approved,
   // payable bills, so every payment rule still runs there. Finance / Managers only.
+  // That form takes one spelling of the supplier's name, so the spelling with the
+  // most payable now goes first.
   const payBtn=g=>{
     if(!onPaySupplier||!(g.payNow>1)) return null;
     const bills=g.rows.filter(r=>r.payNow>1).flatMap(r=>r.bills).filter(b=>(b.approvalStatus||"Approved")==="Approved"&&payBalance(b)>0);
     if(!bills.length) return null;
-    return <button onClick={e=>{e.stopPropagation();onPaySupplier(bills);}} title={`Pay ${g.name}`}
-      style={{border:"none",background:"#f59e0b",color:"#fff",borderRadius:6,padding:"3px 10px",fontFamily:"inherit",fontSize:".72rem",fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}>Pay</button>;
+    const byName=new Map();bills.forEach(b=>byName.set(b.vendor||"",(byName.get(b.vendor||"")||0)+payBalance(b)));
+    const top=[...byName.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+    const ordered=[...bills.filter(b=>(b.vendor||"")===top),...bills.filter(b=>(b.vendor||"")!==top)];
+    return <button onClick={e=>{e.stopPropagation();onPaySupplier(ordered);}} title={`Pay ${g.name}: ${phPeso(g.payNow)} payable now`}
+      style={actBtn("#fef3c7","#92400e","#fcd34d")}>Pay</button>;
   };
   // Bills waiting for approval: approvers jump to Supplier Bills, where approving happens.
   const approveBtn=g=>{
     if(!onGo||!myKeys.includes("approveBill")||!g.toApprove) return null;
-    return <button onClick={e=>{e.stopPropagation();onGo("bills");}} title="Approve in Bills"
-      style={{border:"1.5px solid #7c3aed",background:"#fff",color:"#5b21b6",borderRadius:6,padding:"2px 8px",fontFamily:"inherit",fontSize:".7rem",fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}>Approve</button>;
+    return <button onClick={e=>{e.stopPropagation();onGo("bills");}} title={`${g.toApprove} bill${g.toApprove===1?"":"s"} to approve, in Bills`}
+      style={actBtn("#ede9fe","#5b21b6","#c4b5fd")}>Approve</button>;
   };
+  // "+ New PO" for a supplier, "+ New WO" for a subcontractor (both when it has both),
+  // opening the existing form with the name filled in. Only passed for Procurement / Managers.
   const raiseBtns=g=>{
-    const small={border:`1.5px solid ${PHC.navy}`,background:"#fff",color:PHC.navy,borderRadius:6,padding:"2px 8px",fontFamily:"inherit",fontSize:".7rem",fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"};
     const name=g.name==="—"?"":g.name;
     return <>
-      {onNewPO&&(g.nPO>0||!g.nWO)&&<button onClick={e=>{e.stopPropagation();onNewPO(name);}} title={`New PO to ${name}`} style={small}>+ PO</button>}
-      {onNewWO&&g.nWO>0&&<button onClick={e=>{e.stopPropagation();onNewWO(name);}} title={`New Work Order for ${name}`} style={small}>+ WO</button>}
+      {onNewPO&&(g.nPO>0||!g.nWO)&&<button onClick={e=>{e.stopPropagation();onNewPO(name);}} title={`New PO to ${name}`} style={ghostBtn}>+ New PO</button>}
+      {onNewWO&&g.nWO>0&&<button onClick={e=>{e.stopPropagation();onNewWO(name);}} title={`New Work Order for ${name}`} style={ghostBtn}>+ New WO</button>}
     </>;
   };
-  const orderRow=r=>{
+  // One money cell: right-aligned, one figure, a light dash for nothing.
+  const cash=(v,st={})=>(
+    <div style={{textAlign:"right",whiteSpace:"nowrap",...st}}>{v>0.5?phPeso(v):<span style={{color:"#cbd5e1",fontWeight:400}}>—</span>}</div>);
+  const sub=(t,c)=><div style={{fontSize:".66rem",fontWeight:500,color:c||PHC.faint,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{t}</div>;
+  const orderRow=(r,inGroup=false)=>{
           const isOpen=openKey===r.key, me=mine(r);
           const head=(
-            <div style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
-              <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+            <div style={{display:"flex",flexDirection:"column",gap:2,minWidth:0,paddingLeft:inGroup&&!mob?20:0}}>
+              <div style={{display:"flex",gap:6,alignItems:"center",minWidth:0}}>
                 {phTag(r.type)}
-                <button onClick={()=>setOpenKey(isOpen?null:r.key)} aria-expanded={isOpen} style={{...linkBtn,fontWeight:800,fontSize:".84rem"}}>{r.no}</button>
+                <button onClick={()=>setOpenKey(isOpen?null:r.key)} aria-expanded={isOpen} style={{...linkBtn,fontWeight:700,fontSize:".8rem",whiteSpace:"nowrap"}}>{r.no}</button>
                 {phChip(r.status)}
               </div>
-              <div style={{fontSize:".78rem",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.vendor}</div>
-              <div style={{fontSize:".7rem",color:PHC.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.project}{r.date?` · ${r.date}`:""}</div>
+              {!inGroup&&<div title={r.vendor} style={{fontSize:".76rem",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.vendor}</div>}
+              <div title={r.project} style={{fontSize:".7rem",color:PHC.muted,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.project}{r.date?` · ${r.date}`:""}</div>
             </div>);
           const nextCell=(
-            <div style={{display:"flex",flexDirection:"column",gap:2}}>
-              <div style={{fontSize:".78rem",fontWeight:700,color:me?"#9a3412":PHC.ink}}>{r.next}</div>
-              {!r.done&&r.owner&&<div style={{fontSize:".7rem",color:PHC.muted}}>{me?"Waiting on you":`Waiting on ${PH_WAIT[r.owner]||r.owner}`}</div>}
+            <div style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
+              <div style={{fontSize:".74rem",fontWeight:600,color:me?"#9a3412":PHC.ink}}>{r.next}</div>
+              {!r.done&&r.owner&&<div style={{fontSize:".68rem",color:PHC.faint}}>{me?"Waiting on you":`Waiting on ${PH_WAIT[r.owner]||r.owner}`}</div>}
             </div>);
           return(
-            <div key={r.key} style={{borderBottom:`1px solid #f1f5f9`,background:isOpen?"#f8fbff":"#fff"}}>
+            <div key={r.key} className="ph-row" style={{borderTop:`1px solid #f1f5f9`,background:isOpen?"#f8fbff":"#fff"}}>
               {mob?(
                 <div style={{padding:"10px 12px",display:"flex",flexDirection:"column",gap:8}}>
                   {head}
                   <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,fontSize:".72rem"}}>
-                    {[["Ordered",phPeso(r.ordered)],[r.isWO?"Certified":"Received",`${r.recPct}%`],["Billed",phPeso(r.billed)],["Paid",phPeso(r.paid)],["Payable now",phPeso(r.payNow)]].map(([k,v])=>(
+                    {[["Ordered",phPeso(r.ordered)],[r.isWO?"Certified":"Received",`${r.recPct}%`],["Billed",phPeso(r.billed)],["Paid",phPeso(r.paid)],["Unpaid",phPeso(Math.max(0,r.ordered-r.paid))],["Payable now",phPeso(r.payNow)]].map(([k,v])=>(
                       <div key={k} style={{background:"#f8fafc",borderRadius:6,padding:"4px 6px"}}><div style={{fontSize:".58rem",color:PHC.muted,textTransform:"uppercase"}}>{k}</div><div style={{fontWeight:700}}>{v}</div></div>))}
                   </div>
                   {nextCell}
                 </div>
               ):(
-                <div style={{display:"grid",gridTemplateColumns:"2.4fr repeat(5,1fr) 1.9fr",gap:12,padding:"10px 16px",alignItems:"center",fontSize:".78rem",fontVariantNumeric:"tabular-nums"}}>
+                <div style={{display:"grid",gridTemplateColumns:PH_GRID,gap:PH_GAP,padding:"9px 16px",alignItems:"center",fontSize:".76rem",fontVariantNumeric:"tabular-nums"}}>
                   {head}
-                  <div style={{textAlign:"right",fontWeight:700}}>{phPeso(r.ordered)}{r.terms&&<div style={{fontSize:".66rem",fontWeight:500,color:PHC.muted}}>{r.terms}</div>}</div>
-                  <div style={{textAlign:"right"}}>{phPeso(r.received)}<div style={{fontSize:".66rem",color:r.cutover?PHC.warn:PHC.muted}}>{r.recPct}% · {r.recNote}</div></div>
-                  <div style={{textAlign:"right"}}>{r.billed>0?phPeso(r.billed):"—"}<div style={{fontSize:".66rem",color:PHC.muted}}>{r.bills.length} bill{r.bills.length===1?"":"s"}</div></div>
-                  <div style={{textAlign:"right",fontWeight:r.paid>0?700:400}}>{r.paid>0?phPeso(r.paid):"—"}</div>
-                  <div style={{textAlign:"right",fontWeight:700,color:r.payNow>1?PHC.warn:PHC.faint}}>{r.payNow>1?phPeso(r.payNow):"—"}</div>
+                  <div>{cash(r.ordered,{fontWeight:600})}{r.terms&&sub(r.terms)}</div>
+                  <div style={{textAlign:"right",minWidth:0}}>{cash(r.received)}{sub(`${r.recPct}% · ${r.recNote}`,r.cutover?PHC.warn:null)}</div>
+                  <div style={{textAlign:"right"}}>{cash(r.billed)}{sub(`${r.bills.length} bill${r.bills.length===1?"":"s"}`)}</div>
+                  {cash(r.paid)}
+                  {cash(Math.max(0,r2(r.ordered-r.paid)))}
+                  {cash(r.payNow>1?r.payNow:0,{fontWeight:700,color:PHC.warn})}
                   {nextCell}
                 </div>
               )}
@@ -294,50 +325,71 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
 
       {rows.length===0?<div style={{background:"#fff",border:`1px solid ${PHC.line}`,borderRadius:12,padding:20,color:PHC.muted,fontSize:".85rem"}}>{view==="mine"?"Nothing is waiting on you.":"No orders match."}</div>
       :<div style={{background:"#fff",border:`1px solid ${PHC.line}`,borderRadius:12,overflow:"hidden"}}>
-        {!mob&&<div style={{display:"grid",gridTemplateColumns:"2.4fr repeat(5,1fr) 1.9fr",gap:12,padding:"10px 16px",background:"#f8fafc",borderBottom:`1px solid ${PHC.line}`,fontSize:".64rem",fontWeight:700,color:PHC.muted,textTransform:"uppercase",letterSpacing:".04em"}}>
-          <div>{groupBy==="supplier"?"Supplier / subcontractor":"Order"}</div><div style={{textAlign:"right"}}>Ordered</div><div style={{textAlign:"right"}}>Received / certified</div><div style={{textAlign:"right"}}>Billed</div><div style={{textAlign:"right"}}>Paid</div><div style={{textAlign:"right"}}>Payable now</div><div>Next step</div>
+       <style>{`.ph-sup:hover{background:#f8fafc}.ph-sup:focus-visible{outline:2px solid #1d4ed8;outline-offset:-2px}.ph-row:hover{background:#fbfdff}`}</style>
+       <div style={{overflowX:mob?"visible":"auto"}}>
+       <div style={{minWidth:mob?0:PH_MIN_W}}>
+        {!mob&&<div style={{display:"grid",gridTemplateColumns:PH_GRID,gap:PH_GAP,padding:"10px 16px",background:"#f8fafc",borderBottom:`1px solid ${PHC.line}`,fontSize:".64rem",fontWeight:700,color:PHC.muted,textTransform:"uppercase",letterSpacing:".04em",whiteSpace:"nowrap"}}>
+          {[[groupBy==="supplier"?"Supplier / subcontractor":"Order","",false],["Ordered","Issued POs and WOs",true],
+            [kind==="wo"?"Certified":"Received","PO: received by Warehouse · WO: % of work certified by the PM",true],
+            ["Billed","Bills entered (supplier invoices, subcon progress billings)",true],["Paid","",true],
+            ["Unpaid","Ordered − paid. Includes what isn't received or billed yet, so it isn't all due.",true],
+            ["Payable now","Can be paid today under the rules (see the note below the table)",true],["Next step","",false]]
+            .map(([l,t,right])=><div key={l} title={t||undefined} style={{textAlign:right?"right":"left",overflow:"hidden",textOverflow:"ellipsis",cursor:t?"help":undefined}}>{l}</div>)}
         </div>}
         {groupBy==="supplier"?groups.slice(0,limit).map(g=>{
           const op=supOpen(g.key);
+          const toggle=()=>toggleSup(g.key);
+          const counts=[g.nPO?`${g.nPO} PO${g.nPO===1?"":"s"}`:"",g.nWO?`${g.nWO} WO${g.nWO===1?"":"s"}`:""].filter(Boolean).join(" · ");
+          const flags=<>
+            {g.toApprove>0&&<span style={{color:"#6d28d9",fontWeight:600}}> · {g.toApprove} bill{g.toApprove===1?"":"s"} to approve</span>}
+            {g.mine>0&&<span style={{color:"#b45309",fontWeight:700}}> · {g.mine} need{g.mine===1?"s":""} you</span>}
+          </>;
+          const nameCell=(
+            <div style={{minWidth:0}}>
+              <div style={{display:"flex",gap:8,alignItems:"center",minWidth:0}}>
+                <span aria-hidden="true" style={{flex:"0 0 12px",color:PHC.faint,fontSize:".62rem",display:"inline-block",transform:op?"rotate(90deg)":"none",transition:"transform .15s"}}>▶</span>
+                <span title={g.name} style={{flex:"1 1 auto",minWidth:0,fontWeight:700,color:PHC.navy,fontSize:".84rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.name}</span>
+              </div>
+              <div style={{marginLeft:20,marginTop:2,fontSize:".7rem",color:PHC.faint,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{counts}{flags}</div>
+            </div>);
+          const acts=<>{approveBtn(g)}{payBtn(g)}</>;
           return(
             <div key={g.key} style={{borderBottom:`1px solid ${PHC.line}`}}>
-              <div role="button" tabIndex={0} aria-expanded={op} onClick={()=>toggleSup(g.key)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggleSup(g.key);}}}
-                style={mob?{padding:"10px 12px",display:"flex",flexDirection:"column",gap:6,cursor:"pointer",background:"#f8fafc"}
-                  :{display:"grid",gridTemplateColumns:"2.4fr repeat(5,1fr) 1.9fr",gap:12,padding:"11px 16px",alignItems:"center",fontSize:".8rem",fontVariantNumeric:"tabular-nums",cursor:"pointer",background:"#f8fafc"}}>
-                <div style={{minWidth:0}}>
-                  <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
-                    <span aria-hidden="true" style={{color:PHC.muted,fontSize:".75rem"}}>{op?"▾":"▸"}</span>
-                    <span style={{fontWeight:800,color:PHC.navy,fontSize:".86rem",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.name}</span>
-                  </div>
-                  <div style={{fontSize:".7rem",color:PHC.muted,marginLeft:16}}>{[g.nPO?`${g.nPO} PO${g.nPO===1?"":"s"}`:"",g.nWO?`${g.nWO} WO${g.nWO===1?"":"s"}`:""].filter(Boolean).join(" · ")}
-                    {g.toApprove>0&&<span style={{marginLeft:6}}>{phChip("Bill to approve")}</span>}
-                    {g.mine>0&&<span style={{marginLeft:6,color:"#9a3412",fontWeight:700}}>{g.mine} need{g.mine===1?"s":""} you</span>}</div>
-                </div>
+              <div role="button" tabIndex={0} aria-expanded={op} className="ph-sup" onClick={toggle} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toggle();}}}
+                style={mob?{padding:"12px",display:"flex",flexDirection:"column",gap:8,cursor:"pointer",background:op?"#f8fbff":"#fff"}
+                  :{display:"grid",gridTemplateColumns:PH_GRID,gap:PH_GAP,padding:"12px 16px",alignItems:"center",fontSize:".8rem",fontVariantNumeric:"tabular-nums",cursor:"pointer",background:op?"#f8fbff":undefined}}>
+                {nameCell}
                 {mob?(<>
-                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,fontSize:".72rem"}}>
-                    {[["Ordered",phPeso(g.ordered)],["Paid",phPeso(g.paid)],["Unpaid",phPeso(g.owed)],["Billed",phPeso(g.billed)],["Payable now",phPeso(g.payNow)]].map(([k,v])=>(
-                      <div key={k} style={{background:"#fff",borderRadius:6,padding:"4px 6px"}}><div style={{fontSize:".58rem",color:PHC.muted,textTransform:"uppercase"}}>{k}</div><div style={{fontWeight:700}}>{v}</div></div>))}
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,fontSize:".72rem",fontVariantNumeric:"tabular-nums"}}>
+                    {[["Ordered",g.ordered],["Billed",g.billed],["Paid",g.paid],["Unpaid",g.owed],["Payable now",g.payNow>1?g.payNow:0]].map(([k,v])=>(
+                      <div key={k} style={{background:"#f8fafc",borderRadius:6,padding:"4px 6px"}}><div style={{fontSize:".58rem",color:PHC.muted,textTransform:"uppercase"}}>{k}</div><div style={{fontWeight:700,color:k==="Payable now"&&v>0?PHC.warn:PHC.ink}}>{v>0.5?phPeso(v):"—"}</div></div>))}
                   </div>
-                  {(onNewPO||onNewWO||payBtn(g)||approveBtn(g))&&<div style={{display:"flex",gap:8}}>{payBtn(g)}{approveBtn(g)}{raiseBtns(g)}</div>}
+                  {(approveBtn(g)||payBtn(g))&&<div style={{display:"flex",gap:8}}>{acts}</div>}
                 </>):(<>
-                  <div style={{textAlign:"right",fontWeight:800}}>{phPeso(g.ordered)}</div>
-                  <div style={{textAlign:"right"}}>{g.received>0?phPeso(g.received):"—"}</div>
-                  <div style={{textAlign:"right"}}>{g.billed>0?phPeso(g.billed):"—"}</div>
-                  <div style={{textAlign:"right",fontWeight:700}}>{g.paid>0?phPeso(g.paid):"—"}<div style={{fontSize:".66rem",fontWeight:500,color:g.owed>1?PHC.bad:PHC.ok}}>{g.owed>1?`${phPeso(g.owed)} unpaid`:"fully paid"}</div></div>
-                  <div style={{textAlign:"right",fontWeight:800,color:g.payNow>1?PHC.warn:PHC.faint}}>{g.payNow>1?phPeso(g.payNow):"—"}</div>
-                  <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-                    {payBtn(g)}{approveBtn(g)}
-                    <button onClick={e=>{e.stopPropagation();setLedger({kind:"supplier",id:g.name});}} style={{...linkBtn,fontSize:".74rem",fontWeight:700}}>Payment history</button>
-                    {raiseBtns(g)}
-                  </div>
+                  {cash(g.ordered,{fontWeight:700})}
+                  {cash(g.received)}
+                  {cash(g.billed)}
+                  {cash(g.paid)}
+                  {cash(g.owed)}
+                  {cash(g.payNow>1?g.payNow:0,{fontWeight:700,color:PHC.warn})}
+                  <div style={{display:"flex",gap:6,alignItems:"center"}}>{acts}</div>
                 </>)}
               </div>
-              {op&&<div style={{borderTop:`1px solid ${PHC.line}`,paddingLeft:mob?0:12}}>{g.rows.map(orderRow)}</div>}
+              {op&&<div style={{borderTop:`1px solid ${PHC.line}`}}>
+                <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",padding:mob?"8px 12px":"8px 16px 8px 36px",background:"#f8fafc"}}>
+                  <button onClick={()=>setLedger({kind:"supplier",id:g.name})} style={ghostBtn}>Payment history</button>
+                  {raiseBtns(g)}
+                  <span style={{marginLeft:"auto",fontSize:".7rem",color:PHC.faint}}>{g.rows.length} order{g.rows.length===1?"":"s"}{needle?" matching the search":""}</span>
+                </div>
+                {g.rows.map(r=>orderRow(r,true))}
+              </div>}
             </div>);
-        }):shown.map(orderRow)}
+        }):shown.map(r=>orderRow(r))}
         {(groupBy==="supplier"?groups.length>limit:rows.length>shown.length)&&<div style={{padding:12,textAlign:"center"}}><button onClick={()=>setLimit(l=>l+200)} style={btn(false)}>Show more ({groupBy==="supplier"?`${groups.length-limit} more suppliers`:`${rows.length-shown.length} more`})</button></div>}
+       </div>
+       </div>
       </div>}
-      <div style={{fontSize:".7rem",color:PHC.faint}}>Payable now: subcon WOs up to the higher of PM-certified % and down payment %, never past what was billed; supplier POs once fully received and the bill is approved. A Manager can still pay a partly received PO from Bills.</div>
+      <div style={{fontSize:".7rem",color:PHC.faint}}>Unpaid: ordered − paid, including what isn't received or billed yet. Payable now: subcon WOs up to the higher of PM-certified % and down payment %, never past what was billed; supplier POs once fully received and the bill is approved. A Manager can still pay a partly received PO from Bills.</div>
       <LedgerHost open={ledger} setOpen={setLedger} prs={prs} swos={swos} payables={payables} payPays={payPays} deals={deals} exps={exps} today={today}/>
     </div>
   );

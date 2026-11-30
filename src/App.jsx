@@ -10405,6 +10405,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const canRaiseOrders=canRaiseOrder(role);
   const purchasingPage=()=>(
     <PurchasingHub prs={prs} swos={swos} payables={payables} payPays={payPays} deals={deals} exps={exps} role={role} today={today}
+      canApproveBills={canApprovePayables}
       onNewPO={canRaiseOrders?sup=>{setPoDraft({supplier:sup||"",lines:[]});setPage("procurement");}:null}
       onNewWO={canRaiseOrders?sub=>{setWoDraft({subcontractor:sub||""});setPage("subconwo");}:null}
       onGo={id=>{if(id==="bills"){setPage("finance");setFinTab(billsTab);}else setPage(id);}}
