@@ -10140,7 +10140,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // "Entered" = created it by hand, or last set its amount / supplier / invoice no.
   // A bill the app raised when a PO was issued (autoFromPo, kept by the server)
   // isn't entered by the PO approver. Mirrors enforce_payable_approval(),
-  // migration 20261130020000.
+  // migration 20261130030000.
   const enteredByMe=p=>{const nm=v=>String(v||"").trim().toLowerCase();const me=[nm(session?.name),nm(session?.username)].filter(Boolean);const is=v=>!!nm(v)&&me.includes(nm(v));return (!p?.autoFromPo&&is(p?.createdBy))||is(p?.billEnteredBy);};
   // Approve / reject on the server first, sending only the decision plus the
   // amount and supplier the approver is looking at. The database refuses the
