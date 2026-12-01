@@ -19,7 +19,7 @@ import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 
 // Returns a component whose function IDENTITY is stable across renders while its
@@ -8114,8 +8114,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(activeCE.length>0&&newIdx>curIdx){
       if(!(await uiConfirm(`⚠️ This project has ${activeCE.length} active CE/QS request${activeCE.length!==1?"s":""} not yet completed.\n\nAdvance stage anyway?`))) return false;
     }
-    // M1: warn if jumping more than 1 stage ahead (only when current stage is recognized)
-    if(curIdx!==-1&&newIdx>curIdx+1){
+    // M1: warn if jumping more than 1 stage ahead (only when current stage is recognized).
+    // opts.jumpConfirmed: the caller already asked (the Projects board's drop
+    // confirmation names the steps it skips), so the user isn't asked twice.
+    if(curIdx!==-1&&newIdx>curIdx+1&&!opts.jumpConfirmed){
       if(!(await uiConfirm(`⚠️ You're skipping ${newIdx-curIdx-1} stage${newIdx-curIdx-1!==1?"s":""} (${deal.stage||"?"} → ${st}).\n\nContinue?`))) return false;
     }
     // FINANCIAL GATE — a project cannot be marked Completed without a contract value
@@ -8537,7 +8539,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const pipeVal        =useMemo(()=>pipeDeals.reduce((s,d)=>s+Number(d.value||0),0),[pipeDeals]);
   const awardReqCnt    =useMemo(()=>deals.filter(d=>d.notes&&d.notes.includes("[AWARD REQUEST")).length,[deals]);
   const overdueInvCnt  =useMemo(()=>billings.filter(b=>isBillingOverdue(b,today)).length,[billings]);
-  const overdueTATCnt  =useMemo(()=>wonDeals.filter(d=>d.stage!=="12 · Close-Out"&&d.stage!=="14 · Completed"&&pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<today&&!DEPT_ORDER.every(dept=>pcards[d.id]?.departments?.[dept]?.done)).length,[wonDeals,pcards]);
+  // Same rule as the Projects page's "Late" filter it opens: one row per project
+  // (no change orders / standby umbrellas), turnover date passed, not closed.
+  // (The old "all departments ticked" exception never applied: the server
+  // returns every department as not done.)
+  const overdueTATDeals=useMemo(()=>{const sb=standbyIdSet(deals);return wonDeals.filter(d=>isProjectRow(d,sb)&&d.stage!=="12 · Close-Out"&&d.stage!=="14 · Completed"&&pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<today);},[deals,wonDeals,pcards]);
+  const overdueTATCnt  =overdueTATDeals.length;
   const qsPendingCnt   =useMemo(()=>jos.filter(j=>j.budgetStatus==="QS Budget Pending"&&!Object.values(budgets[j.dealId]||{}).some(v=>Number(v)>0)).length,[jos,budgets]);
   const mrPendingCnt   =useMemo(()=>mreqs.filter(m=>m.status==="Submitted").length,[mreqs]);
   const addendaAlertCnt=useMemo(()=>addenda.filter(a=>!a.salesNotified&&a.status!=="Rejected").length,[addenda]);
@@ -13256,8 +13263,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           }
         }
         if(overdueTATCnt){
-          const od=wonDeals.filter(d=>d.stage!=="12 · Close-Out"&&d.stage!=="14 · Completed"&&pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<today&&!DEPT_ORDER.every(dept=>pcards[d.id]?.departments?.[dept]?.done));
-          const rows=od.map(d=>({name:d.contact||d.client||"Project",sub:`${d.ceNo||"No CE"} · due ${pcards[d.id]?.targetEndDate}`,id:d.id}));
+          const rows=overdueTATDeals.map(d=>({name:d.contact||d.client||"Project",sub:`${d.ceNo||"No CE"} · due ${pcards[d.id]?.targetEndDate}`,id:d.id}));
           items.push({icon:"⏰",n:overdueTATCnt,l:"Past Deadline",sub:"projects overdue",tone:"warn",rows,unit:"project",fullPage:()=>{setJumpFilter("overdue");setPage("projects");},fullPageLabel:"Open Projects →"});
         }
         if(awardReqCnt){
@@ -28782,6 +28788,10 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   const[pcFilter,setPcFilter]=useState(null);
   const[missKind,setMissKind]=useState("all");   // Missing Info: all | tat | same | pct | pm
   const[pcSort,setPcSort]=useState("tat");
+  const[pcStage,setPcStage]=useState(null);      // stage filter: a board column (step index)
+  const[pcFlag,setPcFlag]=useState("");          // status flag filter: "" any | "__none" | a status name
+  const[dragId,setDragId]=useState(null);        // Board: the project being dragged
+  const[dragCol,setDragCol]=useState(null);      // Board: the column under it
   // Project status flags (2026-11-28, migration 20261128060000): the list lives
   // in project_statuses (Managers add to it); a card carries one through
   // set_project_status. A flag with pauses_health (On hold) isn't judged late.
@@ -28904,26 +28914,29 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   //   red    – past turnover, or 30+ points behind (time used % − progress %)
   //   yellow – 15+ points behind, no progress set past half the time, an open
   //            blocker, or under 25 % of the time left and not yet at 90 %
+  // `why` is the full reason (tooltips, the project page); `short` fits the
+  // list's Turnover column and the board cards.
   const healthOf=(d,pc)=>{
-    if(!d) return {key:"none",why:""};
-    if(isClosedDeal(d)) return {key:"done",why:"Closed out"};
+    if(!d) return {key:"none",why:"",short:""};
+    if(isClosedDeal(d)) return {key:"done",why:"Closed out",short:"Closed"};
     const sm=statusMeta(pc?.siteStatus);
-    if(sm?.pauses_health) return {key:"hold",why:pc.siteStatusNote||`${sm.name}: not judged late`};
-    if(!pc||!pc.targetEndDate) return {key:"none",why:"No turnover date"};
+    if(sm?.pauses_health) return {key:"hold",why:pc.siteStatusNote||`${sm.name}: not judged late`,short:sm.name};
+    if(!pc||!pc.targetEndDate) return {key:"none",why:"No turnover date",short:"No turnover date"};
     const dl=dLeftOf(pc.targetEndDate);
-    if(dl<0) return {key:"red",why:`${Math.abs(dl)}d past turnover`};
+    if(dl<0) return {key:"red",why:`${Math.abs(dl)}d past turnover`,short:`${Math.abs(dl)}d late`};
+    const left=dl===0?"Due today":`${dl}d left`;
     const pct=projPct(pc,d);
     const total=pc.awardDate?diffDays(pc.awardDate,pc.targetEndDate):null;
     const used=total&&total>0?Math.min(100,Math.max(0,Math.round(diffDays(pc.awardDate,todayStr)/total*100))):null;
     if(used!=null&&pct!=null){
       const behind=used-pct;
-      if(behind>=30) return {key:"red",why:`Behind: ${used}% of time used, ${pct}% done`};
-      if(behind>=15) return {key:"yellow",why:`Slipping: ${used}% of time used, ${pct}% done`};
+      if(behind>=30) return {key:"red",why:`Behind: ${used}% of time used, ${pct}% done`,short:`Behind · ${left}`};
+      if(behind>=15) return {key:"yellow",why:`Slipping: ${used}% of time used, ${pct}% done`,short:`Slipping · ${left}`};
     }
-    if(used!=null&&pct==null&&used>=50) return {key:"yellow",why:`No progress set, ${used}% of time used`};
-    if((blockers||[]).some(b=>b.status==="Open"&&b.dealId===d.id)) return {key:"yellow",why:"Open blocker"};
-    if(total&&dl/total<0.25&&(pct??0)<90) return {key:"yellow",why:`${dl}d left`};
-    return {key:"green",why:used!=null?`${used}% of time used${pct!=null?`, ${pct}% done`:""}`:"On track"};
+    if(used!=null&&pct==null&&used>=50) return {key:"yellow",why:`No progress set, ${used}% of time used`,short:`No % · ${left}`};
+    if((blockers||[]).some(b=>b.status==="Open"&&b.dealId===d.id)) return {key:"yellow",why:"Open blocker",short:`Blocker · ${left}`};
+    if(total&&dl/total<0.25&&(pct??0)<90) return {key:"yellow",why:`${dl}d left`,short:left};
+    return {key:"green",why:used!=null?`${used}% of time used${pct!=null?`, ${pct}% done`:""}`:"On track",short:left};
   };
   const getHealth=(d,pc)=>healthOf(d,pc).key;
   const HC={green:["#10b981","On Track"],yellow:["#f59e0b","At Risk"],red:["#ef4444","Behind / Overdue"],done:["#059669","Closed"],none:["#94a3b8","No TAT"],hold:["#64748b","On hold"]};
@@ -28931,10 +28944,10 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   // What a project still lacks in FabHub (2026-11-28, Paulo: "a filter for those
   // missing in FabHub"). Only open projects; each key is one quick filter.
   const MISS_KINDS=[["tat","No turnover date"],["same","Turnover = award date"],["pct","No progress %"],["pm","No PM"]];
-  // Rows the list shows (same rule as parentList): standby umbrellas hidden,
-  // addenda / change orders sit under their parent, standby sub-jobs are rows.
-  const standbyIdsPc=new Set((deals||[]).filter(x=>x.standbyPO).map(x=>x.id));
-  const isListRow=d=>!(d.standbyPO&&!d.parentDealId)&&(!d.parentDealId||standbyIdsPc.has(d.parentDealId));
+  // Rows the list shows: standby umbrellas hidden, addenda / change orders sit
+  // under their parent, standby sub-jobs are rows (isProjectRow, src/core.js).
+  const standbyIdsPc=standbyIdSet(deals);
+  const isListRow=d=>isProjectRow(d,standbyIdsPc);
   const missingOf=d=>{
     if(!d||isClosedDeal(d)||!isListRow(d)) return [];
     const pc=pcards[d.id],jo=dealJo(jos,d.id),out=[];
@@ -28944,13 +28957,17 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
     if(!(pc?.pm1||jo?.pm1)) out.push("pm");
     return out;
   };
-  const missLabel=k=>(MISS_KINDS.find(m=>m[0]===k)||[k,k])[1];
-  const activeWon=wonDeals.filter(d=>!isClosedDeal(d));
+  // Every count and list on this page is over project rows, so a chip's number
+  // is its list's length (2026-11-30: "Active" counted 17 change orders and 3
+  // standby umbrellas too: 59 shown, 39 rows).
+  const pcRows=wonDeals.filter(isListRow);
+  const activeWon=pcRows.filter(d=>!isClosedDeal(d));
   const isPastDeadline=d=>!isClosedDeal(d)&&!!pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<todayStr;
-
-  const totalCards=Object.keys(pcards).length;
-  const needsAttn=activeWon.filter(d=>{const h=getHealth(d,pcards[d.id]);return h==="yellow"||h==="red";}).length;
-  const openBCount=(blockers||[]).filter(b=>b.status==="Open").length;
+  // At risk = health red / amber while the turnover date hasn't passed yet; the
+  // late ones are their own chip, so the two never count the same project.
+  const isAtRisk=d=>!isClosedDeal(d)&&!isPastDeadline(d)&&["red","yellow"].includes(getHealth(d,pcards[d.id]));
+  // Pink = missing info, the same rule as the Missing Info chip.
+  const MISS_C="#db2777";
 
   // ── Team-load rollups (by PM / Coordinator / Subcon) ──────────────────────
   const dealStatus=d=>getHealth(d,pcards[d.id]); // done | red | yellow | green | none
@@ -28965,7 +28982,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
   const buildRollup=(tab)=>{
     const map={};
     wonDeals.forEach(d=>{
-      if(d.standbyPO&&!d.parentDealId) return;   // umbrella has no production — don't count it in team load
+      if(!isListRow(d)) return;   // umbrellas and change orders aren't projects of their own: same rows as the list
       const st=dealStatus(d);
       ownerKeys(d,tab).forEach(k=>{
         if(!k)return;
@@ -28985,16 +29002,16 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
     <>
     <div>
       {/* Page header */}
-      <div style={{marginBottom:20,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
+      <div style={{marginBottom:selDeal?20:12,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:12}}>
         <div>
           <h2 style={{margin:0,fontWeight:800,color:"#0f172a",fontSize:"1.15rem"}}>📋 Project Cards</h2>
-          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>{wonDeals.length} awarded · {totalCards} cards · all departments in one view</div>
+          {selDeal&&<div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>All departments in one view</div>}
         </div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
           {!selDeal&&(
-            <div style={{display:"flex",background:"#fff",border:"1px solid #e2e8f0",borderRadius:8,padding:3,gap:2}}>
-              {[["list","☰ List"],["card","⊞ Cards"]].map(([v,l])=>(
-                <button key={v} onClick={()=>setViewMode(v)}
+            <div role="group" aria-label="View" style={{display:"flex",background:"#fff",border:"1px solid #e2e8f0",borderRadius:8,padding:3,gap:2}}>
+              {[["list","☰ List"],["board","▥ Board"],["card","⊞ Cards"]].map(([v,l])=>(
+                <button key={v} onClick={()=>setViewMode(v)} aria-pressed={viewMode===v}
                   style={{padding:"4px 12px",borderRadius:5,border:"none",fontFamily:"inherit",fontSize:".72rem",fontWeight:600,cursor:"pointer",
                     background:viewMode===v?"#0f172a":"transparent",color:viewMode===v?"#fff":"#64748b",transition:"all .12s"}}>
                   {l}
@@ -29006,26 +29023,29 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
         </div>
       </div>
 
-      {/* KPI bar — only on list view */}
+      {/* Which projects: one row of small chips (2026-11-30, Paulo: the tiles were
+          too big). Late and At risk never count the same project; Open Blockers is
+          gone (project_blockers has never had a row, BLOCKERS_ON). Each number is
+          the length of the list it opens. */}
       {!selDeal&&(
-        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:isMobile?6:10,marginBottom:16}}>
+        <div role="group" aria-label="Show projects" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
           {[
-            {l:"Active",       v:activeWon.length, c:"#0f172a",    f:null},
-            {l:"Completed",    v:wonDeals.length-activeWon.length, c:"#059669", f:"completed"},
-            {l:"Needs Attention",v:needsAttn,c:"#f59e0b",f:"attention"},
-            {l:"Open Blockers",v:openBCount,c:openBCount>0?"#ef4444":"#94a3b8",f:"blockers"},
-            {l:"Past Deadline",v:wonDeals.filter(isPastDeadline).length,c:"#c2410c",f:"overdue"},
-            // Data gaps: a project with no turnover date or no % can't be judged on time or late.
-            // Data gaps: no turnover date, turnover = award date, no %, no PM.
-            {l:"Missing Info",v:activeWon.filter(d=>missingOf(d).length>0).length,c:"#db2777",f:"missing"},
-            {l:"All Projects", v:wonDeals.length,c:"#64748b",f:"all"},
-          ].map(({l,v,c,f})=>(
-            <div key={l} {...clickable(()=>setPcFilter(x=>x===f?null:f))} aria-label={`Filter ${l}`}
-              style={{background:pcFilter===f?"#1e293b":"#fff",borderRadius:isMobile?9:12,padding:isMobile?"8px 8px":"14px 16px",border:`1.5px solid ${pcFilter===f?c:"#e2e8f0"}`,cursor:"pointer",transition:"all .15s"}}>
-              <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:isMobile?"1.1rem":"1.3rem",color:pcFilter===f?"#fff":c}}>{v}</div>
-              <div style={{fontSize:isMobile?".52rem":".63rem",textTransform:"uppercase",letterSpacing:isMobile?".3px":"1px",lineHeight:1.25,color:pcFilter===f?"rgba(255,255,255,.6)":"#94a3b8",marginTop:isMobile?2:5}}>{l}</div>
-            </div>
-          ))}
+            {l:"Active",       v:activeWon.length, c:"#0f172a", f:null,        t:"Open projects (not closed out)"},
+            {l:"Late",         v:activeWon.filter(isPastDeadline).length, c:"#dc2626", f:"overdue", t:"Turnover date has passed"},
+            {l:"At risk",      v:activeWon.filter(isAtRisk).length, c:"#d97706", f:"risk", t:"Not late yet, but behind schedule, slipping, no progress % past half the time, or under a quarter of the time left"},
+            {l:"Missing info", v:activeWon.filter(d=>missingOf(d).length>0).length, c:MISS_C, f:"missing", t:"No turnover date, turnover = award date, no progress % or no PM"},
+            {l:"Closed",       v:pcRows.length-activeWon.length, c:"#059669", f:"completed", t:"Done (12 · Close-Out) and Completed"},
+            {l:"All",          v:pcRows.length, c:"#64748b", f:"all", t:"Every awarded project"},
+          ].map(({l,v,c,f,t})=>{
+            const on=pcFilter===f;
+            return(
+              <button key={l} onClick={()=>setPcFilter(x=>x===f?null:f)} aria-pressed={on} title={t}
+                style={{display:"inline-flex",alignItems:"baseline",gap:6,padding:isMobile?"4px 10px":"5px 12px",borderRadius:20,border:`1.5px solid ${on?c:"#e2e8f0"}`,background:on?c:"#fff",cursor:"pointer",fontFamily:"inherit",lineHeight:1.2,transition:"background .12s"}}>
+                <span style={{fontWeight:800,fontSize:".82rem",color:on?"#fff":c,fontVariantNumeric:"tabular-nums"}}>{v}</span>
+                <span style={{fontSize:".72rem",fontWeight:600,color:on?"#fff":"#64748b"}}>{l}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -29102,67 +29122,116 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
         </div>
       )}
 
-      {!selDeal?(
+      {!selDeal?(()=>{
         // ── PROJECT GRID ────────────────────────────────────────────────────
-        <div>
-          <div style={{marginBottom:8,position:"relative"}}>
-            <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",fontSize:".85rem",pointerEvents:"none"}}>🔍</span>
-            <input value={pcSearch} onChange={e=>setPcSearch(e.target.value)} placeholder="Search project, client, CE#, JO#, location, AE…"
-              style={{width:"100%",boxSizing:"border-box",padding:"7px 10px 7px 30px",borderRadius:8,border:"1.5px solid #e2e8f0",fontFamily:"inherit",fontSize:".82rem",outline:"none",background:"#f8fafc"}}/>
-          </div>
-          <div style={{display:"flex",gap:6,alignItems:"center",marginBottom:12,flexWrap:"wrap"}}>
-            {[["tat","⏰ Urgent"],["pct","📊 Least done"],["project","🔤 Project"],["client","📁 Client"]].map(([v,l])=>(
-              <button key={v} onClick={()=>setPcSort(s=>s===v?null:v)}
-                style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${pcSort===v?"#1e293b":"#e2e8f0"}`,background:pcSort===v?"#1e293b":"#fff",color:pcSort===v?"#fff":"#64748b",fontFamily:"inherit",fontWeight:pcSort===v?700:400,fontSize:".72rem",cursor:"pointer"}}>
-                {l}
-              </button>
-            ))}
-            {pcOwner&&<button onClick={()=>setPcOwner(null)} style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${teamTabMeta[pcOwner.tab]?SC_CLR.green[0]:"#c7d2fe"}`,background:"#eef2ff",color:"#4338ca",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer",whiteSpace:"nowrap"}}>{teamTabMeta[pcOwner.tab][0]} {pcOwner.name} ✕</button>}
-            {pcFilter==="missing"&&(
-              <div role="group" aria-label="What is missing" style={{display:"flex",gap:4,flexWrap:"wrap",flexBasis:"100%",marginTop:2}}>
-                {[["all","All gaps"],...MISS_KINDS].map(([k,l])=>{
-                  const n=activeWon.filter(d=>{const m=missingOf(d);return k==="all"?m.length>0:m.includes(k);}).length;
-                  const on=missKind===k;
-                  return <button key={k} onClick={()=>setMissKind(k)} aria-pressed={on}
-                    style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${on?"#db2777":"#fbcfe8"}`,background:on?"#db2777":"#fdf2f8",color:on?"#fff":"#9d174d",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>{l} · {n}</button>;
+        // Filters, in order: which projects (the chips above) → search → status
+        // flag → owner (Team Load) → stage. Rows are pcRows: standby umbrellas
+        // are hidden (their jobs are rows), change orders roll into the parent.
+        let list=pcFilter==="completed"?pcRows.filter(isClosedDeal)
+          :pcFilter==="all"?pcRows
+          :activeWon;
+        if(pcSearch){const q=pcSearch.toLowerCase();list=list.filter(d=>{const pc=pcards[d.id],j=dealJo(jos,d.id);return [d.contact,d.client,d.ceNo,d.salesOwner,d.location,j?.joNo,j?.location,pc?.pm1,pc?.coordinator].join(" ").toLowerCase().includes(q);});}
+        if(pcFilter==="attention") list=list.filter(d=>{const h=getHealth(d,pcards[d.id]);return h==="yellow"||h==="red";});
+        if(pcFilter==="risk") list=list.filter(isAtRisk);
+        if(pcFilter==="overdue") list=list.filter(isPastDeadline);
+        if(pcFilter==="notat") list=list.filter(d=>!pcards[d.id]?.targetEndDate);
+        if(pcFilter==="noprog") list=list.filter(d=>projPct(pcards[d.id],d)==null);
+        if(pcFilter==="missing") list=list.filter(d=>{const m=missingOf(d);return missKind==="all"?m.length>0:m.includes(missKind);});
+        if(pcOwner) list=list.filter(d=>ownerKeys(d,pcOwner.tab).includes(pcOwner.name));
+        // Status flags (On hold, Back job…): the active ones, plus any hidden one still on a card.
+        const flagIn=name=>list.filter(d=>pcards[d.id]?.siteStatus===name).length;
+        const flagOpts=projStatuses.filter(s=>s.is_active||flagIn(s.name)>0);
+        const noFlagN=list.filter(d=>!pcards[d.id]?.siteStatus).length;
+        if(pcFlag==="__none") list=list.filter(d=>!pcards[d.id]?.siteStatus);
+        else if(pcFlag) list=list.filter(d=>pcards[d.id]?.siteStatus===pcFlag);
+        list=[...list].sort((a,b)=>{
+          if(pcSort==="client")return a.client.localeCompare(b.client);
+          if(pcSort==="project")return (a.contact||a.client).localeCompare(b.contact||b.client);
+          if(pcSort==="pct")return (projPct(pcards[a.id],a)??-1)-(projPct(pcards[b.id],b)??-1);
+          // Urgent: health first (red, at risk, no turnover, on track, closed), then days left.
+          if(pcSort==="tat") return (H_RANK[getHealth(a,pcards[a.id])]??9)-(H_RANK[getHealth(b,pcards[b.id])]??9)||(dLeftOf(pcards[a.id]?.targetEndDate)??999)-(dLeftOf(pcards[b.id]?.targetEndDate)??999);
+          return 0;
+        });
+        // Stage = a board column (the step of the project's own flow, so a
+        // construction job in Mobilization sits under Fabrication's position).
+        const colOf=d=>projStepIndex(d);
+        const stepN=i=>list.filter(d=>colOf(d)===i).length;
+        const hasOpen=list.some(d=>!isClosedDeal(d)), hasClosed=list.some(isClosedDeal);
+        const stageCols=PROJECT_BOARD_COLS.filter(c=>c.closed?hasClosed:hasOpen);
+        const stageOn=viewMode!=="board"&&pcStage!=null&&stageCols.some(c=>c.i===pcStage)?pcStage:null;
+        const parentList=stageOn==null?list:list.filter(d=>colOf(d)===stageOn);
+        const anyFilter=!!(pcFilter||pcSearch||pcOwner||pcFlag||stageOn!=null);
+        const clearAll=()=>{setPcFilter(null);setPcSearch("");setPcOwner(null);setPcFlag("");setPcStage(null);setMissKind("all");};
+        const ctlSel={fontFamily:"inherit",fontSize:".76rem",fontWeight:600,padding:"6px 8px",borderRadius:8,border:"1.5px solid #e2e8f0",background:"#fff",color:"#334155",cursor:"pointer",maxWidth:isMobile?"48%":220};
+
+        const toolbar=(
+          <>
+            <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:8}}>
+              <div style={{position:"relative",flex:isMobile?"1 1 100%":"1 1 260px",minWidth:0}}>
+                <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",fontSize:".8rem",pointerEvents:"none"}}>🔍</span>
+                <input value={pcSearch} onChange={e=>setPcSearch(e.target.value)} placeholder="Search project, client, CE#, JO#, location, AE…" aria-label="Search projects"
+                  style={{width:"100%",boxSizing:"border-box",padding:"7px 10px 7px 30px",borderRadius:8,border:"1.5px solid #e2e8f0",fontFamily:"inherit",fontSize:".82rem",outline:"none",background:"#f8fafc"}}/>
+              </div>
+              <select value={pcFlag} onChange={e=>setPcFlag(e.target.value)} aria-label="Filter by project status" title="Project status (set on the project page)"
+                style={{...ctlSel,...(pcFlag?{borderColor:"#0f172a",color:"#0f172a"}:{})}}>
+                <option value="">Status: any</option>
+                <option value="__none">Status: none set ({noFlagN})</option>
+                {flagOpts.map(s=><option key={s.id||s.name} value={s.name}>{s.name} ({flagIn(s.name)})</option>)}
+              </select>
+              <select value={pcSort||"tat"} onChange={e=>setPcSort(e.target.value)} aria-label="Sort projects" style={ctlSel}>
+                <option value="tat">Sort: most urgent</option>
+                <option value="pct">Sort: least done</option>
+                <option value="project">Sort: project A–Z</option>
+                <option value="client">Sort: client A–Z</option>
+              </select>
+            </div>
+            {(pcOwner||pcFilter==="missing"||anyFilter)&&(
+              <div style={{display:"flex",gap:6,alignItems:"center",marginBottom:8,flexWrap:"wrap"}}>
+                {pcOwner&&<button onClick={()=>setPcOwner(null)} style={{padding:"3px 10px",borderRadius:20,border:"1.5px solid #c7d2fe",background:"#eef2ff",color:"#4338ca",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer",whiteSpace:"nowrap"}}>{teamTabMeta[pcOwner.tab][0]} {pcOwner.name} ✕</button>}
+                {pcFilter==="missing"&&(
+                  <div role="group" aria-label="What is missing" style={{display:"flex",gap:4,flexWrap:"wrap"}}>
+                    {[["all","All gaps"],...MISS_KINDS].map(([k,l])=>{
+                      const n=activeWon.filter(d=>{const m=missingOf(d);return k==="all"?m.length>0:m.includes(k);}).length;
+                      const on=missKind===k;
+                      return <button key={k} onClick={()=>setMissKind(k)} aria-pressed={on}
+                        style={{padding:"3px 10px",borderRadius:20,border:`1.5px solid ${on?MISS_C:"#fbcfe8"}`,background:on?MISS_C:"#fdf2f8",color:on?"#fff":"#9d174d",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>{l} · {n}</button>;
+                    })}
+                  </div>
+                )}
+                {anyFilter&&<button onClick={clearAll} style={{padding:"3px 10px",borderRadius:20,border:"1.5px solid #fecaca",background:"#fef2f2",color:"#dc2626",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>✕ Clear filters</button>}
+              </div>
+            )}
+            {/* Stage filter: the board's columns as chips, counting what the filters above leave.
+                The Board shows the same split as columns, so it doesn't repeat them. */}
+            {viewMode!=="board"&&stageCols.length>0&&(
+              <div role="group" aria-label="Filter by stage" style={{display:"flex",gap:6,flexWrap:isMobile?"nowrap":"wrap",overflowX:isMobile?"auto":"visible",marginBottom:12,paddingBottom:isMobile?4:0}}>
+                <button onClick={()=>setPcStage(null)} aria-pressed={stageOn==null}
+                  style={{flexShrink:0,display:"inline-flex",alignItems:"center",gap:6,padding:"4px 10px",borderRadius:20,border:`1.5px solid ${stageOn==null?"#0f172a":"#e2e8f0"}`,background:stageOn==null?"#0f172a":"#fff",color:stageOn==null?"#fff":"#475569",fontFamily:"inherit",fontSize:".72rem",fontWeight:700,cursor:"pointer"}}>
+                  All stages <span style={{fontVariantNumeric:"tabular-nums"}}>{list.length}</span>
+                </button>
+                {stageCols.map(c=>{
+                  const n=stepN(c.i), on=stageOn===c.i;
+                  return(
+                    <button key={c.key} onClick={()=>setPcStage(on?null:c.i)} aria-pressed={on} title={c.alt?`${c.label} (construction: ${c.alt})`:c.label}
+                      style={{flexShrink:0,display:"inline-flex",alignItems:"center",gap:6,padding:"4px 10px",borderRadius:20,border:`1.5px solid ${on?c.color:"#e2e8f0"}`,background:on?c.color+"18":"#fff",color:"#334155",fontFamily:"inherit",fontSize:".72rem",fontWeight:on?700:600,cursor:"pointer",opacity:n===0&&!on?.5:1}}>
+                      <span style={{width:8,height:8,borderRadius:"50%",background:c.color}}/>
+                      {c.label}
+                      <span style={{fontWeight:800,color:n?"#0f172a":"#94a3b8",fontVariantNumeric:"tabular-nums"}}>{n}</span>
+                    </button>
+                  );
                 })}
               </div>
             )}
-            {(pcFilter||pcSearch||pcOwner)&&<button onClick={()=>{setPcFilter(null);setPcSearch("");setPcOwner(null);}} style={{padding:"3px 10px",borderRadius:20,border:"1.5px solid #fecaca",background:"#fef2f2",color:"#dc2626",fontFamily:"inherit",fontWeight:700,fontSize:".72rem",cursor:"pointer"}}>✕ Clear</button>}
-          </div>
-          {(()=>{
-            // shared filter logic
-            // Same rules as the KPI tiles above, so a tile's number = its list.
-            let list=pcFilter==="completed"?wonDeals.filter(isClosedDeal)
-              :pcFilter==="all"?wonDeals
-              :activeWon;
-            if(pcSearch){const q=pcSearch.toLowerCase();list=list.filter(d=>{const pc=pcards[d.id],j=dealJo(jos,d.id);return [d.contact,d.client,d.ceNo,d.salesOwner,d.location,j?.joNo,j?.location,pc?.pm1,pc?.coordinator].join(" ").toLowerCase().includes(q);});}
-            if(pcFilter==="attention") list=list.filter(d=>{const h=getHealth(d,pcards[d.id]);return h==="yellow"||h==="red";});
-            if(pcFilter==="blockers") list=list.filter(d=>(blockers||[]).some(b=>b.dealId===d.id&&b.status==="Open"));
-            if(pcFilter==="overdue") list=list.filter(isPastDeadline);
-            if(pcFilter==="notat") list=list.filter(d=>!pcards[d.id]?.targetEndDate);
-            if(pcFilter==="noprog") list=list.filter(d=>projPct(pcards[d.id],d)==null);
-            if(pcFilter==="missing") list=list.filter(d=>{const m=missingOf(d);return missKind==="all"?m.length>0:m.includes(missKind);});
-            if(pcOwner) list=list.filter(d=>ownerKeys(d,pcOwner.tab).includes(pcOwner.name));
-            list=[...list].sort((a,b)=>{
-              if(pcSort==="client")return a.client.localeCompare(b.client);
-              if(pcSort==="project")return (a.contact||a.client).localeCompare(b.contact||b.client);
-              if(pcSort==="pct")return (projPct(pcards[a.id],a)??-1)-(projPct(pcards[b.id],b)??-1);
-              // Urgent: health first (red, at risk, no turnover, on track, closed), then days left.
-              if(pcSort==="tat") return (H_RANK[getHealth(a,pcards[a.id])]??9)-(H_RANK[getHealth(b,pcards[b.id])]??9)||(dLeftOf(pcards[a.id]?.targetEndDate)??999)-(dLeftOf(pcards[b.id]?.targetEndDate)??999);
-              return 0;
-            });
-            // Standby PO umbrellas carry no production of their own — their
-            // drawdown jobs are independent fabrications. So in Project HQ we
-            // hide the ₱0 umbrella card and promote its jobs to top-level
-            // project cards. Normal addendum children stay nested as before.
-            const standbyParentIds=new Set(deals.filter(x=>x.standbyPO).map(x=>x.id));
-            const parentList=list.filter(d=>{
-              if(d.standbyPO&&!d.parentDealId) return false;              // hide the umbrella itself
-              if(!d.parentDealId) return true;                            // normal top-level project
-              return standbyParentIds.has(d.parentDealId);                // promote standby-PO jobs
-            });
-            if(parentList.length===0) return <div style={{textAlign:"center",padding:"32px",color:"#94a3b8",fontSize:".84rem"}}>No projects match this filter.</div>;
+          </>
+        );
+
+        const views=(()=>{
+            if(parentList.length===0) return(
+              <div style={{textAlign:"center",padding:"32px",color:"#94a3b8",fontSize:".84rem"}}>
+                No projects match these filters.
+                {anyFilter&&<div style={{marginTop:8}}><button onClick={clearAll} style={{background:"none",border:"none",color:"#2563eb",fontFamily:"inherit",fontSize:".8rem",fontWeight:700,cursor:"pointer"}}>Clear filters</button></div>}
+              </div>
+            );
 
             // ── CARD VIEW ────────────────────────────────────────────────────
             if(viewMode==="card") return(
@@ -29270,111 +29339,269 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </div>
             );
 
-            // ── LIST VIEW ────────────────────────────────────────────────────
-            // Stage and health are two things (2026-11-28): the stage chip is
-            // the step's own colour, never red; health is a dot with its reason
-            // in words ("12d past turnover"). On a phone each project is a card,
-            // not a row of an 820px table whose Turnover column is off-screen.
+            // ── SHARED PIECES (Board + List) ─────────────────────────────────
+            // One meaning per colour (2026-11-30, Paulo: "the table looks messy"):
+            // the left bar / dot = health; red text = late; amber = at risk; pink
+            // = missing info (exactly the Missing Info rule, shown in the column
+            // it is about); the stage control = its step's colour. CE / JO are
+            // plain grey text, not coloured chips. Stage and health stay two
+            // things: the stage colour is never red.
+            const MONO="'IBM Plex Mono',monospace";
             const stepOf=d=>projStageFlow(d)[projStepIndex(d)];
+            // "David Melendez (PM)" → "David Melendez": the column already says PM.
+            const personName=n=>String(n||"").replace(/\s*\([^)]*\)\s*$/,"");
+            const openDeal=d=>{setSelDeal(d.id);setShowTeamEdit(false);};
+            // "Mark as done" shows only near the end (Installation / Punchlist, or 90%+)
+            // so 100+ rows don't each carry one; earlier, picking Close-Out in the
+            // dropdown (or dropping on Done in the Board) runs the same step.
+            const canDoneOf=(d,pcL)=>{
+              const nearEnd=["10 · Installation","11 · Punchlist"].includes(d.stage)||projProgressPct(pcL,d)>=PUNCHLIST_MIN_PCT;
+              return nearEnd&&WON_STAGES.indexOf(d.stage)>-1&&WON_STAGES.indexOf(d.stage)<WON_STAGES.indexOf(DONE_STAGE)&&canSetDealStage(role,d.stage,DONE_STAGE);
+            };
+            const doneBtn=d=>(
+              <button onClick={e=>{e.stopPropagation();markDone(d);}} title="Move to Close-Out and tell Finance to send the final billing"
+                style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:6,padding:"2px 8px",fontFamily:"inherit",fontSize:".66rem",fontWeight:700,color:"#047857",cursor:"pointer",whiteSpace:"nowrap"}}>✓ Mark as done</button>
+            );
             const stageCtl=(d,pcL)=>{
               const stageLabel=projStageLabel(d,pcL);
               const sc=stepOf(d)?.color||"#64748b";
               const opts=WON_STAGES.filter(s=>s===d.stage||canSetDealStage(role,d.stage,s));
-              // The button shows only near the end (Installation / Punchlist, or 90%+ done)
-              // so 100+ rows don't each carry one; earlier, picking Close-Out in the
-              // dropdown runs the same Mark as done step.
-              const nearEnd=["10 · Installation","11 · Punchlist"].includes(d.stage)||projProgressPct(pcL,d)>=PUNCHLIST_MIN_PCT;
-              const canDone=nearEnd&&WON_STAGES.indexOf(d.stage)>-1&&WON_STAGES.indexOf(d.stage)<WON_STAGES.indexOf(DONE_STAGE)&&canSetDealStage(role,d.stage,DONE_STAGE);
               return(
-                <span onClick={e=>e.stopPropagation()} style={{display:"inline-flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                <span onClick={e=>e.stopPropagation()} style={{display:"inline-flex",flexDirection:"column",alignItems:"flex-start",gap:4,maxWidth:"100%"}}>
                   {opts.length>1?(
                     <select value={d.stage||""} aria-label={`Stage of ${d.contact||d.client}`} title={stageLabel}
                       onChange={async e=>{const st=e.target.value;if(st===d.stage)return;if(st===DONE_STAGE){await markDone(d);return;}await changeDealStage(d.id,st);}}
-                      style={{fontFamily:"inherit",fontSize:".72rem",fontWeight:600,padding:"4px 6px",borderRadius:6,border:`1.5px solid ${sc}55`,background:sc+"10",color:"#0f172a",maxWidth:170,cursor:"pointer"}}>
+                      style={{fontFamily:"inherit",fontSize:".72rem",fontWeight:600,padding:"3px 4px",borderRadius:6,border:`1.5px solid ${sc}55`,background:sc+"10",color:"#0f172a",maxWidth:"100%",cursor:"pointer"}}>
                       {opts.map(s=><option key={s} value={s}>{s}</option>)}
                     </select>
                   ):(
-                    <span style={{fontSize:".7rem",fontWeight:700,padding:"3px 9px",borderRadius:20,background:sc+"14",color:sc,border:`1px solid ${sc}40`,whiteSpace:"nowrap"}}>{stageLabel}</span>
+                    <span style={{fontSize:".7rem",fontWeight:700,padding:"2px 9px",borderRadius:20,background:sc+"14",color:sc,border:`1px solid ${sc}40`,whiteSpace:"nowrap"}}>{stageLabel}</span>
                   )}
-                  {canDone&&(
-                    <button onClick={()=>markDone(d)} title="Move to Close-Out and tell Finance to send the final billing"
-                      style={{background:"#059669",border:"none",borderRadius:6,padding:"4px 10px",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,color:"#fff",cursor:"pointer",whiteSpace:"nowrap"}}>✓ Mark as done</button>
-                  )}
+                  {canDoneOf(d,pcL)&&doneBtn(d)}
                 </span>
               );
             };
-            const healthLine=(d,pcL)=>{
-              const h=healthOf(d,pcL);const[c,l]=HC[h.key];
-              return(
-                <span title={l} style={{display:"inline-flex",alignItems:"center",gap:5,fontSize:".7rem",fontWeight:600,color:h.key==="green"||h.key==="done"?"#475569":c,lineHeight:1.3}}>
-                  <span style={{width:8,height:8,borderRadius:"50%",background:c,flexShrink:0}}/>
-                  {h.why||l}
-                </span>
-              );
-            };
-            const progressBar=(d,pcL)=>{
+            const pctCell=(d,pcL,miss)=>{
               const p=projPct(pcL,d);
-              if(p==null) return <span style={{fontSize:".7rem",color:"#94a3b8",fontStyle:"italic",whiteSpace:"nowrap"}}>No % yet</span>;
+              if(p==null) return miss.includes("pct")
+                ?<span style={{fontSize:".7rem",fontWeight:700,color:MISS_C,whiteSpace:"nowrap"}}>No % yet</span>
+                :<span style={{fontSize:".7rem",color:"#cbd5e1"}}>—</span>;
               const c=p>=100?"#059669":p>=PUNCHLIST_MIN_PCT?"#0d9488":"#3b82f6";
               return(
-                <span style={{display:"inline-flex",alignItems:"center",gap:6,minWidth:0}}>
-                  <span style={{flex:1,minWidth:44,maxWidth:90,height:6,borderRadius:3,background:"#e2e8f0",overflow:"hidden"}}>
+                <span style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                  <span style={{flex:"1 1 auto",minWidth:36,maxWidth:80,height:6,borderRadius:3,background:"#e2e8f0",overflow:"hidden"}}>
                     <span style={{display:"block",height:"100%",width:`${Math.min(100,p)}%`,background:c}}/>
                   </span>
-                  <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".7rem",fontWeight:700,color:"#0f172a"}}>{p}%</span>
+                  <span style={{fontFamily:MONO,fontSize:".7rem",fontWeight:700,color:"#0f172a"}}>{p}%</span>
                 </span>
               );
             };
-            // The date, plus days left while there are some; once it's past, the
-            // Health line already says "Nd past turnover", so it isn't said twice.
-            const turnoverTxt=pcL=>{
-              const dl=dLeftOf(pcL?.targetEndDate);
-              if(dl==null) return {t:"—",c:"#cbd5e1"};
-              return {t:dl<0?pcL.targetEndDate:`${pcL.targetEndDate} · ${dl===0?"due today":`${dl}d left`}`,c:dl<0?"#dc2626":dl<=7?"#d97706":"#475569"};
+            // Turnover and health in one place: the date, then what it means
+            // ("109d late", "Behind · 12d left", "30d left"). The old Health
+            // column repeated "109d past turnover" right next to the red date.
+            const dueBits=(d,pcL,miss)=>{
+              const h=healthOf(d,pcL);
+              return {h,due:pcL?.targetEndDate||"",late:isPastDeadline(d),dot:HC[h.key][0],
+                tone:h.key==="red"?"#dc2626":h.key==="yellow"?"#b45309":"#64748b",
+                noDate:miss.includes("tat"),same:miss.includes("same")};
             };
-            // "David Melendez (PM)" → "David Melendez": the column already says PM.
-            const personName=n=>String(n||"").replace(/\s*\([^)]*\)\s*$/,"");
-            const missLine=d=>{
-              const m=missingOf(d);if(!m.length) return null;
-              return <div style={{marginTop:4,fontSize:".66rem",fontWeight:700,color:"#be185d"}}>⚠ Missing: {m.map(missLabel).join(" · ")}</div>;
+            const dueCell=(d,pcL,miss)=>{
+              const b=dueBits(d,pcL,miss);
+              if(!b.due) return b.noDate
+                ?<span style={{fontSize:".7rem",fontWeight:700,color:MISS_C}}>No turnover date</span>
+                :<span style={{fontSize:".7rem",color:"#cbd5e1"}}>—</span>;
+              return(
+                <div title={b.h.why} style={{minWidth:0}}>
+                  <div style={{fontFamily:MONO,fontSize:".72rem",fontWeight:600,color:"#334155",whiteSpace:"nowrap"}}>{b.due}</div>
+                  <div style={{display:"flex",alignItems:"center",gap:5,marginTop:2,fontSize:".68rem",fontWeight:600,color:b.tone,minWidth:0}}>
+                    <span style={{width:7,height:7,borderRadius:"50%",background:b.dot,flexShrink:0}}/>
+                    <span style={{whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{b.h.short}</span>
+                  </div>
+                  {b.same&&<div style={{marginTop:2,fontSize:".64rem",fontWeight:700,color:MISS_C,whiteSpace:"nowrap"}}>Turnover = award date</div>}
+                </div>
+              );
             };
+            // "Oct 23" (this year) / "Oct 23, 2027": narrow Board cards keep room for "38d late".
+            const shortDate=ymd=>{
+              const[y,m,dd]=String(ymd).slice(0,10).split("-").map(Number);
+              const s=new Date(Date.UTC(y,m-1,dd)).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+              return y===Number(todayStr.slice(0,4))?s:`${s}, ${y}`;
+            };
+            // One-line version for cards (Board, phone list); `compact` = short date.
+            const dueInline=(b,compact)=>(
+              <div title={`Turnover ${b.due||"not set"}: ${b.h.why}`} style={{display:"flex",alignItems:"center",gap:5,fontSize:".68rem",fontWeight:600,color:b.noDate?MISS_C:b.tone,minWidth:0}}>
+                <span style={{width:7,height:7,borderRadius:"50%",background:b.dot,flexShrink:0}}/>
+                <span style={{whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+                  {b.due?<><span style={{fontFamily:compact?"inherit":MONO,color:"#475569"}}>{compact?shortDate(b.due):b.due}</span> · {b.h.short}</>:b.h.short}
+                </span>
+              </div>
+            );
             const statusChip=pcL=>{
               const sm=statusMeta(pcL?.siteStatus);if(!sm) return null;
-              return <span title={pcL.siteStatusNote||sm.name} style={{display:"inline-block",fontSize:".62rem",fontWeight:800,textTransform:"uppercase",letterSpacing:".04em",padding:"2px 7px",borderRadius:4,background:sm.color,color:"#fff",whiteSpace:"nowrap"}}>{sm.name}</span>;
+              return <span title={pcL.siteStatusNote||sm.name} style={{display:"inline-block",flexShrink:0,fontSize:".58rem",fontWeight:800,textTransform:"uppercase",letterSpacing:".04em",padding:"1px 6px",borderRadius:4,background:sm.color,color:"#fff",whiteSpace:"nowrap"}}>{sm.name}</span>;
             };
-            const codeChip=(txt,bg,fg,bd)=><span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,padding:"1px 5px",borderRadius:3,background:bg,color:fg,border:`1px solid ${bd}`,whiteSpace:"nowrap"}}>{txt}</span>;
+            const clientLine=(d,joL)=>[d.client!==d.contact?d.client:"",d.location||joL?.location||""].filter(Boolean).join(" · ");
+            const idLine=(d,joL,pcL)=>{
+              const ids=[d.ceNo,joL?.joNo].filter(Boolean).join(" · ");
+              if(!ids&&!pcL?.warehouseOnly) return null;
+              return <div style={{fontFamily:MONO,fontSize:".62rem",color:"#94a3b8",marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{ids}{pcL?.warehouseOnly&&<span style={{color:"#92400e"}}>{ids?" · ":""}📦 WH only</span>}</div>;
+            };
+
+            // ── BOARD (kanban) ───────────────────────────────────────────────
+            // One column per stage step (Paulo, 2026-11-30). Desktop: drag a card
+            // to another column. The move goes through markDone / changeDealStage,
+            // so who-may, the stage-skip and CE warnings, the Completed financial
+            // gate and the Telegrams all still apply; a drop always asks first (a
+            // drop on the wrong column would otherwise tell three chats). Phone: no
+            // dragging; each card carries the stage dropdown instead.
+            if(viewMode==="board"){
+              const dragDeal=dragId?pcRows.find(x=>x.id===dragId):null;
+              const canDrag=d=>!isMobile&&WON_STAGES.some(s=>s!==d.stage&&canSetDealStage(role,d.stage,s));
+              const targetOf=(d,col)=>{const st=projStageFlow(d)[col.i];return st&&!st.stages.includes(d.stage)&&canSetDealStage(role,d.stage,st.target)?st:null;};
+              const moveTo=async(d,col)=>{
+                const st=targetOf(d,col);if(!st) return;
+                const name=d.contact||d.client;
+                // Into Done from an earlier step = Mark as done (its own confirmation,
+                // with what is left to bill; Finance is told to send the final billing).
+                if(st.target===DONE_STAGE&&WON_STAGES.indexOf(d.stage)<WON_STAGES.indexOf(DONE_STAGE)){await markDone(d);return;}
+                const ci=projStepIndex(d);
+                const skipped=col.i>ci+1?projStageFlow(d).slice(ci+1,col.i).map(s=>s.label):[];
+                const ok=await uiConfirm(`Move "${name}" to ${st.label}?\n\n${stepOf(d)?.label||d.stage} → ${st.label} (stage ${st.target}). Sales, Ops and Management are told on Telegram.${skipped.length?`\n\n⚠️ This skips ${skipped.join(", ")}.`:""}`);
+                if(!ok) return;
+                if(await changeDealStage(d.id,st.target,{jumpConfirmed:true})) toastEmit(`${name} → ${st.label}`,"success");
+              };
+              const canMove=canSetDealStage(role,"07 · Briefing","08 · Fabrication");
+              const canMarkDone=canSetDealStage(role,"11 · Punchlist",DONE_STAGE);
+              const closedN=pcRows.length-activeWon.length;
+              // Open steps while open projects are shown, closed steps while closed ones
+              // are; on the active views Done is a slim drop zone instead of 100+ cards.
+              const cols=PROJECT_BOARD_COLS.filter(c=>c.closed?hasClosed:pcFilter!=="completed");
+              const doneCol=PROJECT_BOARD_COLS.find(c=>c.key==="done");
+              const slimDone=!hasClosed&&!isMobile&&!!doneCol;
+              const cardsIn=col=>parentList.filter(d=>colOf(d)===col.i);
+              const card=d=>{
+                const pcL=pcards[d.id], joL=dealJo(jos,d.id), miss=missingOf(d), b=dueBits(d,pcL,miss);
+                const name=d.contact||d.client, cl=clientLine(d,joL);
+                const pm=personName(pcL?.pm1||joL?.pm1||"");
+                const col=PROJECT_BOARD_COLS[colOf(d)], own=projStageLabel(d,pcL);
+                const drag=canDrag(d);
+                return(
+                  <div key={d.id} draggable={drag}
+                    onDragStart={e=>{try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",d.id);}catch{}setDragId(d.id);}}
+                    onDragEnd={()=>{setDragId(null);setDragCol(null);}}
+                    {...clickable(()=>openDeal(d))} aria-label={`Open ${name}`}
+                    style={{background:"#fff",border:"1px solid #e2e8f0",borderLeft:`3px solid ${b.dot}`,borderRadius:8,padding:"8px 10px",marginBottom:6,cursor:drag?"grab":"pointer",opacity:dragId===d.id?.45:1,boxShadow:"0 1px 2px rgba(15,23,42,.04)"}}>
+                    <div style={{display:"flex",alignItems:"flex-start",gap:6}}>
+                      <div title={name} style={{flex:1,minWidth:0,fontWeight:700,fontSize:".78rem",color:"#0f172a",lineHeight:1.3,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{name}</div>
+                      {statusChip(pcL)}
+                    </div>
+                    {cl&&<div title={cl} style={{fontSize:".66rem",color:"#64748b",marginTop:1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{cl}</div>}
+                    {/* A construction job sits in Fabrication's / Installation's column: say its own step. */}
+                    {col&&own!==col.label&&<div style={{marginTop:4}}><span style={{fontSize:".6rem",fontWeight:700,padding:"1px 6px",borderRadius:10,background:(stepOf(d)?.color||"#64748b")+"14",color:stepOf(d)?.color||"#64748b"}}>{own}</span></div>}
+                    <div style={{marginTop:6}}>{pctCell(d,pcL,miss)}</div>
+                    <div style={{marginTop:5}}>{dueInline(b,true)}</div>
+                    {b.same&&<div style={{fontSize:".62rem",fontWeight:700,color:MISS_C,marginTop:2}}>Turnover = award date</div>}
+                    <div style={{display:"flex",justifyContent:"space-between",gap:6,marginTop:5,fontSize:".64rem",minWidth:0}}>
+                      <span style={{whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",color:pm?"#475569":miss.includes("pm")?MISS_C:"#94a3b8",fontWeight:pm?500:700}}>{pm||"No PM"}</span>
+                      <span style={{fontFamily:MONO,color:"#94a3b8",flexShrink:0}}>{joL?.joNo||d.ceNo||""}</span>
+                    </div>
+                    {isMobile?<div style={{marginTop:7}}>{stageCtl(d,pcL)}</div>:canDoneOf(d,pcL)&&<div style={{marginTop:6}}>{doneBtn(d)}</div>}
+                  </div>
+                );
+              };
+              if(isMobile) return(
+                <div style={{display:"flex",flexDirection:"column",gap:14}}>
+                  {cols.map(col=>{
+                    const cards=cardsIn(col);
+                    return(
+                      <section key={col.key} aria-label={`${col.label}: ${cards.length}`}>
+                        <div style={{display:"flex",alignItems:"center",gap:6,padding:"0 2px 6px",marginBottom:8,borderBottom:`2px solid ${col.color}33`}}>
+                          <span style={{width:8,height:8,borderRadius:"50%",background:col.color,flexShrink:0}}/>
+                          <span style={{fontSize:".8rem",fontWeight:800,color:"#0f172a"}}>{col.label}</span>
+                          {col.alt&&<span style={{fontSize:".62rem",color:"#94a3b8"}}>/ {col.alt}</span>}
+                          <span style={{marginLeft:"auto",fontSize:".72rem",fontWeight:800,color:"#64748b",fontVariantNumeric:"tabular-nums"}}>{cards.length}</span>
+                        </div>
+                        {cards.length?cards.map(card):<div style={{fontSize:".7rem",color:"#cbd5e1",padding:"0 2px"}}>None</div>}
+                      </section>
+                    );
+                  })}
+                </div>
+              );
+              const colBox=(col,slim)=>{
+                const cards=slim?[]:cardsIn(col);
+                const ok=!!(dragDeal&&targetOf(dragDeal,col));
+                const over=ok&&dragCol===col.i;
+                // Empty columns (Briefing is often 0) and the Done drop zone stay
+                // narrow, so Kickoff → Punchlist fit a ~1000px screen without scrolling.
+                const narrow=slim||!cards.length;
+                return(
+                  <div key={col.key+(slim?"-drop":"")} role="group" aria-label={slim?`${col.label}: drop here to mark as done`:`${col.label}: ${cards.length} project${cards.length===1?"":"s"}`}
+                    onDragOver={e=>{if(!ok)return;e.preventDefault();try{e.dataTransfer.dropEffect="move";}catch{}if(dragCol!==col.i)setDragCol(col.i);}}
+                    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))setDragCol(c=>c===col.i?null:c);}}
+                    onDrop={e=>{e.preventDefault();const d=dragDeal;setDragId(null);setDragCol(null);if(d&&ok)moveTo(d,col);}}
+                    style={{flex:narrow?`0 0 ${slim?132:112}px`:"1 1 180px",minWidth:narrow?(slim?132:112):170,maxWidth:narrow?(slim?132:112):320,boxSizing:"border-box",display:"flex",flexDirection:"column",maxHeight:"calc(100vh - 230px)",
+                      background:over?col.color+"14":"#f8fafc",border:`1.5px ${ok&&!over?"dashed":"solid"} ${ok?col.color:"#eef2f7"}`,borderRadius:10,padding:"8px 8px 4px",transition:"background .12s,border-color .12s"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:6,padding:"0 2px 6px"}}>
+                      <span style={{width:8,height:8,borderRadius:"50%",background:col.color,flexShrink:0}}/>
+                      <span style={{flex:1,minWidth:0,fontSize:".74rem",fontWeight:800,color:"#0f172a",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{col.label}</span>
+                      {!slim&&<span style={{fontSize:".66rem",fontWeight:700,color:"#64748b",background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,padding:"0 7px",fontVariantNumeric:"tabular-nums"}}>{cards.length}</span>}
+                    </div>
+                    {col.alt&&!slim&&<div style={{fontSize:".6rem",color:"#94a3b8",padding:"0 2px 6px",marginTop:-3}}>Construction: {col.alt}</div>}
+                    {slim?(
+                      <div style={{fontSize:".66rem",color:"#64748b",lineHeight:1.45,padding:"2px 2px 6px"}}>
+                        {canMarkDone&&(ok?"Drop to mark it done.":"Drag a finished project here to mark it done.")}
+                        {closedN>0&&<div style={{marginTop:canMarkDone?8:0}}><button onClick={()=>setPcFilter("completed")} style={{background:"none",border:"none",padding:0,color:"#2563eb",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,cursor:"pointer",textAlign:"left"}}>Show {closedN} closed →</button></div>}
+                      </div>
+                    ):(
+                      <div style={{overflowY:"auto",flex:"1 1 auto",minHeight:48}}>
+                        {cards.length?cards.map(card):<div style={{fontSize:".68rem",color:"#cbd5e1",textAlign:"center",padding:"14px 0"}}>—</div>}
+                      </div>
+                    )}
+                  </div>
+                );
+              };
+              return(
+                <div>
+                  {canMove&&<div style={{fontSize:".7rem",color:"#94a3b8",marginBottom:8}}>Drag a card to another column to change its stage. Click a card to open the project.</div>}
+                  <div style={{display:"flex",gap:10,overflowX:"auto",paddingBottom:8,alignItems:"stretch"}}>
+                    {cols.map(col=>colBox(col,false))}
+                    {slimDone&&colBox(doneCol,true)}
+                  </div>
+                </div>
+              );
+            }
+
+            // ── LIST VIEW ────────────────────────────────────────────────────
+            // Five columns instead of nine, so it fits without scrolling sideways:
+            // Project (name / client · location / CE · JO), Stage, Progress,
+            // Turnover (date + health), Team (PM, then Coordinator and AE). Subcons
+            // are on the Cards view and the project page. On a phone each project
+            // is a card.
 
             if(isMobile) return(
               <div style={{display:"flex",flexDirection:"column",gap:8}}>
                 {parentList.map(d=>{
-                  const pcL=pcards[d.id];
-                  const hc=HC[getHealth(d,pcL)][0];
-                  const joL=dealJo(jos,d.id);
+                  const pcL=pcards[d.id], joL=dealJo(jos,d.id), miss=missingOf(d), b=dueBits(d,pcL,miss);
                   const pmL=personName(pcL?.pm1||joL?.pm1||"");
                   const coL=personName(pcL?.coordinator||joL?.coordinator||"");
-                  const due=pcL?.targetEndDate;
+                  const cl=clientLine(d,joL);
                   return(
-                    <div key={d.id} {...clickable(()=>{setSelDeal(d.id);setShowTeamEdit(false);})} aria-label={`Open ${d.contact||d.client}`}
-                      style={{background:"#fff",border:"1px solid #e2e8f0",borderLeft:`4px solid ${hc}`,borderRadius:10,padding:"11px 12px",cursor:"pointer"}}>
-                      {pcL?.siteStatus&&<div style={{marginBottom:4}}>{statusChip(pcL)}</div>}
-                      <div style={{fontWeight:700,fontSize:".88rem",color:"#0d1117",lineHeight:1.25}}>{d.contact||d.client}</div>
-                      <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap",marginTop:3}}>
-                        {d.client!==d.contact&&<span style={{fontSize:".7rem",color:"#7c3aed"}}>{d.client}</span>}
-                        {d.ceNo&&codeChip(d.ceNo,"#eff6ff","#1d4ed8","#bfdbfe")}
-                        {joL&&codeChip(joL.joNo,"#f0fdf4","#166534","#bbf7d0")}
-                        {pcL?.warehouseOnly&&codeChip("📦 WH","#fffbeb","#92400e","#fde68a")}
+                    <div key={d.id} {...clickable(()=>openDeal(d))} aria-label={`Open ${d.contact||d.client}`}
+                      style={{background:"#fff",border:"1px solid #e2e8f0",borderLeft:`4px solid ${b.dot}`,borderRadius:10,padding:"10px 12px",cursor:"pointer"}}>
+                      <div style={{display:"flex",alignItems:"flex-start",gap:6}}>
+                        <div style={{flex:1,minWidth:0,fontWeight:700,fontSize:".86rem",color:"#0f172a",lineHeight:1.25}}>{d.contact||d.client}</div>
+                        {statusChip(pcL)}
                       </div>
-                      {missLine(d)}
-                      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginTop:9}}>
+                      {cl&&<div style={{fontSize:".7rem",color:"#64748b",marginTop:2}}>{cl}</div>}
+                      {idLine(d,joL,pcL)}
+                      <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:10,marginTop:9}}>
                         {stageCtl(d,pcL)}
-                        {progressBar(d,pcL)}
+                        <div style={{minWidth:90,paddingTop:5}}>{pctCell(d,pcL,miss)}</div>
                       </div>
-                      <div style={{marginTop:8,display:"flex",alignItems:"baseline",gap:6,flexWrap:"wrap"}}>
-                        {healthLine(d,pcL)}
-                        {due&&<span style={{fontSize:".68rem",color:"#64748b"}}>· due {due}</span>}
-                      </div>
+                      <div style={{marginTop:8}}>{dueInline(b)}</div>
+                      {b.same&&<div style={{fontSize:".64rem",fontWeight:700,color:MISS_C,marginTop:2}}>Turnover = award date</div>}
                       <div style={{marginTop:4,fontSize:".68rem",color:"#64748b",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
-                        {pmL?<>PM <b style={{color:"#334155",fontWeight:600}}>{pmL}</b></>:<span style={{color:"#94a3b8",fontStyle:"italic"}}>No PM</span>}
+                        {pmL?<>PM <b style={{color:"#334155",fontWeight:600}}>{pmL}</b></>:<span style={{color:miss.includes("pm")?MISS_C:"#94a3b8",fontWeight:700}}>No PM</span>}
                         {coL&&<> · Coor <b style={{color:"#334155",fontWeight:600}}>{coL}</b></>}
                       </div>
                     </div>
@@ -29383,66 +29610,54 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </div>
             );
 
+            const TH={fontFamily:MONO,fontSize:".56rem",fontWeight:600,textTransform:"uppercase",letterSpacing:".1em",color:"#94a3b8",padding:"9px 12px",textAlign:"left",whiteSpace:"nowrap"};
+            const TD={padding:"9px 12px",verticalAlign:"top",overflow:"hidden"};
+            const sub={fontSize:".66rem",color:"#64748b",marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"};
             return(
               <div style={{background:"#fff",borderRadius:10,border:"1px solid #e2e8f0",overflow:"hidden",boxShadow:"0 1px 4px rgba(0,0,0,.05)"}}>
                 <div style={{overflowX:"auto"}}>
-                  <table style={{width:"100%",borderCollapse:"collapse",minWidth:980}}>
+                  <table style={{width:"100%",borderCollapse:"collapse",tableLayout:"fixed",minWidth:760}}>
+                    <colgroup>
+                      <col style={{width:4}}/><col/><col style={{width:164}}/><col style={{width:118}}/><col style={{width:156}}/><col style={{width:176}}/>
+                    </colgroup>
                     <thead>
-                      <tr style={{background:"#f8fafc",borderBottom:"2px solid #e2e8f0"}}>
-                        <th style={{width:4,padding:0}}></th>
-                        {["Project / Client","Stage","Progress","Health","Turnover","PM","Coordinator","AE","Subcons"].map(h=>(
-                          <th key={h} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".56rem",fontWeight:600,textTransform:"uppercase",letterSpacing:".1em",color:"#94a3b8",padding:"10px 14px",textAlign:"left",whiteSpace:"nowrap"}}>{h}</th>
-                        ))}
+                      <tr style={{background:"#f8fafc",borderBottom:"1px solid #e2e8f0"}}>
+                        <th style={{padding:0}}></th>
+                        {["Project","Stage","Progress","Turnover","Team"].map(h=><th key={h} style={TH}>{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {parentList.map(d=>{
-                        const pcL=pcards[d.id];
-                        const hL=getHealth(d,pcL);const[hcL]=HC[hL];
-                        const joL=dealJo(jos,d.id);
-                        const aeL=pcL?.aeAssigned||joL?.aeAssigned||d.salesOwner||"—";
+                        const pcL=pcards[d.id], joL=dealJo(jos,d.id), miss=missingOf(d), b=dueBits(d,pcL,miss);
+                        const name=d.contact||d.client, cl=clientLine(d,joL);
                         const pm1L=personName(pcL?.pm1||joL?.pm1||"");
                         const pm2L=personName(pcL?.pm2||joL?.pm2||"");
-                        const coordL=personName(pcL?.coordinator||joL?.coordinator||"")||"—";
-                        const projSwosL=(swos||[]).filter(w=>w.projectId===d.id||w.dealId===d.id);
-                        const locL=d.location||joL?.location||"";
-                        const tt=turnoverTxt(pcL);
-                        const dash=<span style={{color:"#cbd5e1"}}>—</span>;
+                        const coordL=personName(pcL?.coordinator||joL?.coordinator||"");
+                        const aeL=personName(pcL?.aeAssigned||joL?.aeAssigned||d.salesOwner||"");
                         return(
-                          <tr key={d.id} style={{borderBottom:"1px solid #e2e8f0",cursor:"pointer"}}
-                            onClick={()=>{setSelDeal(d.id);setShowTeamEdit(false);}}
+                          <tr key={d.id} style={{borderBottom:"1px solid #f1f5f9",cursor:"pointer"}}
+                            onClick={()=>openDeal(d)}
                             onMouseEnter={e=>e.currentTarget.style.background="#f8fafc"}
                             onMouseLeave={e=>e.currentTarget.style.background=""}>
                             {/* Health colour bar */}
-                            <td style={{width:4,padding:0,background:hcL}}></td>
-                            {/* Project / Client / location */}
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",maxWidth:260}}>
-                              {pcL?.siteStatus&&<div style={{marginBottom:3}}>{statusChip(pcL)}</div>}
-                              <div style={{fontWeight:700,fontSize:".82rem",color:"#0d1117",lineHeight:1.25}}>{d.contact||d.client}</div>
-                              <div style={{fontSize:".68rem",color:"#7c3aed",marginTop:1}}>{d.client!==d.contact?d.client:""}{locL&&<span style={{color:"#64748b"}}>{d.client!==d.contact?" · ":""}{locL}</span>}</div>
-                              <div style={{display:"flex",gap:4,flexWrap:"wrap",marginTop:4}}>
-                                {d.ceNo&&codeChip(d.ceNo,"#eff6ff","#1d4ed8","#bfdbfe")}
-                                {joL&&codeChip(joL.joNo,"#f0fdf4","#166534","#bbf7d0")}
-                                {pcL?.warehouseOnly&&codeChip("📦 WH","#fffbeb","#92400e","#fde68a")}
+                            <td title={HC[b.h.key][1]} style={{padding:0,background:b.dot}}></td>
+                            <td style={TD}>
+                              <div style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                                <span title={name} style={{minWidth:0,fontWeight:700,fontSize:".82rem",color:"#0f172a",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{name}</span>
+                                {statusChip(pcL)}
                               </div>
-                              {missLine(d)}
+                              {cl&&<div title={cl} style={{...sub,fontSize:".7rem"}}>{cl}</div>}
+                              {idLine(d,joL,pcL)}
                             </td>
-                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>{stageCtl(d,pcL)}</td>
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",minWidth:120}}>{progressBar(d,pcL)}</td>
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",maxWidth:220}}>{healthLine(d,pcL)}</td>
-                            <td style={{padding:"10px 14px",verticalAlign:"middle",whiteSpace:"nowrap",fontFamily:"'IBM Plex Mono',monospace",fontSize:".7rem",fontWeight:600,color:tt.c}}>{tt.t}</td>
-                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
-                              {pm1L?<><div style={{fontSize:".78rem",fontWeight:500,color:"#0d1117"}}>{pm1L}</div>{pm2L&&<div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1}}>+ {pm2L}</div>}</>:dash}
-                            </td>
-                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{coordL==="—"?dash:coordL}</td>
-                            <td style={{padding:"10px 14px",fontSize:".78rem",fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{aeL==="—"?dash:aeL}</td>
-                            <td style={{padding:"10px 14px",verticalAlign:"middle"}}>
-                              {projSwosL.length>0?(
-                                <div style={{display:"flex",flexWrap:"wrap",gap:3}}>
-                                  {projSwosL.slice(0,2).map(w=><span key={w.id} style={{fontSize:".68rem",fontWeight:600,padding:"1px 7px",borderRadius:20,background:"#eff6ff",border:"1px solid #bfdbfe",color:"#1d4ed8",whiteSpace:"nowrap"}}>{w.subcontractor||"?"}</span>)}
-                                  {projSwosL.length>2&&<span style={{fontSize:".65rem",color:"#94a3b8"}}>+{projSwosL.length-2}</span>}
-                                </div>
-                              ):dash}
+                            <td style={{...TD,overflow:"visible"}}>{stageCtl(d,pcL)}</td>
+                            <td style={{...TD,paddingTop:14}}>{pctCell(d,pcL,miss)}</td>
+                            <td style={TD}>{dueCell(d,pcL,miss)}</td>
+                            <td style={TD}>
+                              {pm1L
+                                ?<div title={pm2L?`PM: ${pm1L} + ${pm2L}`:`PM: ${pm1L}`} style={{fontSize:".76rem",fontWeight:600,color:"#0f172a",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{pm1L}{pm2L&&<span style={{color:"#94a3b8",fontWeight:500}}> +1</span>}</div>
+                                :<div style={{fontSize:".72rem",fontWeight:700,color:miss.includes("pm")?MISS_C:"#cbd5e1"}}>No PM</div>}
+                              {coordL&&<div title={`Coordinator: ${coordL}`} style={sub}>Coor · {coordL}</div>}
+                              {aeL&&<div title={`AE: ${aeL}`} style={sub}>AE · {aeL}</div>}
                             </td>
                           </tr>
                         );
@@ -29452,10 +29667,9 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                 </div>
               </div>
             );
-          })()}
-
-        </div>
-      ):(
+        })();
+        return <div>{toolbar}{views}</div>;
+      })():(
         // ── PROJECT HQ ─────────────────────────────────────────────────────
         (()=>{
           const pct=projPct(card,deal);
