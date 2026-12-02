@@ -15231,7 +15231,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         {(()=>{
           const q=(pipeSearch||"").toLowerCase();
           const STALE=14;
-          const pend=deals.filter(d=>d.parentDealId&&d.addendumStatus==="Pending"&&!isLostStage(d.stage)
+          // A pending addendum whose parent is lost is lost too (the server moves it:
+          // trg_deals_lost_cascade_addenda); hide it here even before that lands.
+          const lostParent=d=>isLostStage(deals.find(p=>p.id===d.parentDealId)?.stage);
+          const pend=deals.filter(d=>d.parentDealId&&d.addendumStatus==="Pending"&&!isLostStage(d.stage)&&!lostParent(d)
               &&(pipeAE==="all"||d.salesOwner===pipeAE)
               &&(!q||[d.client,d.contact,d.ceNo,d.salesOwner,d.product].join(" ").toLowerCase().includes(q)))
             .map(d=>({...d,_wait:d.dateAcquired?Math.floor((new Date(today)-new Date(d.dateAcquired))/864e5):0}))
@@ -15256,6 +15259,26 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             logActivity(c.id,"Addendum approved",`${c.contact||c.client} — addendum approved by client (${money(c.value)}) → rolled into ${pname}`,session?.name);
             toastEmit&&toastEmit(`✅ Addendum approved — ${money(c.value)} now in ${pname}'s contract`,"success",6000);
           };
+          // Disapprove = the client turned the addendum down: it becomes Did Not
+          // Win (same as the pipeline's "Mark Did Not Win"), with a reason. Its
+          // addendum_status stays Pending: that field is approver-guarded, and a
+          // lost stage already keeps it out of contract, billing and this list.
+          const canDisapprove=c=>canApprove(c)||role==="Sales";
+          const disapprove=async(c)=>{
+            const reason=await uiPrompt(`Disapprove this addendum?\n\n${c.contact||c.client} — ${money(c.value)}\n\nIt moves to Did Not Win and leaves this list. Reason (required, e.g. "client declined the extra scope"):`,"");
+            if(reason===null) return;
+            const why=String(reason).trim();
+            if(why.length<5){toastEmit&&toastEmit("Give a reason (5+ characters) to disapprove.","error",7000);return;}
+            const stamp=new Date().toISOString().slice(0,10);
+            const notes=(c.notes||"")+`\n[DID NOT WIN ${stamp}]: Addendum disapproved — ${why} (${session?.name||role})`;
+            const upd={stage:"Did Not Win",probability:0,notes,updated_at:new Date().toISOString()};
+            if(isSupabaseReady()&&!await sbUpdate('deals',c.id,upd)){
+              toastEmit&&toastEmit("Addendum NOT disapproved: the server didn't confirm it. Try again.","error",9000);return;
+            }
+            upDeals(ds=>ds.map(d=>d.id===c.id?{...d,stage:"Did Not Win",probability:0,notes}:d));
+            logActivity(c.id,"Did Not Win",`${c.contact||c.client} — addendum disapproved (${money(c.value)}): ${why}`,session?.name);
+            toastEmit&&toastEmit("Addendum disapproved — moved to Did Not Win.","success",6000);
+          };
           return(
             <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:12,padding:"12px 16px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
@@ -15277,6 +15300,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                     {!BUDGET_ONLY.includes(role)&&<div style={{fontFamily:"'IBM Plex Mono',monospace",fontWeight:700,fontSize:".8rem",color:"#d97706",whiteSpace:"nowrap"}}>{money(c.value)}</div>}
                     <span title={`Waiting ${c._wait} day${c._wait!==1?"s":""} since acquired`} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".64rem",fontWeight:700,padding:"2px 8px",borderRadius:20,whiteSpace:"nowrap",background:stale?"#fef2f2":"#f8fafc",color:stale?"#dc2626":"#64748b",border:`1px solid ${stale?"#fecaca":"#e2e8f0"}`}}>{stale?"⚠ ":""}{c._wait}d{stale?" · chase client":""}</span>
                     {canApprove(c)&&<button onClick={()=>approve(c)} style={{background:"#059669",border:"none",borderRadius:7,padding:"6px 14px",fontSize:".78rem",color:"#fff",cursor:"pointer",fontFamily:"inherit",fontWeight:700,flexShrink:0}}>✅ Approve</button>}
+                    {canDisapprove(c)&&<button onClick={()=>disapprove(c)} style={{background:"#fff",border:"1.5px solid #fecaca",borderRadius:7,padding:"6px 12px",fontSize:".78rem",color:"#dc2626",cursor:"pointer",fontFamily:"inherit",fontWeight:700,flexShrink:0}}>✕ Disapprove</button>}
                   </div>
                 );
               })}
