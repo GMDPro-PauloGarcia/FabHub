@@ -10328,6 +10328,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       // Subcon: paid only up to the PM-certified % (payable_payments_subcon_gate).
       // Subcon billing statement on file before any payment (payable_payments_subcon_gate,
       // migration 20261205060000).
+      // A cancelled PO's bill is not payable (payable_payments_po_cancelled_gate,
+      // migration 20261205080000). Subcon WOs aren't PO lines, so they never match.
+      {const no=p.poNumber||p.poId;const lines=no?prs.filter(x=>x.poNumber===no):[];
+       if(lines.length&&lines.every(x=>["Cancelled","Void"].includes(x.status))){toastEmit(`No payment: ${no} is cancelled, so ${p.apNumber||"this bill"} is not payable. Re-issue the PO or move the bill first.`,"error",9000);return false;}}
       if(payIsSubcon(p)&&!String(p.invoice_doc_path||"").trim()){toastEmit(`No payment: upload ${p.vendor||"the subcontractor"}'s billing statement on ${p.apNumber||"the billing"} first (Edit the billing › Subcon payment documents).`,"error",9000);return false;}
       if(payIsSubcon(p)&&e.kind!=="Retention release"){
         // Retention is held only by the full payment form (openPayModal). Cash Out ›
