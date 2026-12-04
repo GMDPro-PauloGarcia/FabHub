@@ -2,7 +2,7 @@ import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
 import {today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked} from "../shared";
 import {arSummary} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
-import {NO_BILL_KINDS} from "../data/ledger";
+import {NO_BILL_KINDS,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START} from "../data/ledger";
 
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
@@ -74,7 +74,9 @@ function DailyCashPosition({
   role="",username="",cashStale=false,payPays=[],canPay=false,onPayMany=null,
   // Running-balance cards (2026-11-26): each opens its page already showing what
   // it sums (App's goCollect / goBills / Loans); Checks scrolls to the table here.
-  onGoCollect=null,onGoBills=null,onOpenLoans=null,onLoans=null
+  onGoCollect=null,onGoBills=null,onOpenLoans=null,onLoans=null,
+  // Phase 2 (2026-12-04): opens a new PRV (payment request) prefilled from a row.
+  onNewPrv=null
 }){
   const floatRef=useRef(null);
   const[selDate,setSelDate]=useState(today);
@@ -283,9 +285,16 @@ function DailyCashPosition({
   // for a Type on every row that has an amount; older sheets only show the gap.
   // Stored in the existing fields: payableIds / noBill, plus billPending for a
   // supplier payment whose bill isn't linked yet.
-  const typeOf=r=>((Array.isArray(r?.payableIds)&&r.payableIds.length)||r?.payableId||r?.billPending)?BILL_TYPE:String(r?.noBill||"");
+  // A PRV Type (rent, utilities, gov't, tax: isPrvKind) keeps its Type in noBill
+  // and names its payment request in payableIds; billPending = no PRV yet.
+  const typeOf=r=>isPrvKind(r?.noBill)?String(r.noBill):((Array.isArray(r?.payableIds)&&r.payableIds.length)||r?.payableId||r?.billPending)?BILL_TYPE:String(r?.noBill||"");
   const withType=(r,v)=>{
     const o={...r};
+    if(isPrvKind(v)){
+      const keep=isPrvKind(o.noBill)&&Array.isArray(o.payableIds)?o.payableIds.filter(Boolean):[];
+      delete o.payableId;o.noBill=v;o.payableIds=keep;o.billPending=!keep.length;
+      return o;
+    }
     if(v===BILL_TYPE){o.billPending=!((Array.isArray(o.payableIds)&&o.payableIds.length)||o.payableId);delete o.noBill;}
     else{delete o.billPending;delete o.payableId;o.payableIds=[];if(v) o.noBill=v; else delete o.noBill;}
     return o;
@@ -294,6 +303,10 @@ function DailyCashPosition({
   const needsType=r=>n(r.amount)>0&&!typeOf(r);
   const untypedDisb=manualDisb.filter(needsType).length;
   const untypedChecks=floatChecks.filter(c=>!c.carried&&!c.cleared&&needsType(c)).length;
+  // PRV rows with no payment request linked yet (shown, never blocking Save).
+  const prvPending=r=>isPrvKind(r?.noBill)&&n(r.amount)>0&&!(Array.isArray(r.payableIds)&&r.payableIds.length);
+  const prvPendingDisb=manualDisb.filter(prvPending).length;
+  const prvPendingChecks=floatChecks.filter(c=>!c.cleared&&prvPending(c)).length;
   const typeSelect=(row,onPick)=>(
     <select value={typeOf(row)} disabled={readOnly} onChange={e=>onPick(e.target.value)}
       title={typeOf(row)?typeOf(row):"What is this payment? Pick a Type."}
@@ -301,7 +314,16 @@ function DailyCashPosition({
         border:`1px solid ${needsType(row)&&typeRequired?"#dc2626":"#cbd5e1"}`,color:typeOf(row)?"#0f172a":"#94a3b8"}}>
       <option value="">— Type —</option>
       <option value={BILL_TYPE}>{BILL_TYPE}</option>
-      {NO_BILL_KINDS.map(k=><option key={k} value={k}>{k}</option>)}
+      <optgroup label="Needs a payment request (PRV)">
+        {NO_BILL_KINDS.filter(isPrvKind).map(k=><option key={k} value={k}>{k}</option>)}
+      </optgroup>
+      <optgroup label="No bill">
+        {NO_BILL_KINDS.filter(k=>!isPrvKind(k)).map(k=>{
+          // From PRV_RULE_START only a Manager picks "Other" / "Owner / officer".
+          const off=!isMgr&&managerOnlyKind(k,selDate)&&typeOf(row)!==k;
+          return <option key={k} value={k} disabled={off}>{k}{MANAGER_ONLY_KINDS.includes(k)&&selDate>=PRV_RULE_START?" (Manager only)":""}</option>;
+        })}
+      </optgroup>
     </select>
   );
 
@@ -747,20 +769,22 @@ function DailyCashPosition({
   // Applied as a normal edit of this sheet, so it saves with Save like any other
   // change. Recording the AP payment in the same step goes through onPayMany.
   const[linkRow,setLinkRow]=useState(null);
-  const openLink=(row,ri)=>setLinkRow({ri,m:{key:`${selDate}#out#${row.id||ri}`,date:selDate,rowId:row.id||null,rowIndex:ri,bank:row.bank||"",
+  const openLink=(row,ri,list="out")=>setLinkRow({ri,list,m:{key:`${selDate}#${list==="check"?"chk":"out"}#${row.id||ri}`,date:selDate,rowId:row.id||null,rowIndex:ri,bank:row.bank||"",list,
     payee:payeeOf(row),particulars:particularsOf(row),amount:Math.round(n(row.amount)*100)/100,
     payableIds:Array.isArray(row.payableIds)?row.payableIds:(row.payableId?[row.payableId]:[]),noBill:String(row.noBill||"")}});
   const applyLink=(ids,noBill)=>{
-    const {ri,m}=linkRow||{};
-    const idx=m?.rowId?manualDisb.findIndex(x=>x.id===m.rowId):ri;
-    if(idx==null||idx<0||!manualDisb[idx]) return;
-    const md=[...manualDisb];
+    const {ri,m,list}=linkRow||{};
+    const rows=list==="check"?floatChecks:manualDisb;
+    const idx=m?.rowId?rows.findIndex(x=>x.id===m.rowId):ri;
+    if(idx==null||idx<0||!rows[idx]) return;
+    const md=[...rows];
     const row={...md[idx],payableIds:ids};
     delete row.payableId;
     if(noBill) row.noBill=noBill; else delete row.noBill;
-    if(ids.length||noBill) delete row.billPending;
+    if(isPrvKind(noBill)) row.billPending=!ids.length;
+    else if(ids.length||noBill) delete row.billPending;
     md[idx]=row;
-    f("disbursements.manual",md);
+    f(list==="check"?"floatingChecks":"disbursements.manual",md);
   };
   const billLinkLabel=(row)=>{
     const ids=Array.isArray(row?.payableIds)?row.payableIds:(row?.payableId?[row.payableId]:[]);
@@ -1227,12 +1251,12 @@ function DailyCashPosition({
                   <td style={{...td,padding:2}}>
                     <CurrInp value={row.amount||""} onChange={e=>{const md=[...manualDisb];md[ri]={...md[ri],amount:e.target.value};f("disbursements.manual",md);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                   </td>
-                  <td style={{...td,padding:2}}>{typeSelect(row,v=>{const md=[...manualDisb];md[ri]=withType(md[ri],v);f("disbursements.manual",md);if(v===BILL_TYPE&&!((row.payableIds||[]).length||row.payableId)&&n(row.amount)>0&&!readOnly) openLink(md[ri],ri);})}</td>
+                  <td style={{...td,padding:2}}>{typeSelect(row,v=>{const md=[...manualDisb];md[ri]=withType(md[ri],v);f("disbursements.manual",md);if((v===BILL_TYPE||isPrvKind(v))&&!((md[ri].payableIds||[]).length||md[ri].payableId)&&n(row.amount)>0&&!readOnly) openLink(md[ri],ri);})}</td>
                   <td style={{...td,fontSize:".7rem",color:"#475569"}}>
                     {readOnly||!(n(row.amount)>0)
                       ?billLinkLabel(row)
                       :<button onClick={()=>openLink(row,ri)} title="Tie this disbursement to the bill it paid" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
-                        {(row.payableIds?.length||row.payableId||row.noBill)?billLinkLabel(row):row.billPending?<span style={{color:"#dc2626",fontWeight:700}}>🔗 Which bill?</span>:"🔗 Link bill"}
+                        {prvPending(row)?<span style={{color:"#dc2626",fontWeight:700}}>🧾 Which PRV?</span>:(row.payableIds?.length||row.payableId||row.noBill)?billLinkLabel(row):row.billPending?<span style={{color:"#dc2626",fontWeight:700}}>🔗 Which bill?</span>:"🔗 Link bill"}
                       </button>}
                     {isLoanRow(row)&&n(row.amount)>0&&(()=>{const hit=loanOf(row,ri);const off=hit&&Math.abs((Number(hit.entry.principal)||0)+(Number(hit.entry.interest)||0)-n(row.amount))>0.009;
                       return <button onClick={()=>openLoanLink(row,ri)} title={hit?"Recorded on this loan":"Name the loan this paid (principal / interest)"} style={{marginTop:3,background:"none",border:`1px dashed ${hit&&!off?"#6ee7b7":"#fca5a5"}`,borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",textAlign:"left",width:"100%",color:hit&&!off?"#047857":"#dc2626",fontWeight:700}}>
@@ -1244,7 +1268,7 @@ function DailyCashPosition({
               <tr style={{background:"#f1e9e2"}}>
                 <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={3}>TOTAL</td>
                 <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}</td>
-                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedDisb&&loanUnlinked?" · ":""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
+                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedDisb&&(loanUnlinked||prvPendingDisb)?" · ":""}{prvPendingDisb?<span style={{color:"#dc2626"}}>{prvPendingDisb} without its PRV (🧾){loanUnlinked?" · ":""}</span>:""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
               </tr>
@@ -1287,7 +1311,11 @@ function DailyCashPosition({
                 <td style={{...td,padding:2}}>
                   <CurrInp value={row.amount||""} onChange={e=>set({amount:e.target.value})} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                 </td>
-                <td style={{...td,padding:2}}>{typeSelect(row,v=>{const fc=[...floatChecks];fc[ri]=withType(fc[ri],v);f("floatingChecks",fc);})}</td>
+                <td style={{...td,padding:2}}>{typeSelect(row,v=>{const fc=[...floatChecks];fc[ri]=withType(fc[ri],v);f("floatingChecks",fc);})}
+                  {isPrvKind(row.noBill)&&n(row.amount)>0&&(readOnly
+                    ?<div style={{fontSize:".66rem",marginTop:2}}>{prvPending(row)?<span style={{color:"#dc2626",fontWeight:700}}>🧾 No PRV yet</span>:billLinkLabel(row)}</div>
+                    :<button onClick={()=>openLink(row,ri,"check")} title="The payment request (PRV) this cheque pays" style={{marginTop:3,background:"none",border:`1px dashed ${prvPending(row)?"#fca5a5":"#cbd5e1"}`,borderRadius:5,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".66rem",textAlign:"left",width:"100%",color:prvPending(row)?"#dc2626":"#475569",fontWeight:prvPending(row)?700:500}}>
+                      {prvPending(row)?"🧾 Which PRV?":billLinkLabel(row)}</button>)}</td>
                 <td style={{...td,textAlign:"center"}}>
                   {row.cleared
                     ?<span style={{display:"inline-flex",alignItems:"center",gap:5}}>
@@ -1336,7 +1364,7 @@ function DailyCashPosition({
                   <tr style={{background:"#f1e9e2"}}>
                     <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={4}>TOTAL FLOATING (uncleared)</td>
                     <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(floatingTotal)}</td>
-                    <td style={{...td,fontSize:".68rem",color:untypedChecks&&typeRequired?"#dc2626":"#64748b"}}>{untypedChecks?`${untypedChecks} without a Type`:""}</td>
+                    <td style={{...td,fontSize:".68rem",color:untypedChecks&&typeRequired?"#dc2626":"#64748b"}}>{untypedChecks?`${untypedChecks} without a Type`:""}{untypedChecks&&prvPendingChecks?" · ":""}{prvPendingChecks?<span style={{color:"#dc2626"}}>{prvPendingChecks} without its PRV (🧾)</span>:""}</td>
                     <td style={{...td,border:"none",background:"#fff"}} colSpan={2}></td>
                   </tr>
                 </tbody>
@@ -1433,7 +1461,7 @@ function DailyCashPosition({
       })()}
       {linkRow&&<LinkModal key={linkRow.m.key} m={linkRow.m} r={{status:linkRow.m.payableIds.length?"linked":"none"}} onClose={()=>setLinkRow(null)}
         payables={payables} payPays={payPays} role={role} username={username} userName={userName} canPay={canPay&&!!onPayMany} onPayMany={onPayMany}
-        onSheetLink={applyLink}/>}
+        onNewPrv={onNewPrv} onSheetLink={applyLink}/>}
     </div>
   );
 }

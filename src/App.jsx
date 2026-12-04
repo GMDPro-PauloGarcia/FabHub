@@ -3594,7 +3594,13 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
     if(date==null && m.invoiceDate){ date=parse(billingDueTerms({ms:{invoiceDate:m.invoiceDate},deal}).dueDate); est=date!=null; }
     flows.push({date,amt:out,dir:"in",label:(deal&&(deal.client||deal.contact))||m.name||"Billing",ref:[m.invoiceNo,m.name].filter(Boolean).join(" · "),est});
   });
-  (payables||[]).filter(payIsOpen).forEach(p=>{
+  // Phase 2 (2026-12-04): a PRV the cash sheet already names (🧾) left the bank on
+  // that row, whose amount is already out of the opening book balance, so it
+  // isn't owed again even before its AP payment is recorded.
+  const sheetPaid=new Set();
+  Object.values(cashPositions||{}).forEach(pos=>[...(pos?.disbursements?.manual||[]),...(pos?.floatingChecks||[])]
+    .forEach(r=>(Array.isArray(r?.payableIds)?r.payableIds:[]).forEach(id=>id&&sheetPaid.add(id))));
+  (payables||[]).filter(payIsOpen).filter(p=>!(p.docType==="PRV"&&sheetPaid.has(p.id))).forEach(p=>{
     // What is still owed on the bill, not its full amount (part-payments netted off).
     flows.push({date:parse(p.dueDate),amt:payBalance(p),dir:"out",label:p.vendor||"Payable",ref:p.apNumber||p.poNumber||p.invoiceRef||""});
   });
@@ -3607,7 +3613,15 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
   payroll.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
   const payroll30=payroll.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
   // Monthly OPEX paid from the cash sheet: SSS / PhilHealth / Pag-IBIG by wording or tag, rent / utilities by tag.
-  const opex=payrollForecast(cashPositions,todayIso,new Date(today+(WEEKS*7-1)*DAY).toLocaleDateString("en-CA"),OPEX_STREAMS);
+  // An open PRV for the same item (its notes start with the Type, e.g. "Rent: …",
+  // or its payee / notes match the stream) within 20 days replaces the estimate:
+  // the PRV is already in the payments above.
+  const openPrvs=(payables||[]).filter(p=>p.docType==="PRV"&&payIsOpen(p)&&!sheetPaid.has(p.id));
+  const opex=payrollForecast(cashPositions,todayIso,new Date(today+(WEEKS*7-1)*DAY).toLocaleDateString("en-CA"),OPEX_STREAMS)
+    .filter(x=>{const st=OPEX_STREAMS.find(t=>t.key===x.key);if(!st) return true;
+      return !openPrvs.some(p=>{const txt=`${p.vendor||""} ${p.notes||""}`;
+        if(!(String(p.notes||"").startsWith(st.tag)||(st.re&&st.re.test(txt)))) return false;
+        const due=parse(p.dueDate)??today;return Math.abs(due-parse(x.date))<=20*DAY;});});
   opex.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
   const opex30=opex.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
   const opexKeys=new Set(opex.map(x=>x.key));
@@ -8646,6 +8660,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   };
   // A Finance bill with no PO: starts charged to GMD OPEX (a cost center).
   const opexBillForm=docType=>{const opex=costCenterDeals.find(d=>/opex/i.test(d.contact||d.client||""));return {...emptyPayForm(),docType,category:"Utility",projectId:opex?opex.id:null};};
+  // Phase 2 (2026-12-04): a cash-sheet row typed rent / utilities / gov't / tax
+  // opens its PRV here, prefilled (payee, amount, account code, GMD OPEX). It is
+  // saved by savePayable like any PRV: server-issued number, Pending until a
+  // bill approver approves it. The row then names it with 🧾.
+  const newPrvFromCash=roleCanInsert("payables")&&role!=="Cost Control"?(pre=>openBillForm({...opexBillForm("PRV"),...pre,docType:"PRV"})):null;
   // A supplier bill for an issued PO that has no bill on file yet (buildOrders row).
   const poBillForm=r=>{
     const line=(r.items||[]).find(l=>l.accountCode)||{};
@@ -16572,7 +16591,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -16602,7 +16621,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             cash-position disbursement tied to the bill it paid. */}
         {finTab==="expmon"&&(
           <ExpenseMonitoring cashPositions={cashPositions} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent} payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
-            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments}
+            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash}
             onNewPayable={roleCanInsert("payables")?()=>openBillForm({...emptyPayForm(),docType:"AP"}):null}
             onEditPayable={roleCanInsert("payables")?p=>openBillForm({...p},p.id):null}/>
         )}
@@ -17513,7 +17532,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           exps={exps}
           payables={payables}
           vouchers={vouchers}
-          loans={loans} onLoans={ls=>upLoans(()=>ls)}
+          loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash}
           suppliers={suppliers}
           subcons={subcons}
           inventory={inventory}
