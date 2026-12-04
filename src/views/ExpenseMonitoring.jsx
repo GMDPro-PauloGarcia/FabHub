@@ -1,7 +1,7 @@
 import React,{useState,useMemo} from "react";
 import {today as TODAY,Modal,Fld,Inp,Sel,uiAlert,uiPrompt,cashCanEdit,cashDayLocked,addDaysLocalISO} from "../shared";
 import {projDisplayName} from "../core";
-import {num,r2,php2,vendorKey,bankOf,bankLabel,cashMovements,reconcileLedger,payBalance,payIsOpen,NO_BILL_KINDS} from "../data/ledger";
+import {num,r2,php2,vendorKey,bankOf,bankLabel,cashMovements,reconcileLedger,payBalance,payIsOpen,NO_BILL_KINDS,PRV_KINDS,isPrvKind,prvCategory,managerOnlyKind} from "../data/ledger";
 import {chip,linkBtn,LedgerHost} from "./Ledgers";
 
 // ─── EXPENSE MONITORING (Accounting) ───────────────────────────────────────
@@ -39,7 +39,7 @@ const Card=({title,desc,right,children})=>(
   </div>
 );
 
-export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIsCurrent,payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],today=TODAY,role="",username="",userName="",canPay=false,onPayMany,onNewPayable,onEditPayable}){
+export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIsCurrent,payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],today=TODAY,role="",username="",userName="",canPay=false,onPayMany,onNewPayable,onEditPayable,onNewPrv=null}){
   const[day,setDay]=useState(today);
   const[cat,setCat]=useState("All");
   const[due,setDue]=useState("open");
@@ -195,7 +195,7 @@ export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIs
       </Card>
 
       {linkFor&&<LinkModal key={linkFor.m.key} m={linkFor.m} r={linkFor.r} onClose={()=>setLinkFor(null)} payables={payables} payPays={payPays} cashPositions={cashPositions} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent}
-        role={role} username={username} userName={userName} canPay={canPay} onPayMany={onPayMany} projName={projName}/>}
+        role={role} username={username} userName={userName} canPay={canPay} onPayMany={onPayMany} projName={projName} onNewPrv={onNewPrv}/>}
       <LedgerHost open={ledger} setOpen={setLedger} prs={prs} swos={swos} payables={payables} payPays={payPays} exps={exps} deals={deals} today={today}/>
     </div>
   );
@@ -204,7 +204,7 @@ export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIs
 // Also used by the Daily Cash Position row 🔗 (onSheetLink): there the link is
 // applied as an ordinary sheet edit and saved with the sheet's own Save (day
 // lock, Manager reason, "updated elsewhere" check), so nothing is written here.
-export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPositions,saveDayPos,cashDayIsCurrent,role,username,userName,canPay,onPayMany,projName=()=>"",onSheetLink}){
+export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPositions,saveDayPos,cashDayIsCurrent,role,username,userName,canPay,onPayMany,projName=()=>"",onSheetLink,onNewPrv=null}){
   const initial=m.payableIds?.length?m.payableIds:(r.status==="suggested"?r.payableIds:[]);
   const[sel,setSel]=useState(()=>new Set(initial));
   const[q,setQ]=useState("");
@@ -213,6 +213,9 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
   const[busy,setBusy]=useState(false);
   // "Not a supplier bill": payroll, a transfer between GMD banks, petty cash…
   const[noBill,setNoBill]=useState(m.noBill||"");
+  // Phase 2: rent / utilities / gov't / tax keep their Type and name their PRV.
+  const prvMode=isPrvKind(noBill);
+  const pickBills=!noBill||prvMode;
   const vk=vendorKey(m.payee);
   const isMgr=role==="Manager";
   const locked=cashDayLocked(m.date);
@@ -225,10 +228,11 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
     return payables.filter(p=>!["Cancelled","Void"].includes(p.status)&&(payIsOpen(p)||sel.has(p.id)||String(p.paidDate||"")>=cutoff))
       .filter(p=>!qq||[p.vendor,p.apNumber,p.poId,p.poNumber,p.invoiceNumber,String(p.amount)].some(v=>String(v||"").toLowerCase().includes(qq)))
       .map(p=>({p,same:!!vk&&vendorKey(p.vendor)===vk,exact:Math.abs(payBalance(p)-m.amount)<0.01||Math.abs(num(p.amount)-m.amount)<0.01}))
+      .map(x=>({...x,prv:x.p.docType==="PRV"}))
       .filter(x=>qq||x.same||x.exact||sel.has(x.p.id))
-      .sort((a,b)=>(sel.has(b.p.id)-sel.has(a.p.id))||(b.same-a.same)||(b.exact-a.exact)||String(a.p.dueDate||"9999").localeCompare(String(b.p.dueDate||"9999")))
+      .sort((a,b)=>(sel.has(b.p.id)-sel.has(a.p.id))||(prvMode?(b.prv-a.prv):0)||(b.same-a.same)||(b.exact-a.exact)||String(a.p.dueDate||"9999").localeCompare(String(b.p.dueDate||"9999")))
       .slice(0,60);
-  },[payables,q,vk,m.amount,cutoff,sel]);
+  },[payables,q,vk,m.amount,cutoff,sel,prvMode]);
   const picked=payables.filter(p=>sel.has(p.id));
   // What's already recorded in AP on the picked bills near this date.
   const nearPaid=(payPays||[]).filter(x=>x.status!=="Cancelled"&&sel.has(x.payableId)&&Math.abs((new Date(x.payDate+"T00:00:00")-new Date(m.date+"T00:00:00"))/86400000)<=7)
@@ -243,10 +247,20 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
     :Math.abs(openBal-toRecord)<0.01?openPicked.map(p=>({payableId:p.id,amount:payBalance(p)})):null;
   const notApproved=openPicked.filter(p=>!approvedBill(p));
   const[record,setRecord]=useState(true);
-  const willRecord=!noBill&&record&&canPay&&entries&&entries.length>0;
+  const willRecord=pickBills&&record&&canPay&&entries&&entries.length>0;
+  const mgrOnlyBlocked=!isMgr&&managerOnlyKind(noBill,m.date)&&noBill!==(m.noBill||"");
+  const newPrv=()=>{
+    if(!onNewPrv) return;
+    onClose();
+    onNewPrv({vendor:m.payee||"",amount:String(m.amount||""),accountCode:PRV_KINDS[noBill]||"",category:prvCategory(noBill),
+      dueDate:m.date,invoiceDate:m.date,
+      notes:`${noBill}${m.particulars?`: ${m.particulars}`:""} (cash sheet ${m.date}, ${bankLabel(m.bank)}${m.checkNo?` cheque #${m.checkNo}`:""})`});
+  };
 
   const save=async()=>{
     if(busy) return;
+    if(mgrOnlyBlocked){await uiAlert(`Only a Manager can mark a payment "${noBill}". If it paid a supplier, subcon or a person for project work, pick "A supplier bill" (the bill can follow), or Petty cash / liquidation.`);return;}
+    if(prvMode&&!sel.size&&!canSheet){await uiAlert("Pick the payment request (PRV) this paid.");return;}
     if(noBill&&!canSheet){await uiAlert("Only Managers and the cash-position preparer can tag the cash sheet, and only on an open day.");return;}
     if(!canSheet&&!willRecord){await uiAlert("You can't change this cash-position day, and there's no payment to record.");return;}
     if(willRecord&&method==="Check"&&!ref.trim()){await uiAlert("Enter the check number.");return;}
@@ -270,7 +284,7 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         if(!ok) return;
       }
       if(onSheetLink){
-        onSheetLink(noBill?[]:[...sel],noBill);
+        onSheetLink(noBill&&!prvMode?[]:[...sel],noBill);
       } else if(canSheet){
         const dayPos=cashPositions[m.date];
         // A cheque (cash sheet item 3) is tagged on the sheet where it was issued.
@@ -279,15 +293,15 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         let idx=m.rowId?rows.findIndex(x=>x.id===m.rowId):-1;
         if(idx<0&&!m.rowId&&rows[m.rowIndex]&&Math.abs(num(rows[m.rowIndex].amount)-m.amount)<0.01) idx=m.rowIndex;
         if(!dayPos||idx<0){await uiAlert("That disbursement changed on the cash sheet since this page loaded. Reopen the day and try again.");return;}
-        const ids=noBill?[]:[...sel];
+        const ids=noBill&&!prvMode?[]:[...sel];
         const md=[...rows];
         const row={...md[idx],payableIds:ids};
         delete row.payableId;
         if(noBill) row.noBill=noBill; else delete row.noBill;
-        delete row.billPending;
+        if(prvMode) row.billPending=!ids.length; else delete row.billPending;
         md[idx]=row;
         const at=new Date().toISOString();
-        const label=noBill?`no bill (${noBill})`:ids.length?picked.map(billLabel).join(", "):"removed";
+        const label=prvMode?`${noBill}: ${ids.length?picked.map(billLabel).join(", "):"PRV to follow"}`:noBill?`no bill (${noBill})`:ids.length?picked.map(billLabel).join(", "):"removed";
         const entry={at,by:userName||"—",action:"Edited",changes:[{field:`Bill link · ${m.payee||"disbursement"} ${php2(m.amount)} → ${label}`,note:true}]};
         if(pastEdit) entry.pastEdit=pastEdit;
         saveDayPos(m.date,{...dayPos,...(isCheck?{floatingChecks:md}:{disbursements:{...dayPos.disbursements,manual:md}}),audit:[...(Array.isArray(dayPos.audit)?dayPos.audit:[]),entry],savedAt:at});
@@ -305,17 +319,26 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         <span style={{fontWeight:700,color:"#475569"}}>This paid:</span>
         <select value={noBill} onChange={e=>setNoBill(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"6px 9px",fontFamily:"inherit",fontSize:".78rem",background:"#fff"}} aria-label="What this disbursement paid">
           <option value="">A supplier bill (pick below)</option>
-          {NO_BILL_KINDS.map(k=><option key={k} value={k}>No bill: {k}</option>)}
+          <optgroup label="Its payment request (PRV)">
+            {NO_BILL_KINDS.filter(isPrvKind).map(k=><option key={k} value={k}>{k} · PRV</option>)}
+          </optgroup>
+          <optgroup label="No bill">
+            {NO_BILL_KINDS.filter(k=>!isPrvKind(k)).map(k=><option key={k} value={k} disabled={!isMgr&&managerOnlyKind(k,m.date)&&k!==(m.noBill||"")}>No bill: {k}{managerOnlyKind(k,m.date)?" (Manager only)":""}</option>)}
+          </optgroup>
         </select>
       </div>
-      {!noBill&&<>
+      {prvMode&&<div style={{background:"#f5f3ff",border:"1px solid #ddd6fe",borderRadius:8,padding:"8px 10px",fontSize:".72rem",color:"#5b21b6",marginBottom:10,display:"flex",gap:10,alignItems:"center",justifyContent:"space-between",flexWrap:"wrap"}}>
+        <span>{noBill} is paid through a payment request (PRV): charged to a cost center, coded {PRV_KINDS[noBill]}, approved, then paid. Pick it below{onNewPrv?", or create it now":""}.</span>
+        {onNewPrv&&<button onClick={newPrv} disabled={busy} style={{background:"#6d28d9",color:"#fff",border:"none",borderRadius:7,padding:"6px 12px",fontWeight:700,cursor:"pointer",fontFamily:"inherit",fontSize:".72rem",whiteSpace:"nowrap"}}>+ New PRV for this payment</button>}
+      </div>}
+      {pickBills&&<>
       <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search other bills: supplier, AP, PO, amount…" style={{width:"100%",boxSizing:"border-box",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 10px",fontFamily:"inherit",fontSize:".8rem",marginBottom:8}}/>
       <div style={{maxHeight:260,overflowY:"auto",border:`1px solid ${C.line}`,borderRadius:8,marginBottom:10}}>
         {cands.map(({p,same,exact})=>(
           <label key={p.id} style={{display:"flex",gap:8,alignItems:"flex-start",padding:"7px 10px",borderBottom:"1px solid #f1f5f9",cursor:"pointer",background:sel.has(p.id)?"#f0fdf4":undefined}}>
             <input type="checkbox" checked={sel.has(p.id)} onChange={()=>setSel(prev=>{const n=new Set(prev);n.has(p.id)?n.delete(p.id):n.add(p.id);return n;})}/>
             <div style={{flex:1,minWidth:0,fontSize:".76rem"}}>
-              <div style={{fontWeight:700}}>{p.vendor||"—"} <span style={{fontWeight:500,color:C.muted}}>{billLabel(p)}</span></div>
+              <div style={{fontWeight:700}}>{p.vendor||"—"} <span style={{fontWeight:500,color:C.muted}}>{billLabel(p)}</span>{p.accountCode?<span style={{fontWeight:500,color:C.faint}}> · {p.accountCode}</span>:null}</div>
               <div style={{fontSize:".68rem",color:C.muted}}>{[projName(p.projectId),p.dueDate&&`due ${p.dueDate}`,p.status].filter(Boolean).join(" · ")}</div>
             </div>
             <div style={{textAlign:"right",fontSize:".76rem",whiteSpace:"nowrap"}}>
@@ -324,10 +347,10 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
             </div>
           </label>
         ))}
-        {cands.length===0&&<div style={{padding:16,textAlign:"center",color:C.faint,fontSize:".76rem"}}>No bill with this payee or amount. Search above, or add it with + New payable first.</div>}
+        {cands.length===0&&<div style={{padding:16,textAlign:"center",color:C.faint,fontSize:".76rem"}}>{prvMode?"No PRV with this payee or amount yet. Search above, or create it with + New PRV.":"No bill with this payee or amount. Search above, or add it with + New payable first."}</div>}
       </div>
       </>}
-      {!noBill&&picked.length>0&&(
+      {pickBills&&picked.length>0&&(
         <div style={{border:`1px solid ${C.line}`,borderRadius:8,padding:"9px 12px",marginBottom:10,fontSize:".76rem"}}>
           <div>Selected: <b>{picked.length}</b> bill(s) · open balance {php2(openBal)} · already recorded in AP near {m.date}: {php2(nearPaid)}</div>
           {toRecord<=0.005&&<div style={{color:C.ok,marginTop:4}}>✓ The AP payment is already recorded. Linking only tags the cash-sheet row.</div>}
@@ -349,7 +372,7 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         <div>{(m.payableIds?.length>0||m.noBill)&&canSheet&&<button disabled={busy} onClick={()=>{setSel(new Set());setNoBill("");}} style={emBtn(C.bad,true)}>Clear links</button>}</div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={onClose} disabled={busy} style={{background:"#f1f5f9",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>Cancel</button>
-          <button onClick={save} disabled={busy||(!sel.size&&!noBill&&!m.payableIds?.length&&!m.noBill)} style={{background:"#059669",color:"#fff",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:700,cursor:"pointer",fontFamily:"inherit",opacity:busy?.6:1}}>{busy?"Saving…":willRecord?(canSheet?"Link & record payment":"Record payment"):"Save link"}</button>
+          <button onClick={save} disabled={busy||mgrOnlyBlocked||(!sel.size&&!noBill&&!m.payableIds?.length&&!m.noBill)} style={{background:"#059669",color:"#fff",border:"none",borderRadius:8,padding:"9px 16px",fontWeight:700,cursor:"pointer",fontFamily:"inherit",opacity:busy?.6:1}}>{busy?"Saving…":willRecord?(canSheet?"Link & record payment":"Record payment"):"Save link"}</button>
         </div>
       </div>
     </Modal>

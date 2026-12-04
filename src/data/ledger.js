@@ -167,6 +167,26 @@ export const cashMovements=(cashPositions={})=>{
 export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
 export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 
+// ── Accounting link, phase 2 (Paulo, 2026-12-04) ──
+// Regular OPEX paid from the cash sheet (rent, utilities, government
+// remittances, taxes) is a real expense only once it has its own payment
+// request (PRV): charged to a cost center, coded on the Chart of Accounts,
+// approved by a bill approver, then paid. The row keeps its Type in noBill (the
+// forecast and reports read it) and names its PRV in payableIds; billPending
+// means "no PRV linked yet". Code = the PRV's default account (FS chart).
+export const PRV_KINDS={
+  "Rent":"6110","Utilities – electricity":"6100","Utilities – water":"6100","Utilities – phone / internet":"6100","Utilities":"6100",
+  "Gov't – SSS":"6050","Gov't – PhilHealth":"6050","Gov't – Pag-IBIG":"6050","Tax / government":"6300",
+};
+export const isPrvKind=k=>Object.prototype.hasOwnProperty.call(PRV_KINDS,String(k||""));
+export const prvCategory=k=>/^Rent/.test(k)?"Rent":/^Utilities/.test(k)?"Utility":"Government";
+// "Other" and "Owner / officer" carry no bill and no rule, so from
+// PRV_RULE_START only a Manager picks them; everyone else picks a bill, a PRV,
+// a liquidation or "Supplier / subcon bill" (bill to follow).
+export const MANAGER_ONLY_KINDS=["Other (no bill)","Owner / officer"];
+export const PRV_RULE_START="2026-12-07";
+export const managerOnlyKind=(k,date)=>MANAGER_ONLY_KINDS.includes(String(k||""))&&String(date||"")>=PRV_RULE_START;
+
 // Match each disbursement to the AP payment(s) it paid, and each collection to
 // a client billing payment. A disbursement tagged with bills on the cash sheet
 // (payableIds) is matched only to payments on those bills; an untagged one is
@@ -206,7 +226,8 @@ export const reconcileLedger=({movements=[],payables=[],payPays=[],billings=[],c
     if(pair){usedIn.add(pair.key);res.set(m.key,{status:"transfer",pair});res.set(pair.key,{status:"transfer",pair:m});}
     else if(isTransferKind(m.noBill)) res.set(m.key,{status:"transfer"});
   });
-  movements.filter(m=>m.dir==="out"&&m.noBill&&!res.has(m.key)).forEach(m=>res.set(m.key,{status:"nobill",kind:m.noBill}));
+  // A PRV row (noBill = its Type, payableIds = its PRV) is matched like a bill.
+  movements.filter(m=>m.dir==="out"&&m.noBill&&!m.payableIds?.length&&!res.has(m.key)).forEach(m=>res.set(m.key,{status:"nobill",kind:m.noBill}));
   const outs=movements.filter(m=>m.dir==="out"&&!res.has(m.key));
   // Tagged rows first so a tag always wins over a guess.
   const order=[...outs.filter(m=>m.payableIds?.length),...outs.filter(m=>!m.payableIds?.length)];
