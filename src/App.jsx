@@ -24675,7 +24675,21 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     return {_id:Math.random().toString(36).slice(2),_existingId:null,projectId:"",projectName:"",itemName:"",category:"Materials",budgetCategory:"Materials",qty:1,unit:"pcs",estUnitCost:0};
   }
 
-  const nextPoNo=()=>claimDocNumber("PO",prs.map(p=>p.poNumber));
+  // dbAssigns=true: if the server can't hand out a number, return "" (save refused)
+  // instead of guessing "highest on this device + 1" from a possibly stale list.
+  // That guess gave two POs the same number (PO-1807, Mal's Flowers by Melchor and
+  // April's MLC Hardware, 2026-12-04).
+  const nextPoNo=()=>claimDocNumber("PO",prs.map(p=>p.poNumber),4,true);
+  // A PO number already on the server (any line, any status), or null. Catches a
+  // typed number and a device whose PO list is out of date.
+  const poNumberTaken=async no=>{
+    if(!isSupabaseReady()||!supabase) return null;
+    try{
+      const{data,error}=await supabase.from("purchase_requests").select("supplier,requested_by").eq("po_number",no).limit(1);
+      if(error) return null;
+      return (data&&data[0])||null;
+    }catch(e){return null;}
+  };
   // Preview only — a local next-number guess for the form. It does NOT advance
   // the server counter, so opening the form (and cancelling) never burns a PO
   // number. The real, collision-free number is claimed via nextPoNo() at save.
@@ -24801,7 +24815,20 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     // doesn't skip. Only for a brand-new PO whose number is still the auto
     // preview; a manually-typed or edited number is kept as-is.
     let poNo=poNumber.trim();
-    if(!editingPrIds&&poNumberAuto){const claimed=await nextPoNo();if(claimed)poNo=claimed;}
+    if(!editingPrIds&&poNumberAuto){
+      const claimed=await nextPoNo();
+      if(!claimed){toastEmit&&toastEmit("Couldn't get a PO number from the server. Check the connection and press Save again.","error");return;}
+      poNo=claimed;
+    }
+    if(!editingPrIds){
+      // Never save a new PO under a number another PO already has.
+      let taken=await poNumberTaken(poNo);
+      if(taken&&poNumberAuto){const again=await nextPoNo();if(again){poNo=again;taken=await poNumberTaken(poNo);}}
+      if(taken){
+        await uiAlert({title:`${poNo} is already used`,tone:"warning",message:`${poNo} already belongs to a PO for ${taken.supplier||"another supplier"}${taken.requested_by?` (requested by ${taken.requested_by})`:""}.\n\nClear the PO Number box and use a new number. To add lines to that PO, open it from the list and edit it instead.`});
+        return;
+      }
+    }
     // PO issue gate on save: only a Manager or the Procurement Manager may
     // create/save a PO already in "PO Issued". Everyone else (the preparer) is
     // held at "Pending Approval" so they can't self-approve their own PO.
