@@ -1039,7 +1039,10 @@ export const loanToSb = l => ({
   id: l.id, kind: l.kind === 'credit_line' ? 'credit_line' : 'bank_loan',
   lender: l.lender || '', name: l.name || '', type: l.kind === 'credit_line' ? 'Credit line' : 'Bank loan',
   credit_limit: l.kind === 'credit_line' ? (_ln(l.limit) || null) : null,
-  principal: l.kind === 'credit_line' ? null : (_ln(l.principal) || null),
+  // loans.principal is NOT NULL (default 0) in production. A credit line has no
+  // principal of its own (its balance is draws − repayments), so it sends 0;
+  // sending null refused every credit-line save.
+  principal: l.kind === 'credit_line' ? 0 : _ln(l.principal),
   disbursed_date: l.disbursedDate || null, term_months: _ln(l.termMonths) || null,
   interest_rate: _ln(l.interestRate) || null, monthly_payment: _ln(l.monthlyPayment) || null,
   first_due: l.firstDue || null, status: l.status || 'Active', notes: l.notes || '',
