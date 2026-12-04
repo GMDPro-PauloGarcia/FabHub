@@ -37,6 +37,28 @@ const prfPeso=v=>"₱"+prfNum(v).toLocaleString("en-PH",{minimumFractionDigits:2
 const prfEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prfDT=t=>t?new Date(t).toLocaleString("en-PH",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
 const prfBuyQty=l=>Math.max(0,prfNum(l.qty)-prfNum(l.stock_qty));
+// Stock prompt (Paulo 2026-12-04, Proc & WH chat): what Warehouse may already have
+// for an item, from prf_stock_on_hand() (quantities only, no prices; migration
+// 20261205070000). Matched on the item's words; "not yet counted" until the item has
+// been through an approved stock count. A hint only: nothing is reserved or blocked.
+const PRF_STOP=new Set(["pcs","for","and","the","with","set","lot","per","meter","meters","roll","rolls","sheet","sheets","pack","piece","pieces","unit","units","size"]);
+const prfTok=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ")
+  .map(w=>w.length>3&&w.endsWith("s")?w.slice(0,-1):w).filter(w=>w.length>=3&&!PRF_STOP.has(w)&&!/^\d+$/.test(w));
+const prfStockMatch=(desc,stock)=>{
+  const d=new Set(prfTok(desc)); if(!d.size||!stock?.length) return [];
+  return stock.map(it=>{const t=[...new Set(prfTok(it.name))];const hit=t.filter(w=>d.has(w)).length;return {it,hit,ratio:t.length?hit/t.length:0};})
+    .filter(x=>x.hit>=2||(x.hit===1&&x.ratio>=0.5))
+    .sort((a,b)=>b.hit-a.hit||b.ratio-a.ratio).slice(0,3).map(x=>x.it);
+};
+const PrfStockHint=({desc,stock,compact})=>{
+  const m=prfStockMatch(desc,stock); if(!m.length) return null;
+  return(
+    <div style={{fontSize:compact?".66rem":".72rem",color:"#0f766e",background:"#f0fdfa",border:"1px solid #99f6e4",borderRadius:6,padding:"4px 8px",marginTop:4}}>
+      🏬 Warehouse may have: {m.map((it,i)=><span key={it.code||i}>{i?" · ":""}<b>{it.name}</b> — {prfNum(it.qty)} {it.unit||""} <span style={{color:it.counted?"#0f766e":"#b45309"}}>({it.counted?`counted ${it.last_counted}`:"not yet counted"})</span></span>)}
+      {!compact&&<div style={{color:"#475569"}}>Check with Warehouse first: take what's there with a withdrawal slip and put only the shortfall on this PRF.</div>}
+    </div>
+  );
+};
 const prfEmptyLine=()=>({category:"",description:"",spec:"",brand:"",qty:"",unit:"pcs",est_unit_cost:"",remarks:"",cash_suggested:false});
 // How an item is bought (migration 20261205040000): Procurement's choice, else the
 // requester's cash suggestion as the starting point, else a PO on terms.
@@ -73,6 +95,8 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
     setEvents(e);
     setLoading(false);
   },[]);
+  const[stock,setStock]=useState([]);
+  useEffect(()=>{if(!isSupabaseReady())return;supabase.rpc("prf_stock_on_hand").then(({data})=>setStock(data||[]));},[]);
   useEffect(()=>{load();const t=setInterval(load,60000);return()=>clearInterval(t);},[load]);
 
   const dealById=useMemo(()=>Object.fromEntries(deals.map(d=>[d.id,d])),[deals]);
@@ -207,13 +231,13 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
         })}
       </div>
 
-      {open&&<PrfDetail p={open} lines={linesOf(open.id)} events={events.filter(e=>e.prf_id===open.id)} deal={dealById[open.deal_id]}
+      {open&&<PrfDetail stock={stock} p={open} lines={linesOf(open.id)} events={events.filter(e=>e.prf_id===open.id)} deal={dealById[open.deal_id]}
         projName={projName(open.deal_id)} canAct={canActOn(open)} mine={isMine(open)} role={role} busy={busy} isMobile={isMobile}
         poOptions={[...new Set(prs.filter(x=>x.dealId===open.deal_id||x.projectId===open.deal_id).map(x=>x.poNumber).filter(Boolean))]}
         prs={prs}
         onClose={()=>setOpenId(null)} onEdit={()=>{startEdit(open);setOpenId(null);}} run={run}/>}
 
-      {editing&&<PrfEditor editing={editing} setEditing={setEditing} deals={deals} busy={busy} isMobile={isMobile}
+      {editing&&<PrfEditor editing={editing} setEditing={setEditing} deals={deals} stock={stock} busy={busy} isMobile={isMobile}
         onSave={()=>saveDraft(false)} onSubmit={()=>saveDraft(true)}/>}
     </div>
   );
@@ -240,7 +264,7 @@ function prfPoMatch(l,prs){
   return{no,found:use.length>0,cancelled:use.length>0&&!live.length,unit:qty?total/qty:0,total,status:use[0]?.status||"",poTotal:onPo.filter(x=>!["Cancelled","Void"].includes(x.status)).reduce((t,x)=>t+(Number(x.qty)||0)*(Number(x.estUnitCost)||0),0)};
 }
 
-function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,poOptions,prs=[],onClose,onEdit,run}){
+function PrfDetail({stock=[],p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,poOptions,prs=[],onClose,onEdit,run}){
   const[wh,setWh]=useState({});   // line id → {stock_qty, note}
   const[qs,setQs]=useState({});   // line id → {unit_cost, note}
   const[po,setPo]=useState({});   // line id → po_number
@@ -325,7 +349,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
               return(
                 <tr key={l.id}>
                   <td style={cell}>{l.line_no}</td>
-                  <td style={cell}><div style={{fontWeight:600}}>{l.description}</div>{(l.category||l.brand)&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>{[l.category,l.brand].filter(Boolean).join(" · ")}</div>}</td>
+                  <td style={cell}><div style={{fontWeight:600}}>{l.description}</div>{(l.category||l.brand)&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>{[l.category,l.brand].filter(Boolean).join(" · ")}</div>}{["Draft","For PM Approval","For Cost Control","For Procurement","Rejected"].includes(step)&&<PrfStockHint desc={l.description} stock={stock} compact/>}</td>
                   <td style={cell}>{l.spec||"—"}</td>
                   <td style={{...cell,whiteSpace:"nowrap"}}>{prfNum(l.qty)} {l.unit}</td>
                   <td style={cell}>{l.est_unit_cost==null?"—":prfPeso(l.est_unit_cost)}</td>
@@ -400,7 +424,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
 }
 
 // ── Create / edit ────────────────────────────────────────────────────────────
-function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
+function PrfEditor({editing,setEditing,deals,stock=[],busy,isMobile,onSave,onSubmit}){
   const{form,lines}=editing;
   const[hints,setHints]=useState({}); // line index → [{item,unit,unit_price,last_date}]
   const setF=(k,v)=>setEditing(e=>({...e,form:{...e.form,[k]:v}}));
@@ -444,7 +468,7 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
             <div key={i} style={{border:"1px solid #e2e8f0",borderRadius:10,padding:"8px 10px",background:"#fcfcfd"}}>
               <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"28px 2fr 1.3fr 1fr 70px 80px 110px 28px",gap:6,alignItems:"end"}}>
                 {!isMobile&&<div style={{fontWeight:700,color:"#94a3b8",fontSize:".78rem",paddingBottom:6}}>{i+1}</div>}
-                <div style={isMobile?{gridColumn:"1/-1"}:null}><label style={lbl}>Item / description *</label><input value={l.description} onChange={e=>setL(i,"description",e.target.value)} placeholder="e.g. EMT pipe" style={inp}/></div>
+                <div style={isMobile?{gridColumn:"1/-1"}:null}><label style={lbl}>Item / description *</label><input value={l.description} onChange={e=>setL(i,"description",e.target.value)} placeholder="e.g. EMT pipe" style={inp}/>{isMobile&&<PrfStockHint desc={l.description} stock={stock} compact/>}</div>
                 <div><label style={lbl}>Specification / size</label><input value={l.spec} onChange={e=>setL(i,"spec",e.target.value)} placeholder='e.g. 1/2" x 10ft' style={inp}/></div>
                 <div><label style={lbl}>Brand / supplier</label><input value={l.brand} onChange={e=>setL(i,"brand",e.target.value)} style={inp}/></div>
                 <div><label style={lbl}>Qty *</label><input type="number" min={0} value={l.qty} onChange={e=>setL(i,"qty",e.target.value)} style={inp}/></div>
@@ -457,6 +481,7 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
                 </div>
                 <button type="button" onClick={()=>delL(i)} aria-label={`Remove item ${i+1}`} style={{border:"none",background:"#fef2f2",color:"#dc2626",borderRadius:6,cursor:"pointer",height:30}}>✕</button>
               </div>
+              {!isMobile&&<PrfStockHint desc={l.description} stock={stock}/>}
               <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"28px 1fr 2fr auto",gap:6,marginTop:6,alignItems:"end"}}>
                 {!isMobile&&<div/>}
                 <div><label style={lbl}>Category</label><input list="prf-cats" value={l.category} onChange={e=>setL(i,"category",e.target.value)} style={inp}/></div>

@@ -5,7 +5,7 @@ const BUDGET_ONLY=["Design","Operations","ProjectMover"];
 import {deductionFromSb,supabase,isSupabaseReady,sbList,sbInsert,sbUpdate,sbUpsert,sbUpsertDetailed,sbInsertIfMissing,sbDelete,sbDeleteWhere,sbLoadAll,sbSubscribe,sbClear,sbUploadFile,sbDeleteFile,sbGetPublicUrl,sbListFiles,setSbErrorHandler,setSbDropHandler,sbFlushQueue,sbQueueSize,sbPendingIds,sbOnQueueChange,appLogin,appLogout,restoreAppToken,restoreOrRefreshAppToken,hasAppToken,appTokenExpired,refreshAppToken,setSessionExpiredHandler,setTokenRenewedHandler,setIdleLogoutHandler,logClientError} from './supabaseClient';
 import{idbGetMany,idbSetMany}from'./idb.js';
 import {useSharePdf,openPdfTab as openPdfTabShared} from "./views/SharePdf";
-import SupplierDocsPanel from "./views/SupplierDocsPanel";
+import SupplierDocsPanel,{SubconDocsPanel} from "./views/SupplierDocsPanel";
 import CashOutModal,{openCashOut,closeCashOut,cashOutHas,OrderPicker} from "./views/CashOutModal";
 import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
 import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
@@ -4692,7 +4692,7 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
       {!editId&&isSubconPayable(payForm)&&payForm.poNumber&&(()=>{const wo=swos.find(w=>w.woNumber===payForm.poNumber);const billed=payables.filter(p=>isSubconPayable(p)&&p.poNumber===payForm.poNumber&&!["Cancelled","Void"].includes(p.status)).reduce((t,p)=>t+(Number(p.amount)||0),0);return(
         <div style={{background:"#eef2ff",border:"1px solid #c7d2fe",borderRadius:8,padding:"8px 10px",fontSize:".76rem",color:"#3730a3",marginBottom:10}}>
           Subcon billing against <b style={{fontFamily:"monospace"}}>{payForm.poNumber}</b>{wo?` · contract ₱${(Number(wo.contractAmount)||0).toLocaleString("en-PH")} · billed so far ₱${billed.toLocaleString("en-PH")} · left to bill ₱${Math.max(0,(Number(wo.contractAmount)||0)-billed).toLocaleString("en-PH")}`:""}.
-          Enter the subcontractor's billing no. and this billing's amount. It's paid only up to the % the PM certifies, or the WO's down payment % once the WO is issued.
+          Enter the subcontractor's billing no. and this billing's amount. It's paid only up to the % the PM certifies, or the WO's down payment % once the WO is issued. After saving, open it again (✏) to upload the billing statement and accomplishment report: no payment without the statement.
         </div>);})()}
       {ccOnly&&<div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:8,padding:"8px 10px",fontSize:".76rem",color:"#475569",marginBottom:10}}>
         OPEX bill with no PO, charged to a cost center. Bills on a PO or Work Order are entered by Procurement.
@@ -4711,6 +4711,9 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
       </div>
       {editId&&<SupplierDocsPanel role={role} sendTelegramNotification={sendTelegramNotification} ctx={{prs,drs,suppliers}}
         bill={{...(payables.find(x=>x.id===editId)||{}),...payForm,id:editId}}
+        onChanged={patch=>{upPayables(ps=>ps.map(x=>x.id===editId?{...x,...patch}:x));setPayForm(f=>({...f,...patch}));}}/>}
+      {editId&&<SubconDocsPanel bill={{...(payables.find(x=>x.id===editId)||{}),...payForm,id:editId}}
+        woBills={payForm.poNumber?payables.filter(x=>x.id!==editId&&isSubconPayable(x)&&x.poNumber===payForm.poNumber):[]}
         onChanged={patch=>{upPayables(ps=>ps.map(x=>x.id===editId?{...x,...patch}:x));setPayForm(f=>({...f,...patch}));}}/>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
         <Fld label="Amount (₱)" required><Inp type="number" value={payForm.amount} onChange={e=>setPayForm(p=>({...p,amount:e.target.value}))} placeholder="0"/></Fld>
@@ -10323,6 +10326,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       if(!p){toastEmit("That payable no longer exists — refresh and try again.","error");return false;}
       // Approval gate — enforced here for every pay surface, and again by the DB guard.
       // Subcon: paid only up to the PM-certified % (payable_payments_subcon_gate).
+      // Subcon billing statement on file before any payment (payable_payments_subcon_gate,
+      // migration 20261205060000).
+      if(payIsSubcon(p)&&!String(p.invoice_doc_path||"").trim()){toastEmit(`No payment: upload ${p.vendor||"the subcontractor"}'s billing statement on ${p.apNumber||"the billing"} first (Edit the billing › Subcon payment documents).`,"error",9000);return false;}
       if(payIsSubcon(p)&&e.kind!=="Retention release"){
         // Retention is held only by the full payment form (openPayModal). Cash Out ›
         // Pay bills, "Mark paid together" and the Payment Run paid subcon bills in

@@ -2141,6 +2141,29 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
   const missing=items.filter(i=>!i.ok).map(i=>labelFor[i.key]);
   return {applies,overridden,ok:missing.length===0,missing,items,dueDate,terms:termsLabel,tin};
 };
+// Subcontractor payment documents (Paulo, 2026-12-04): the Work Order, the subcon's
+// billing statement (payables.invoice_doc_path: no payment without it), the
+// accomplishment report (report_doc_path: needed before the PM certifies more work)
+// and the COC (coc_doc_path, on any bill of the WO: needed to certify 100%, so for
+// the final billing and the retention release). Mirrors certify_subcon_billing and
+// payable_payments_subcon_gate, migration 20261205060000_subcon_payment_docs.sql.
+// woBills: the other bills of the same WO (for the COC).
+export const subconDocsStatus=(p,woBills=[])=>{
+  if(!p||!isSubconPayable(p)) return {applies:false,ok:true,items:[],missing:[]};
+  const has=v=>!!String(v||"").trim();
+  const wo=String(p.poNumber||p.po_number||"").trim();
+  const cert=!!(p.verified!==false&&String(p.verifiedBy||p.verified_by||"").trim())?(Number(p.verificationPct??p.verification_pct)||0):0;
+  const coc=has(p.coc_doc_path)||woBills.some(b=>has(b.coc_doc_path));
+  const items=[
+    {key:"wo",    label:"Work Order",            ok:!!wo,                        detail:wo||"No WO on this billing"},
+    {key:"stmt",  label:"Billing statement",     ok:has(p.invoice_doc_path),     detail:has(p.invoice_doc_path)?`Uploaded${p.invoiceNumber?` · ${p.invoiceNumber}`:""}`:"Not uploaded · no payment until it is"},
+    {key:"report",label:"Accomplishment report", ok:has(p.report_doc_path),      detail:has(p.report_doc_path)?"Uploaded":"Not uploaded · the PM can't certify more work without it"},
+    {key:"cert",  label:"PM certified",          ok:cert>0,                      detail:cert>0?`${cert}% by ${p.verifiedBy||p.verified_by}`:"Not yet (only the WO's down payment can be paid)"},
+    {key:"coc",   label:"COC",                   ok:coc,                         detail:coc?"Uploaded":"Needed to certify 100% (final billing, retention)",optional:cert<100&&!coc},
+  ];
+  const missing=items.filter(i=>!i.ok&&!i.optional).map(i=>i.label);
+  return {applies:true,ok:missing.length===0,missing,items,canPay:has(p.invoice_doc_path),cert,coc};
+};
 // Who approves supplier bills (Paulo, 2026-11-30): Paolo Gomez, Mar or Paulo,
 // never a bill they entered. Mirrors bill_approver(), migration
 // 20261130010000_procurement_rules.sql.
