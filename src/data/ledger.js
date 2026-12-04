@@ -174,8 +174,10 @@ export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 // approved by a bill approver, then paid. The row keeps its Type in noBill (the
 // forecast and reports read it) and names its PRV in payableIds; billPending
 // means "no PRV linked yet". Code = the PRV's default account (FS chart).
+// Rent is OPEX on 6110 "Rent – Office & Production", as GMD's bookkeeper
+// records it (Paulo, 2026-12-04); not 5000, which holds miscoded 2026 bills.
 export const PRV_KINDS={
-  "Rent":"5000","Utilities – electricity":"6100","Utilities – water":"6100","Utilities – phone / internet":"6100","Utilities":"6100",
+  "Rent":"6110","Utilities – electricity":"6100","Utilities – water":"6100","Utilities – phone / internet":"6100","Utilities":"6100",
   "Gov't – SSS":"6050","Gov't – PhilHealth":"6050","Gov't – Pag-IBIG":"6050","Tax / government":"6300",
 };
 export const isPrvKind=k=>Object.prototype.hasOwnProperty.call(PRV_KINDS,String(k||""));
