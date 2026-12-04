@@ -1,6 +1,6 @@
 import React,{useState,useMemo,useEffect,useCallback,useRef} from "react";
 import {uiConfirm,takeLanding} from "../shared";
-import {canApprovePOLine,poLinesTotal,poSplitTotal,dealDpClear,dealDpAwarded,prfRuleOn,canonRole} from "../core";
+import {canApprovePOLine,poLinesTotal,poSplitTotal,dealDpClear,dealDpAwarded,prfRuleOn,canonRole,PO_COST_CONTROL_LIMIT} from "../core";
 import {supabase,isSupabaseReady} from "../supabaseClient";
 
 // ─── PO APPROVALS (Purchase Orders page) ───────────────────────────────────
@@ -122,7 +122,28 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
     setWaiveFor(null);setWaiveWhy("");loadPrf();
   };
 
-  if(!pos.length) return null;
+  // Nothing for this viewer to approve. Before 2026-12-04 the panel vanished, and
+  // Rodney (QS) read that as "our PO approval was removed". Approvers (QS,
+  // Manager) now get a one-line note naming what is waiting on someone else.
+  if(!pos.length){
+    if(!(isQS||isMgr)) return null;
+    const mine=new Set(pos.map(p=>p.no));
+    const waiting={};
+    prs.filter(p=>p.status==="Pending Approval"&&p.poNumber&&!mine.has(p.poNumber)).forEach(p=>{(waiting[p.poNumber]=waiting[p.poNumber]||[]).push(p);});
+    const why={manager:0,own:0,prf:0,other:0};
+    Object.entries(waiting).forEach(([no,ls])=>{
+      if(ls.some(l=>String(l.requestedBy||"").trim().toLowerCase()===me.trim().toLowerCase())) why.own++;
+      else if(ls.some(l=>myPrf.ids.has(l.prfLineId)||myPrf.pos.has(no))) why.prf++;
+      else if(isQS&&poLinesTotal(prs.filter(p=>p.poNumber===no))>PO_COST_CONTROL_LIMIT) why.manager++;
+      else why.other++;
+    });
+    const parts=[why.manager&&`${why.manager} above ₱150,000 (a Manager approves)`,why.own&&`${why.own} you requested (the other approver signs)`,why.prf&&`${why.prf} from your own PRF (the other approver signs)`,why.other&&`${why.other} for another approver`].filter(Boolean);
+    return(
+      <div style={{border:"1px solid #e2e8f0",background:"#f8fafc",borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:".8rem",color:"#475569"}}>
+        <b style={{color:"#0f172a"}}>✓ PO approvals</b> · Nothing waiting for you right now.{parts.length?` Other pending POs: ${parts.join(" · ")}.`:""}
+      </div>
+    );
+  }
   const requesters=["All",...new Set(pos.map(p=>p.requestedBy||"(blank)"))];
   const qq=q.trim().toLowerCase();
   const rows=pos.filter(p=>(who==="All"||(p.requestedBy||"(blank)")===who)&&(!qq||[p.no,p.supplier,p.project,p.requestedBy].some(v=>String(v).toLowerCase().includes(qq))));
