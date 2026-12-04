@@ -3,7 +3,7 @@ import {today,uid,KEYS,Card,uiConfirm,addPrintClose,docLogo,ProjectSelect} from 
 import {supabase,isSupabaseReady,sbInsert,sbUpdate,sbDelete} from "../supabaseClient";
 // Clearing a deal's BOQ is Manager-only, also enforced by migration
 // 20261006010000_deals_boq_safeguards.sql — keep in sync.
-import {canonRole,NET_DAY_OPTIONS,boqPdfClean} from "../core";
+import {canonRole,NET_DAY_OPTIONS,boqPdfClean,WON_STAGES} from "../core";
 import {downloadBoqXlsx,boqXlsxFileName} from "./boqExcel";
 import {useSharePdf,openPdfTab} from "./SharePdf";
 
@@ -881,6 +881,17 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
   const xferSeqRef=useRef(0);
   const xferTargets=deals.filter(d=>d.id!==selDeal&&!d.standbyPO&&d.stage!=="Did Not Win"&&d.stage!=="Cancelled")
     .sort((a,b)=>(a.client||"").localeCompare(b.client||"")||(a.ceNo||"").localeCompare(b.ceNo||""));
+  // Picker groups (Paulo, 2026-12-04): open pipeline deals first, then active
+  // projects, closed ones last; a deal that already has a BOQ (this device's
+  // copy) sinks to the bottom of its group. The list used to open on
+  // Completed / Close-Out projects A–Z, where a new BOQ almost never belongs.
+  const XFER_CLOSED=["12 · Close-Out","14 · Completed"];
+  const xferGroups=(()=>{
+    const g=[["Open deal",[]],["Active project",[]],["Closed project",[]]];
+    xferTargets.forEach(d=>g[XFER_CLOSED.includes(d.stage)?2:WON_STAGES.includes(d.stage)?1:0][1].push(d));
+    g.forEach(([,ds])=>ds.sort((a,b)=>(hasBoqContent(a.boqData)?1:0)-(hasBoqContent(b.boqData)?1:0)));
+    return g.filter(([,ds])=>ds.length);
+  })();
   const openXfer=(mode)=>setXfer({mode,dealId:"",check:null,location:"",setValue:true,busy:false});
   // Pick the target deal, then re-read its BOQ from the server: this device's
   // deals state can lag, so the cached boqData alone can't prove the deal is empty.
@@ -1279,7 +1290,9 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
             <label style={lbl}>Deal <span style={{color:"#dc2626"}}>*</span></label>
             <ProjectSelect autoFocus value={xfer.dealId} disabled={xfer.busy} onChange={e=>pickXferDeal(e.target.value)} style={{...inpSt,marginBottom:12}}>
               <option value="">— Pick the deal this BOQ belongs to —</option>
-              {xferTargets.map(d=><option key={d.id} value={d.id}>{d.client}{d.contact?" · "+d.contact:""}{d.ceNo?" ("+d.ceNo+")":" (no CE no.)"}{d.stage?" — "+d.stage:""}</option>)}
+              {xferGroups.map(([label,ds])=><optgroup key={label} label={label}>
+                {ds.map(d=><option key={d.id} value={d.id}>{d.client}{d.contact?" · "+d.contact:""}{d.ceNo?" ("+d.ceNo+")":" (no CE no.)"}{d.stage?" — "+d.stage:""}{hasBoqContent(d.boqData)?" · has a BOQ":""}</option>)}
+              </optgroup>)}
             </ProjectSelect>
             {onNewDeal&&!target&&<div style={{fontSize:".74rem",color:"#64748b",margin:"-4px 0 12px"}}>
               Not in the list? <button type="button" onClick={startNewDeal} disabled={xfer.busy} style={{background:"none",border:"none",padding:0,fontFamily:"inherit",fontSize:".74rem",fontWeight:800,color:"#7c3aed",cursor:"pointer",textDecoration:"underline"}}>+ Create a new deal</button> — opens the Add Deal form; this BOQ goes onto it once it's saved.
