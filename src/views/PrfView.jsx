@@ -204,6 +204,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
       {open&&<PrfDetail p={open} lines={linesOf(open.id)} events={events.filter(e=>e.prf_id===open.id)} deal={dealById[open.deal_id]}
         projName={projName(open.deal_id)} canAct={canActOn(open)} mine={isMine(open)} role={role} busy={busy} isMobile={isMobile}
         poOptions={[...new Set(prs.filter(x=>x.dealId===open.deal_id||x.projectId===open.deal_id).map(x=>x.poNumber).filter(Boolean))]}
+        prs={prs}
         onClose={()=>setOpenId(null)} onEdit={()=>{startEdit(open);setOpenId(null);}} run={run}/>}
 
       {editing&&<PrfEditor editing={editing} setEditing={setEditing} deals={deals} busy={busy} isMobile={isMobile}
@@ -213,7 +214,27 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
 }
 
 // ── Detail ───────────────────────────────────────────────────────────────────
-function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,poOptions,onClose,onEdit,run}){
+// The PO line(s) a PRF line was ordered on. link_prf_po only writes the PO
+// number onto the PRF line, so the price lives on the PO: match by the PO line's
+// prf_line_id, else the only line on that PO, else a line whose item names the
+// PRF item. Roles that can't read POs (PMs) get null and see no prices.
+const prfPoNorm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function prfPoMatch(l,prs){
+  const no=String(l.po_number||"").trim();
+  if(!no) return null;
+  const onPo=prs.filter(x=>String(x.poNumber||"").trim()===no);
+  if(!onPo.length) return null;
+  let ls=onPo.filter(x=>x.prfLineId===l.id);
+  if(!ls.length&&onPo.length===1) ls=onPo;
+  if(!ls.length){const d=prfPoNorm(l.description);ls=d?onPo.filter(x=>{const i=prfPoNorm(x.itemName||x.item);return i&&(i.includes(d)||d.includes(i));}):[];}
+  const live=ls.filter(x=>!["Cancelled","Void"].includes(x.status));
+  const use=live.length?live:ls;
+  const total=use.reduce((t,x)=>t+(Number(x.qty)||0)*(Number(x.estUnitCost)||0),0);
+  const qty=use.reduce((t,x)=>t+(Number(x.qty)||0),0);
+  return{no,found:use.length>0,cancelled:use.length>0&&!live.length,unit:qty?total/qty:0,total,status:use[0]?.status||"",poTotal:onPo.filter(x=>!["Cancelled","Void"].includes(x.status)).reduce((t,x)=>t+(Number(x.qty)||0)*(Number(x.estUnitCost)||0),0)};
+}
+
+function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,poOptions,prs=[],onClose,onEdit,run}){
   const[wh,setWh]=useState({});   // line id → {stock_qty, note}
   const[qs,setQs]=useState({});   // line id → {unit_cost, note}
   const[po,setPo]=useState({});   // line id → po_number
@@ -228,6 +249,11 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
   const showPo=["Ordered"].includes(step)||(step==="For Procurement");
   const est=lines.reduce((s,l)=>s+prfNum(l.qty)*prfNum(l.est_unit_cost),0);
   const buyTotal=lines.reduce((s,l)=>s+prfBuyQty(l)*prfNum(l.qs_unit_cost??l.est_unit_cost),0);
+  const hasEst=lines.some(l=>l.est_unit_cost!=null&&String(l.est_unit_cost)!=="");
+  const poOf=Object.fromEntries(lines.map(l=>[l.id,prfPoMatch(l,prs)]));
+  const showPoPrice=showPo&&lines.some(l=>poOf[l.id]);
+  const onPoTotal=lines.reduce((t,l)=>{const m=poOf[l.id];return t+(m&&m.found&&!m.cancelled?m.total:0);},0);
+  const deadPo=lines.filter(l=>poOf[l.id]?.cancelled);
   const cell={padding:"6px 8px",fontSize:".76rem",borderBottom:"1px solid #f1f5f9",verticalAlign:"top"};
   const th={...cell,fontSize:".6rem",textTransform:"uppercase",letterSpacing:".06em",color:"#94a3b8",fontWeight:700,background:"#f8fafc",textAlign:"left",whiteSpace:"nowrap"};
   const inp={width:"100%",minWidth:70,border:"1.5px solid #e2e8f0",borderRadius:6,padding:"5px 6px",fontFamily:"inherit",fontSize:".76rem",boxSizing:"border-box"};
@@ -278,7 +304,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
             <thead><tr>
               <th style={th}>#</th><th style={th}>Item</th><th style={th}>Spec</th><th style={th}>Qty</th><th style={th}>Est. unit</th><th style={th}>Est. total</th>
               {showWh&&<th style={th}>From stock</th>}{showWh&&<th style={th}>To buy</th>}
-              {showQs&&<th style={th}>Verified unit</th>}{showPo&&<th style={th}>PO</th>}
+              {showQs&&<th style={th}>Verified unit</th>}{showPo&&<th style={th}>PO</th>}{showPoPrice&&<th style={th}>PO price</th>}
               <th style={th}>Remarks</th>
             </tr></thead>
             <tbody>{lines.map(l=>{
@@ -303,6 +329,12 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
                   {showPo&&<td style={cell}>{poEdit?(
                     <><input list={`po-${p.id}`} value={po[l.id]??""} onChange={e=>setPo(s=>({...s,[l.id]:e.target.value}))} placeholder="PO-0000" style={inp} aria-label={`PO number for ${l.description}`}/></>
                   ):(prfBuyQty(l)===0?"stock":l.po_number||"—")}</td>}
+                  {showPoPrice&&<td style={{...cell,whiteSpace:"nowrap"}}>{(()=>{const m=poOf[l.id];
+                    if(!m) return "—";
+                    if(!m.found) return <span style={{color:"#64748b"}}>PO total {prfPeso(m.poTotal)}</span>;
+                    if(m.cancelled) return <span style={{color:"#b91c1c",fontWeight:700}}>PO cancelled</span>;
+                    return(<><div style={{fontWeight:700}}>{prfPeso(m.total)}</div><div style={{fontSize:".66rem",color:"#64748b"}}>{prfPeso(m.unit)} / {l.unit} · {m.status}</div></>);
+                  })()}</td>}
                   <td style={cell}>{l.remarks||"—"}</td>
                 </tr>
               );
@@ -311,9 +343,11 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
           <datalist id={`po-${p.id}`}>{poOptions.map(n=><option key={n} value={n}/>)}</datalist>
         </div>
         <div style={{display:"flex",gap:16,justifyContent:"flex-end",fontSize:".8rem",color:"#475569",flexWrap:"wrap"}}>
-          <span>Estimate: <b style={{color:"#0f172a"}}>{prfPeso(est)}</b></span>
-          {showWh&&<span>To buy{showQs?" (verified)":""}: <b style={{color:"#c2410c"}}>{prfPeso(buyTotal)}</b></span>}
+          <span>Estimate: <b style={{color:"#0f172a"}}>{hasEst?prfPeso(est):"not given"}</b></span>
+          {showWh&&hasEst&&<span>To buy{showQs?" (verified)":""}: <b style={{color:"#c2410c"}}>{prfPeso(buyTotal)}</b></span>}
+          {showPoPrice&&<span>On PO: <b style={{color:"#0f172a"}}>{prfPeso(onPoTotal)}</b></span>}
         </div>
+        {deadPo.length>0&&<PrfBanner c="#b91c1c" bg="#fef2f2">⚠ {deadPo.map(l=>`#${l.line_no} ${l.description}`).join(", ")}: {deadPo.length===1?"its PO was":"their POs were"} cancelled, so {deadPo.length===1?"this item isn't":"these items aren't"} on order. Procurement should order {deadPo.length===1?"it":"them"} again.</PrfBanner>}
         {step==="For Procurement"&&canAct&&<div style={{fontSize:".72rem",color:"#64748b"}}>Save the PO on the Purchase Orders page first, then enter its number here. When every item to buy has a PO, the PRF becomes Ordered.</div>}
 
         <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
