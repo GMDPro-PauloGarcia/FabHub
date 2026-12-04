@@ -53,6 +53,27 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
   const[waiveFor,setWaiveFor]=useState(null);
   const[waiveWhy,setWaiveWhy]=useState("");
   const isMgr=canonRole(role)==="Manager";
+  // A QS approver never issues a PO that fills a PRF they wrote (another QS or a
+  // Manager does). Mirror of po_require_approver, migration 20261204010000: PRF
+  // lines linked by the PO line's prf_line_id, or by PO number (link_prf_po).
+  const isQS=canonRole(role)==="QS";
+  const myUser=(session?.username||"").toLowerCase();
+  const[myPrf,setMyPrf]=useState(()=>({ids:new Set(),pos:new Set()}));
+  useEffect(()=>{
+    if(!isQS||!myUser||!isSupabaseReady()||!supabase) return;
+    let gone=false;
+    (async()=>{
+      const{data:fs,error:e1}=await supabase.from("prfs").select("id,lines_rev").ilike("requested_by",myUser);
+      if(e1||!fs?.length){if(e1)console.warn("[FabHub] own PRFs",e1.message);return;}
+      const rev={};fs.forEach(f=>{rev[f.id]=f.lines_rev;});
+      const{data:ls,error:e2}=await supabase.from("prf_lines").select("id,prf_id,rev,po_number").in("prf_id",fs.map(f=>f.id));
+      if(e2){console.warn("[FabHub] own PRF lines",e2.message);return;}
+      const ids=new Set(),pos=new Set();
+      (ls||[]).forEach(l=>{ids.add(l.id);if(l.rev===rev[l.prf_id]&&String(l.po_number||"").trim()) pos.add(String(l.po_number).trim());});
+      if(!gone) setMyPrf({ids,pos});
+    })();
+    return()=>{gone=true;};
+  },[isQS,myUser]);
 
   const dealName=id=>{const d=id&&deals.find(x=>x.id===id);return d?[d.client,d.ceNo].filter(Boolean).join(" · "):"";};
   // One row per pending PO the viewer may approve. A PO with any line the viewer
@@ -61,7 +82,7 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
     const by={};
     prs.filter(p=>p.status==="Pending Approval"&&p.poNumber).forEach(p=>{(by[p.poNumber]=by[p.poNumber]||[]).push(p);});
     return Object.entries(by)
-      .filter(([no,ls])=>{const tot=poLinesTotal(prs.filter(p=>p.poNumber===no));const split=poSplitTotal(prs,no);return ls.every(l=>canApprovePOLine(role,me,l.requestedBy,tot,split));})
+      .filter(([no,ls])=>{const tot=poLinesTotal(prs.filter(p=>p.poNumber===no));const split=poSplitTotal(prs,no);return ls.every(l=>canApprovePOLine(role,me,l.requestedBy,tot,split))&&!ls.some(l=>myPrf.ids.has(l.prfLineId)||myPrf.pos.has(String(l.poNumber||"").trim()));})
       .map(([no,ls])=>{
         const f=ls[0];
         const gross=ls.reduce((s,i)=>s+(num(i.actUnitCost)||num(i.estUnitCost))*num(i.qty),0);
@@ -79,7 +100,7 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
           requestedBy:f.requestedBy||"",date:f.poDate||f.createdDate||String(f.createdAt||"").slice(0,10),gross:Math.round(gross*(f.withVat?1.12:1))};
       })
       .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  },[prs,deals,role,me]);
+  },[prs,deals,role,me,myPrf]);
 
   const posKey=pos.map(p=>p.no).join("|");
   const loadPrf=useCallback(async()=>{

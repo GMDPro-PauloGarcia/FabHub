@@ -19,7 +19,10 @@ import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
 // prf_step_block() in that migration.
 
 const PRF_STAGES=WON_STAGES.filter(s=>s!=="14 · Completed");
-const PRF_CREATOR_ROLES=["Manager","ProjectMover","Operations","Coordinator"];
+// QS (Cost Control: Rodney, Ardrin) write PRFs too since 2026-12-04 (Paulo); theirs go
+// straight to Procurement, and neither can approve the PO that fills their own PRF
+// (save_prf / submit_prf / po_require_approver, migration 20261204010000).
+const PRF_CREATOR_ROLES=["Manager","ProjectMover","Operations","Coordinator","QS"];
 const PRF_STEP_ROLES={"For Warehouse":["Warehouse"],"For Cost Control":["QS"],"For Procurement":["Procurement","ProcurementManager","Manager"]};
 const PRF_OPEN=["Draft","For PM Approval","For Warehouse","For Cost Control","For Procurement","Rejected"];
 export const PRF_STATUS_CLR={"Draft":"#94a3b8","For PM Approval":"#8b5cf6","For Warehouse":"#0ea5e9","For Cost Control":"#f59e0b",
@@ -153,7 +156,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:12,marginBottom:16}}>
         <div>
           <h2 style={{margin:0,fontWeight:800,color:"#0f172a",fontSize:"1.15rem"}}>📦 Purchase Requests (PRF)</h2>
-          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM → PM approval → Procurement orders it (same day if in by 10:15)</div>
+          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM / QS → PM approval (not for PMs, Operations or QS) → Procurement orders it (same day if in by 10:15)</div>
         </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={load} style={prfBtn("#f1f5f9","#475569")}>↻ Refresh</button>
