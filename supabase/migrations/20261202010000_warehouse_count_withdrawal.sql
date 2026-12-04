@@ -124,6 +124,9 @@ begin
     raise exception '% has only % % on hand', it.name, coalesce(it.qty_on_hand, 0), coalesce(it.unit, '') using errcode = '22023';
   end if;
   nc := coalesce(it.avg_cost, 0);
+  -- Stock found with no cost yet (a new item counted, or an old item at ₱0) takes
+  -- its last purchase price, so a count never brings stock in at ₱0 when a price is known.
+  if nc = 0 and p_delta > 0 and coalesce(it.last_purchase_price, 0) > 0 then nc := it.last_purchase_price; end if;
   if p_delta > 0 and coalesce(p_unit_cost, 0) > 0 and p_type like 'IN%' then
     nc := round(((greatest(coalesce(it.qty_on_hand, 0), 0) * coalesce(it.avg_cost, 0)) + p_delta * p_unit_cost) / nullif(nq, 0), 4);
   end if;
@@ -139,7 +142,7 @@ begin
                                       finance_witness, high_value, po_line_id, withdrawal_id, count_id, qty_after)
   -- ADJUST rows keep the old convention (qty = the new on-hand figure); every
   -- other row carries the quantity moved. qty_after is always the new on-hand.
-  values (p_item, p_type, case when p_type like 'ADJUST%' then nq else abs(p_delta) end, coalesce(nullif(p_unit_cost, 0), it.avg_cost, 0), p_deal, p_notes,
+  values (p_item, p_type, case when p_type like 'ADJUST%' then nq else abs(p_delta) end, coalesce(nullif(p_unit_cost, 0), nc, it.avg_cost, 0), p_deal, p_notes,
           coalesce(p_date, (now() at time zone 'Asia/Manila')::date), coalesce(me, public.app_username(), current_user),
           nullif(btrim(coalesce(p_witness, '')), ''), coalesce(it.high_value, false), p_po_line, p_withdrawal, p_count, nq);
   return nq;

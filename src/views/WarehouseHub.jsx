@@ -353,7 +353,7 @@ function WhStock({items,activeItems,moves,canMove,load,isMobile,lastApproved,ope
     if(!String(form.name||"").trim()){toastEmit("Name the item.","error");return;}
     setBusy(true);
     const row={name:form.name.trim(),code:form.code||null,category:form.category||"Other",unit:form.unit||"pcs",location:form.location||"Main Warehouse",
-      reorder_point:whN(form.reorder_point),high_value:!!form.high_value,status:form.status||"Active",notes:form.notes||null,supplier:form.supplier||null};
+      reorder_point:whN(form.reorder_point),high_value:!!form.high_value,status:form.status||"Active",notes:form.notes||null,supplier:form.supplier||null,last_purchase_price:whN(form.last_purchase_price)||null};
     const res=form.id?await supabase.from("inventory_items").update(row).eq("id",form.id)
       :await supabase.from("inventory_items").insert({...row,qty_on_hand:0,avg_cost:0,ownership:"GMD Asset — Inventory",last_updated:today});
     setBusy(false);
@@ -381,6 +381,7 @@ function WhStock({items,activeItems,moves,canMove,load,isMobile,lastApproved,ope
           <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Item name *<input value={form.name||""} onChange={e=>setForm(f=>({...f,name:e.target.value}))} style={whInp} placeholder="e.g. Marine plywood 3/4in 4x8"/></label>
           <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Category<select value={form.category||""} onChange={e=>setForm(f=>({...f,category:e.target.value}))} style={whInp}>{[...new Set([...WH_CATS,form.category].filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>
           <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Unit<select value={form.unit||"pcs"} onChange={e=>setForm(f=>({...f,unit:e.target.value}))} style={whInp}>{[...new Set([...WH_UNITS,form.unit].filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>
+          <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Last price (₱ per unit)<input type="number" min="0" step="any" value={form.last_purchase_price??""} onChange={e=>setForm(f=>({...f,last_purchase_price:e.target.value}))} placeholder="From the last PO or receipt" style={whInp}/></label>
           <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Reorder at<input type="number" min="0" value={form.reorder_point??""} onChange={e=>setForm(f=>({...f,reorder_point:e.target.value}))} style={whInp}/></label>
           <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Location / rack<input value={form.location||""} onChange={e=>setForm(f=>({...f,location:e.target.value}))} style={whInp}/></label>
           <label style={{fontSize:".7rem",color:WC.muted,fontWeight:700}}>Code<input value={form.code||""} onChange={e=>setForm(f=>({...f,code:e.target.value}))} style={whInp}/></label>
