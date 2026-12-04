@@ -264,7 +264,7 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
     if(noBill&&!canSheet){await uiAlert("Only Managers and the cash-position preparer can tag the cash sheet, and only on an open day.");return;}
     if(!canSheet&&!willRecord){await uiAlert("You can't change this cash-position day, and there's no payment to record.");return;}
     if(willRecord&&method==="Check"&&!ref.trim()){await uiAlert("Enter the check number.");return;}
-    if(willRecord&&notApproved.length){await uiAlert(`${notApproved.map(billLabel).join(", ")} ${notApproved.length>1?"aren't":"isn't"} approved yet. A Manager or Finance Manager approves it in Payables › Bills first.`);return;}
+    if(willRecord&&notApproved.length){await uiAlert(`${notApproved.map(billLabel).join(", ")} ${notApproved.length>1?"aren't":"isn't"} approved yet, so the AP payment can't be recorded. Paolo Gomez, Mar or Paulo approves it in Payables › Bills.\n\nTo link it now, untick "Also record the AP payment" and Save; record the payment once it's approved.`);return;}
     let pastEdit=null;
     if(!onSheetLink&&canSheet&&locked&&isMgr){
       const why=await uiPrompt({title:`${m.date} is locked`,tone:"warning",confirmLabel:"Link on locked day",message:"This cash-position day has locked. As a Manager you can still link the disbursement; the reason is kept in the Audit Trail and sent to management.\n\nWhy?"});

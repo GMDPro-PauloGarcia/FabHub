@@ -271,6 +271,7 @@ For the smoke test locally, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers
 
 ## Cash sheet ↔ bills
 - A Daily Cash Position disbursement row can carry `payableIds` (the bills it paid) or `noBill` (payroll, bank transfer, loan, petty cash, tax, owner, other). It is set from the row's 🔗 on the sheet (a normal sheet edit, saved with Save) or from Expense Monitoring (which first checks the server's copy of the day with `cashDayIsCurrent`). Transaction History and Expense Monitoring match disbursements to AP payments from these tags; same-day same-amount moves between two GMD banks are paired as transfers.
+- **Pay forms start from the sheet** (2026-12-04): when unrecorded cash-sheet rows / cheques name every bill being paid, all on one day, Mark paid (Bills), the full payment form and "Pay several bills" open on that day, bank and cheque no. instead of today (`cashPayPrefill`, `src/data/ledger.js`; a bill with an AP payment within 7 days of the row counts as recorded). The date field says "From the cash sheet …". App-only.
 
 ## PO lines closed at the AP cutover (2026-11-05)
 - 950 PO lines on 485 POs (₱7.17M) whose bill was Paid but whose receipt was never recorded were set to Delivered by migration `20261105222542_close_paid_pos_at_cutover.sql` (paid, project-tagged, dated before 2026-10-06; GMD Stocks and cost-center POs left for Warehouse). No stock movement was written.

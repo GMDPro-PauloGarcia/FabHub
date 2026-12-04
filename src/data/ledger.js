@@ -159,6 +159,27 @@ export const cashMovements=(cashPositions={})=>{
   return out.sort((a,b)=>b.date.localeCompare(a.date)||a.dir.localeCompare(b.dir));
 };
 
+// ── Pay-form prefill from the cash sheet (2026-12-04) ──
+// When a cash-sheet row or cheque already names the bill(s) in its 🔗 / 🧾,
+// the AP payment recorded later took place on that row's day, from that bank,
+// by that cheque. Mark records payments days after the sheet, and "Date paid"
+// defaulted to today. Rows whose bills already have a payment within 7 days are
+// taken as recorded. Returns null unless every bill is named by an unrecorded
+// row and they all fall on one day (else the form keeps today).
+export const cashPayPrefill=(cashPositions,billIds=[],payPays=[])=>{
+  const ids=new Set((billIds||[]).filter(Boolean));
+  if(!ids.size||!cashPositions) return null;
+  const recorded=m=>(payPays||[]).some(x=>x.status!=="Cancelled"&&m.payableIds.includes(x.payableId)&&dayDiff(x.payDate,m.date)<=7);
+  const rows=cashMovements(cashPositions).filter(m=>m.dir==="out"&&(m.payableIds||[]).some(id=>ids.has(id))&&!recorded(m));
+  if(!rows.length||![...ids].every(id=>rows.some(m=>m.payableIds.includes(id)))) return null;
+  const dates=[...new Set(rows.map(m=>m.date))];
+  if(dates.length!==1) return null;
+  const banks=[...new Set(rows.map(m=>bankOf(m.bank)?.id||""))];
+  const checks=[...new Set(rows.map(m=>String(m.checkNo||m.raw?.checkNo||"").trim()).filter(Boolean))];
+  return {date:dates[0],bank:banks.length===1?banks[0]:"",checkNo:checks.length===1?checks[0]:"",
+    rows:rows.length,label:rows.map(m=>`${m.list==="check"?"cheque":"row"} ${m.payee||""} ${php2(m.amount)}`.replace(/\s+/g," ").trim()).join(", ")};
+};
+
 // What a disbursement can be when it paid no supplier bill (tagged in Expense
 // Monitoring, stored on the cash-sheet row as noBill).
 // Payroll is split by stream so the Cash-Flow Forecast (payrollForecast,
