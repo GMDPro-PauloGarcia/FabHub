@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo,useCallback} from "react";
 import {supabase,isSupabaseReady,sbListAll} from "../supabaseClient";
 import {Modal,Fld,Inp,Sel,toastEmit,uiConfirm,uiPrompt,addPrintClose,docLogo,today,ProjectSelect} from "../shared";
-import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
+import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName,CASH_PICKUP_LIMIT} from "../core";
 
 // ─── PRF — Purchase Request Form ──────────────────────────────────────────────
 // Coordinator / PM writes the PRF for a special item → PM of the project
@@ -35,7 +35,11 @@ const prfPeso=v=>"₱"+prfNum(v).toLocaleString("en-PH",{minimumFractionDigits:2
 const prfEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prfDT=t=>t?new Date(t).toLocaleString("en-PH",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
 const prfBuyQty=l=>Math.max(0,prfNum(l.qty)-prfNum(l.stock_qty));
-const prfEmptyLine=()=>({category:"",description:"",spec:"",brand:"",qty:"",unit:"pcs",est_unit_cost:"",remarks:""});
+const prfEmptyLine=()=>({category:"",description:"",spec:"",brand:"",qty:"",unit:"pcs",est_unit_cost:"",remarks:"",cash_suggested:false});
+// How an item is bought (migration 20261205040000): Procurement's choice, else the
+// requester's cash suggestion as the starting point, else a PO on terms.
+const prfRoute=l=>l.buy_via||(l.cash_suggested?"Cash":"PO");
+const prfRouteLabel=l=>l.buy_via==="Cash"?"💵 Cash pickup":l.buy_via==="PO"?"PO on terms":"—";
 const prfErr=e=>(e?.message||String(e||"")).replace(/^.*?:\s*(?=[A-Z])/,"");
 
 export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTelegramNotification,initialDeal,clearJump,isMobile}){
@@ -127,7 +131,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
     setEditing({id:null,form:{deal_id:d&&PRF_STAGES.includes(d.stage)?d.id:"",department:"Fabrication",purpose:"",location:d?.location||"",priority:"Normal",required_date:""},lines:[prfEmptyLine()]});
   };
   const startEdit=p=>setEditing({id:p.id,form:{deal_id:p.deal_id||"",department:p.department,purpose:p.purpose,location:p.location,priority:p.priority,required_date:p.required_date||""},
-    lines:linesOf(p.id).map(l=>({category:l.category,description:l.description,spec:l.spec,brand:l.brand,qty:String(l.qty),unit:l.unit,est_unit_cost:l.est_unit_cost==null?"":String(l.est_unit_cost),remarks:l.remarks}))});
+    lines:linesOf(p.id).map(l=>({category:l.category,description:l.description,spec:l.spec,brand:l.brand,qty:String(l.qty),unit:l.unit,est_unit_cost:l.est_unit_cost==null?"":String(l.est_unit_cost),remarks:l.remarks,cash_suggested:!!l.cash_suggested}))});
   const saveDraft=async(submit)=>{
     const ed=editing;
     const ls=ed.lines.filter(l=>String(l.description).trim()||prfNum(l.qty));
@@ -238,10 +242,12 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
   const[wh,setWh]=useState({});   // line id → {stock_qty, note}
   const[qs,setQs]=useState({});   // line id → {unit_cost, note}
   const[po,setPo]=useState({});   // line id → po_number
+  const[via,setVia]=useState({});  // line id → "PO" | "Cash" (Procurement decides, migration 20261205040000)
   useEffect(()=>{
     setWh(Object.fromEntries(lines.map(l=>[l.id,{stock_qty:l.stock_qty==null?"":String(l.stock_qty),note:l.wh_note||""}])));
     setQs(Object.fromEntries(lines.map(l=>[l.id,{unit_cost:l.qs_unit_cost==null?(l.est_unit_cost==null?"":String(l.est_unit_cost)):String(l.qs_unit_cost),note:l.qs_note||""}])));
     setPo(Object.fromEntries(lines.map(l=>[l.id,l.po_number||""])));
+    setVia(Object.fromEntries(lines.map(l=>[l.id,prfRoute(l)])));
   },[p.id,p.status,p.lines_rev]);
   const step=p.status;
   const showWh=["For Cost Control","For Procurement","Ordered","From Stock"].includes(step)||(step==="For Warehouse"&&canAct);
@@ -304,7 +310,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
             <thead><tr>
               <th style={th}>#</th><th style={th}>Item</th><th style={th}>Spec</th><th style={th}>Qty</th><th style={th}>Est. unit</th><th style={th}>Est. total</th>
               {showWh&&<th style={th}>From stock</th>}{showWh&&<th style={th}>To buy</th>}
-              {showQs&&<th style={th}>Verified unit</th>}{showPo&&<th style={th}>PO</th>}{showPoPrice&&<th style={th}>PO price</th>}
+              {showQs&&<th style={th}>Verified unit</th>}{showPo&&<th style={th}>How to buy</th>}{showPo&&<th style={th}>PO</th>}{showPoPrice&&<th style={th}>PO price</th>}
               <th style={th}>Remarks</th>
             </tr></thead>
             <tbody>{lines.map(l=>{
@@ -326,6 +332,12 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
                     <input type="number" min={0} value={qs[l.id]?.unit_cost??""} onChange={e=>setQs(s=>({...s,[l.id]:{...s[l.id],unit_cost:e.target.value}}))} style={inp} aria-label={`Verified unit cost for ${l.description}`}/>
                     <input value={qs[l.id]?.note??""} onChange={e=>setQs(s=>({...s,[l.id]:{...s[l.id],note:e.target.value}}))} placeholder="note" style={{...inp,marginTop:4}} aria-label={`Cost note for ${l.description}`}/>
                   </>):(<>{prfBuyQty(l)===0?"—":l.qs_unit_cost==null?"—":prfPeso(l.qs_unit_cost)}{l.qs_note&&<div style={{fontSize:".66rem",color:"#64748b"}}>{l.qs_note}</div>}</>)}</td>}
+                  {showPo&&<td style={{...cell,whiteSpace:"nowrap"}}>{prfBuyQty(l)===0?"—":poEdit?(<>
+                    <select value={via[l.id]||"PO"} onChange={e=>setVia(s=>({...s,[l.id]:e.target.value}))} style={{...inp,minWidth:118}} aria-label={`How to buy ${l.description}`}>
+                      <option value="PO">PO on terms</option><option value="Cash">💵 Cash pickup</option>
+                    </select>
+                    {l.cash_suggested&&!l.buy_via&&<div style={{fontSize:".64rem",color:"#b45309",marginTop:2}}>requester suggested cash</div>}
+                  </>):(<>{prfRouteLabel(l)}{l.cash_suggested&&!l.buy_via&&<div style={{fontSize:".64rem",color:"#b45309"}}>cash suggested</div>}</>)}</td>}
                   {showPo&&<td style={cell}>{poEdit?(
                     <><input list={`po-${p.id}`} value={po[l.id]??""} onChange={e=>setPo(s=>({...s,[l.id]:e.target.value}))} placeholder="PO-0000" style={inp} aria-label={`PO number for ${l.description}`}/></>
                   ):(prfBuyQty(l)===0?"stock":l.po_number||"—")}</td>}
@@ -348,7 +360,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
           {showPoPrice&&<span>On PO: <b style={{color:"#0f172a"}}>{prfPeso(onPoTotal)}</b></span>}
         </div>
         {deadPo.length>0&&<PrfBanner c="#b91c1c" bg="#fef2f2">⚠ {deadPo.map(l=>`#${l.line_no} ${l.description}`).join(", ")}: {deadPo.length===1?"its PO was":"their POs were"} cancelled, so {deadPo.length===1?"this item isn't":"these items aren't"} on order. Procurement should order {deadPo.length===1?"it":"them"} again.</PrfBanner>}
-        {step==="For Procurement"&&canAct&&<div style={{fontSize:".72rem",color:"#64748b"}}>Save the PO on the Purchase Orders page first, then enter its number here. When every item to buy has a PO, the PRF becomes Ordered.</div>}
+        {step==="For Procurement"&&canAct&&<div style={{fontSize:".72rem",color:"#64748b"}}>Pick how each item is bought. <b>💵 Cash pickup</b> still goes on a PO: terms COD, ₱{CASH_PICKUP_LIMIT.toLocaleString("en-PH")} or less with that supplier that day, paid in cash by Finance on its bill; anything bigger is a PO on terms for Cost Control. Save the PO on the Purchase Orders page (or Order Board) first, then enter its number here. When every item to buy has a PO, the PRF becomes Ordered.</div>}
 
         <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
           <button onClick={()=>printPrf(p,lines,projName,deal)} style={prfBtn("#f1f5f9","#475569")}>🖨 Print</button>
@@ -359,7 +371,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
           {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Procurement")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve</button>}
           {canAct&&step==="For Warehouse"&&<button disabled={busy} onClick={()=>run("sign_prf_warehouse",{p_id:p.id,p_lines:lines.map(l=>({id:l.id,stock_qty:wh[l.id]?.stock_qty??"",note:wh[l.id]?.note||""}))},p,"Warehouse check signed")} style={prfBtn("#0ea5e9","#fff")}>✓ Sign stock check</button>}
           {canAct&&step==="For Cost Control"&&<button disabled={busy} onClick={()=>run("sign_prf_qs",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,unit_cost:qs[l.id]?.unit_cost??"",note:qs[l.id]?.note||""}))},p,"Cost verified — sent to Procurement")} style={prfBtn("#f59e0b","#fff")}>✓ Verify cost</button>}
-          {canAct&&step==="For Procurement"&&<button disabled={busy} onClick={()=>run("link_prf_po",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,po_number:po[l.id]||""}))},p,"PO links saved")} style={prfBtn("#f97316","#fff")}>Save PO links</button>}
+          {canAct&&step==="For Procurement"&&<button disabled={busy} onClick={()=>run("link_prf_po",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,po_number:po[l.id]||"",buy_via:via[l.id]||"PO"}))},p,"Saved")} style={prfBtn("#f97316","#fff")}>Save how to buy &amp; PO links</button>}
         </div>
 
         {events.length>0&&(
@@ -435,10 +447,14 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
                 </div>
                 <button type="button" onClick={()=>delL(i)} aria-label={`Remove item ${i+1}`} style={{border:"none",background:"#fef2f2",color:"#dc2626",borderRadius:6,cursor:"pointer",height:30}}>✕</button>
               </div>
-              <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"28px 1fr 2fr",gap:6,marginTop:6}}>
+              <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"28px 1fr 2fr auto",gap:6,marginTop:6,alignItems:"end"}}>
                 {!isMobile&&<div/>}
                 <div><label style={lbl}>Category</label><input list="prf-cats" value={l.category} onChange={e=>setL(i,"category",e.target.value)} style={inp}/></div>
                 <div><label style={lbl}>Remarks (e.g. "use what's in the warehouse")</label><input value={l.remarks} onChange={e=>setL(i,"remarks",e.target.value)} style={inp}/></div>
+                <label title="A suggestion for Procurement, who decide how each item is bought. Cash pickup is for small counter items (₱10,000 or less per supplier per day) and still goes on a COD PO."
+                  style={{display:"flex",alignItems:"center",gap:6,fontSize:".74rem",color:"#334155",paddingBottom:6,whiteSpace:"nowrap",cursor:"pointer"}}>
+                  <input type="checkbox" checked={!!l.cash_suggested} onChange={e=>setL(i,"cash_suggested",e.target.checked)}/> 💵 Suggest cash pickup
+                </label>
               </div>
               {hints[i]?.length>0&&(
                 <div style={{marginTop:6,display:"flex",gap:6,flexWrap:"wrap"}}>

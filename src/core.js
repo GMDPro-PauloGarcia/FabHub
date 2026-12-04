@@ -1964,6 +1964,12 @@ export const PO_PROC_MGR_LIMIT=0;
 // Mirrors po_require_approver(). 66% of POs in Oct-Nov 2026 were ₱10,000 or less.
 export const PO_AUTO_ISSUE_LIMIT=10000;
 export const PO_AUTO_ISSUE_ROLES=["Procurement","ProcurementManager","Manager"];
+// Cash pickup (Paulo, 2026-12-04): a PRF item Procurement buys at the counter still
+// goes on a PO, terms COD, and that supplier's POs that day stay within this limit,
+// so a cash buy never waits for an approver and an order can't be cut into cash
+// buys. Mirrors prf_cash_limit() / link_prf_po (migration 20261205040000).
+export const CASH_PICKUP_LIMIT=PO_AUTO_ISSUE_LIMIT;
+export const CASH_PICKUP_TERMS="COD";
 export const canAutoIssuePO=(role,total,split)=>PO_TIERS_ON&&PO_AUTO_ISSUE_ROLES.includes(role)
   &&split!=null&&(Number(total)||0)<=PO_AUTO_ISSUE_LIMIT&&Number(split)<=PO_AUTO_ISSUE_LIMIT;
 // Same key as ap_vendor_key() in the database: first 8 letters/digits, lower case.
