@@ -1,5 +1,5 @@
 import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
-import {today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked} from "../shared";
+import {today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked} from "../shared";
 import {arSummary} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
 import {NO_BILL_KINDS} from "../data/ledger";
@@ -7,8 +7,11 @@ import {NO_BILL_KINDS} from "../data/ledger";
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
 const BILL_TYPE="Supplier / subcon bill";
+// A row of this Type names its loan (🏦, CashRowLoanModal): principal lowers the
+// loan, interest is 6950 Interest Expense (2026-12-04).
+const LOAN_TYPE="Loan / financing";
 import CollectionLinkModal from "./CollectionLink";
-import {bankLoanStatus,creditLineStatus} from "./LoansView";
+import {bankLoanStatus,creditLineStatus,CashRowLoanModal} from "./LoansView";
 
 // ── Currency input: shows grouped digits, edits raw ────────────────────────────
 const CurrInp=({value,onChange,placeholder="—",style:sx={}})=>{
@@ -71,7 +74,7 @@ function DailyCashPosition({
   role="",username="",cashStale=false,payPays=[],canPay=false,onPayMany=null,
   // Running-balance cards (2026-11-26): each opens its page already showing what
   // it sums (App's goCollect / goBills / Loans); Checks scrolls to the table here.
-  onGoCollect=null,onGoBills=null,onOpenLoans=null
+  onGoCollect=null,onGoBills=null,onOpenLoans=null,onLoans=null
 }){
   const floatRef=useRef(null);
   const[selDate,setSelDate]=useState(today);
@@ -301,6 +304,29 @@ function DailyCashPosition({
       {NO_BILL_KINDS.map(k=><option key={k} value={k}>{k}</option>)}
     </select>
   );
+
+  // ── Loan rows (2026-12-04): which loan entry each "Loan / financing" row is ──
+  const loanByKey=useMemo(()=>{const mp=new Map();
+    (loans||[]).forEach(l=>[...(l.payments||[]),...(l.draws||[])].forEach(e=>{if(e.cashKey) mp.set(e.cashKey,{loan:l,entry:e});}));
+    return mp;},[loans]);
+  const rowKey=(row,ri)=>`${selDate}#out#${row.id||ri}`;
+  const loanOf=(row,ri)=>loanByKey.get(rowKey(row,ri))||null;
+  const isLoanRow=r=>String(r?.noBill||"")===LOAN_TYPE;
+  const loanUnlinked=manualDisb.filter((r,ri)=>isLoanRow(r)&&n(r.amount)>0&&!loanOf(r,ri)).length;
+  const[loanRow,setLoanRow]=useState(null);
+  const openLoanLink=async(row,ri)=>{
+    const hit=loanOf(row,ri);
+    if(hit){
+      const p=Number(hit.entry.principal)||0,i=Number(hit.entry.interest)||0;
+      await uiAlert(`Recorded on ${hit.loan.lender} · ${hit.loan.name||"loan"}: principal ₱${p.toLocaleString("en-PH")}, interest ₱${i.toLocaleString("en-PH")}.${Math.abs(p+i-n(row.amount))>0.009?`\n\n⚠ That is not this row's amount (₱${n(row.amount).toLocaleString("en-PH")}).`:""}\n\nTo change it, open Executive › Loans.`);
+      return;
+    }
+    if(readOnly){await uiAlert("Only a Manager or the cash-position preparer can record which loan this paid.");return;}
+    if(dirty||!row.id){await uiAlert("Save Position first, then pick the loan. The loan entry points at the saved row, so it has to be on the server.");return;}
+    const savedRow=(cashPositions[selDate]?.disbursements?.manual||[]).find(r=>r.id===row.id);
+    if(!savedRow||Math.abs(n(savedRow.amount)-n(row.amount))>0.009){await uiAlert("This row isn't saved yet with this amount. Save Position first, then pick the loan.");return;}
+    setLoanRow(row);
+  };
 
   // Recorded but not assigned to a bank — surfaced so the TOTAL row and per-bank columns reconcile
   const isUntagged=(r)=>!BANKS.some(b=>b.id===r.bank);
@@ -1208,6 +1234,9 @@ function DailyCashPosition({
                       :<button onClick={()=>openLink(row,ri)} title="Tie this disbursement to the bill it paid" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
                         {(row.payableIds?.length||row.payableId||row.noBill)?billLinkLabel(row):row.billPending?<span style={{color:"#dc2626",fontWeight:700}}>🔗 Which bill?</span>:"🔗 Link bill"}
                       </button>}
+                    {isLoanRow(row)&&n(row.amount)>0&&(()=>{const hit=loanOf(row,ri);const off=hit&&Math.abs((Number(hit.entry.principal)||0)+(Number(hit.entry.interest)||0)-n(row.amount))>0.009;
+                      return <button onClick={()=>openLoanLink(row,ri)} title={hit?"Recorded on this loan":"Name the loan this paid (principal / interest)"} style={{marginTop:3,background:"none",border:`1px dashed ${hit&&!off?"#6ee7b7":"#fca5a5"}`,borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",textAlign:"left",width:"100%",color:hit&&!off?"#047857":"#dc2626",fontWeight:700}}>
+                        {hit?`🏦 ${hit.loan.lender}${off?" ⚠ amount differs":""}`:"🏦 Which loan?"}</button>;})()}
                   </td>
                   <td style={{...td,padding:2,textAlign:"center",border:"none"}}>{delBtn(()=>f("disbursements.manual",manualDisb.filter((_,j)=>j!==ri)))}</td>
                 </tr>
@@ -1215,7 +1244,7 @@ function DailyCashPosition({
               <tr style={{background:"#f1e9e2"}}>
                 <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={3}>TOTAL</td>
                 <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}</td>
-                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}</td>
+                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedDisb&&loanUnlinked?" · ":""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
               </tr>
@@ -1393,6 +1422,8 @@ function DailyCashPosition({
       </div>
       </fieldset>
       {pos.savedAt&&<div style={{textAlign:"right",fontSize:".7rem",color:"#94a3b8",marginTop:6}}>Last saved: {new Date(pos.savedAt).toLocaleString("en-PH")}</div>}
+      {loanRow&&<CashRowLoanModal row={loanRow} date={selDate} loans={loans} today={today}
+        onClose={()=>setLoanRow(null)} onSaved={ls=>{setLoanRow(null);if(ls&&onLoans) onLoans(ls);}}/>}
       {collLink&&(()=>{
         const idx=collLink.rowId?manualColl.findIndex(x=>x.id===collLink.rowId):collLink.ri;
         const row=manualColl[idx];
