@@ -197,6 +197,23 @@ end $$;
 revoke execute on function public.wh_receive_po_line(uuid, numeric, date, text, text, uuid) from public, anon;
 grant execute on function public.wh_receive_po_line(uuid, numeric, date, text, text, uuid) to authenticated;
 
+-- Which open POs already have a supplier bill waiting (not Paid / Cancelled / Void).
+-- The receipt is what lets Finance pay it (supplier_docs_check), so the Warehouse page
+-- puts these first ("Supplier billed"). PO numbers only: no amounts, no supplier data;
+-- Warehouse has no read on payables and doesn't get one.
+create or replace function public.wh_po_bill_flags()
+returns table (po_number text) language sql stable security definer set search_path = public as $$
+  select distinct b.po_id
+    from public.payables b
+   where public.has_role('Warehouse','Procurement','Manager','QS','Finance','FinanceAssistant')
+     and coalesce(b.po_id, '') <> ''
+     and coalesce(b.status, '') not in ('Paid','Cancelled','Void')
+     and exists (select 1 from public.purchase_requests pr
+                  where pr.po_number = b.po_id and pr.status in ('PO Issued','Partially Delivered'));
+$$;
+revoke execute on function public.wh_po_bill_flags() from public, anon;
+grant execute on function public.wh_po_bill_flags() to authenticated;
+
 -- ── 4. Stock counts (inventory checklist) ─────────────────────────────────────
 create sequence if not exists public.stock_counts_no_seq;
 create table if not exists public.stock_counts (

@@ -73,6 +73,7 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
   const[moves,setMoves]=useState([]);
   const[budgets,setBudgets]=useState([]);
   const[budgetLines,setBudgetLines]=useState([]);
+  const[billedPos,setBilledPos]=useState(()=>new Set());
 
   const load=useCallback(async()=>{
     if(!isSupabaseReady()){setLoading(false);return;}
@@ -84,6 +85,8 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
         sbListAll("stock_withdrawals"),sbListAll("stock_withdrawal_lines"),sbListAll("stock_movements"),
         sbListAll("material_budgets").catch(()=>[]),sbListAll("material_budget_lines").catch(()=>[]),
       ]);
+      // POs with a supplier bill waiting: PO numbers only (wh_po_bill_flags); a missing function just means no flags.
+      try{const{data:bf}=await supabase.rpc("wh_po_bill_flags");setBilledPos(new Set((bf||[]).map(x=>x.po_number)));}catch{}
       setItems(it);setCounts(sc);setCountLines(scl);setSlips(sw);setSlipLines(swl);setMoves(mv);setBudgets(mb);setBudgetLines(mbl);
       setMissing(false);
     }catch(e){toastEmit("Couldn't load the warehouse: "+whErr(e),"error",8000);}
@@ -143,7 +146,7 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
       </div>
       {loading?<div style={{padding:30,textAlign:"center",color:WC.faint}}>Loading…</div>:(
         <>
-          {tab==="incoming"&&<WhIncoming {...{openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}}/>}
+          {tab==="incoming"&&<WhIncoming {...{billedPos,openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}}/>}
           {tab==="stock"&&<WhStock {...{items,activeItems,moves,canMove,load,isMobile,lastApproved,openCount}}/>}
           {tab==="count"&&<WhCount {...{counts,countLines,openCount,activeItems,itemById,canMove,canApproveCount,isMgr,me,rpc,load,isMobile}}/>}
           {tab==="slips"&&<WhSlips {...{slips,slipLines,itemById,activeItems,canMove,isMgr,rpc,load,dealLabel,dealOptions,isMobile}}/>}
@@ -157,7 +160,7 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
 function WhEmpty({msg}){return <div style={{...whCard,padding:28,textAlign:"center",color:WC.muted,fontSize:".88rem"}}>{msg}</div>;}
 
 // ── INCOMING: every open PO, oldest first; Cost Control's shopping lists ──────
-function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}){
+function WhIncoming({billedPos,openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}){
   const[view,setView]=useState("po");
   const[filter,setFilter]=useState("recent");
   const[q,setQ]=useState("");
@@ -168,11 +171,12 @@ function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,
   const groups=useMemo(()=>{
     const m={};
     openLines.forEach(p=>{
-      const g=m[p.poNumber]||(m[p.poNumber]={po:p.poNumber,supplier:p.supplier||"—",poDate:p.poDate||"",lines:[],stock:false,projects:new Set()});
+      const g=m[p.poNumber]||(m[p.poNumber]={po:p.poNumber,supplier:p.supplier||"—",poDate:p.poDate||"",lines:[],stock:false,projects:new Set(),billed:billedPos.has(p.poNumber)});
       g.lines.push(p);if(isStockLine(p))g.stock=true;else g.projects.add(dealLabel(p.dealId));
       if(p.poDate&&(!g.poDate||p.poDate<g.poDate))g.poDate=p.poDate;
     });
     let out=Object.values(m);
+    if(filter==="billed")out=out.filter(g=>g.billed);
     if(filter==="stock")out=out.filter(g=>g.stock);
     if(filter==="project")out=out.filter(g=>g.projects.size>0);
     // 999 POs were open on 2026-12-04, 591 of them over 30 days old: most were delivered and never
@@ -184,8 +188,9 @@ function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,
     if(s)out=out.filter(g=>whNm(g.po).includes(s)||whNm(g.supplier).includes(s)||[...g.projects].some(x=>whNm(x).includes(s))||g.lines.some(l=>whNm(l.itemName).includes(s)));
     const dir=filter==="old"?1:-1;
     return out.sort((a,b)=>dir*String(a.poDate).localeCompare(String(b.poDate))||dir*String(a.po).localeCompare(String(b.po)));
-  },[openLines,filter,q,isStockLine,dealLabel]);
+  },[openLines,filter,q,isStockLine,dealLabel,billedPos]);
   const allGroups=useMemo(()=>new Set(openLines.map(p=>p.poNumber)).size,[openLines]);
+  const billedCount=useMemo(()=>new Set(openLines.filter(p=>billedPos.has(p.poNumber)).map(p=>p.poNumber)).size,[openLines,billedPos]);
   const oldCount=useMemo(()=>{const m={};openLines.forEach(p=>{if(!m[p.poNumber]||p.poDate<m[p.poNumber])m[p.poNumber]=p.poDate;});return Object.values(m).filter(d=>d&&whDays(d)>WH_RECENT_DAYS).length;},[openLines]);
 
   const startRx=(p)=>{
@@ -235,8 +240,9 @@ function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,
       <>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
           <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search PO, supplier, item, project…" style={{...whInp,maxWidth:isMobile?"100%":320}}/>
-          {[["recent",`Last ${WH_RECENT_DAYS} days`],["stock","Stock POs"],["project","Project POs"],["old",`Backlog: over ${WH_RECENT_DAYS} days (${oldCount})`],["all","All"]].map(([id,l])=><button key={id} onClick={()=>setFilter(id)} style={whChip(filter===id)}>{l}</button>)}
+          {[["recent",`Last ${WH_RECENT_DAYS} days`],...(billedCount?[["billed",`Supplier billed (${billedCount})`]]:[]),["stock","Stock POs"],["project","Project POs"],["old",`Backlog: over ${WH_RECENT_DAYS} days (${oldCount})`],["all","All"]].map(([id,l])=><button key={id} onClick={()=>setFilter(id)} style={whChip(filter===id)}>{l}</button>)}
         </div>
+        {filter==="billed"&&<div style={{background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:10,padding:"8px 12px",fontSize:".78rem",color:WC.warn}}><strong>The supplier has sent a bill and is waiting to be paid.</strong> Finance can't pay until the receipt is recorded here. If it arrived, receive it with the DR; if it went straight to site, ask the PM to confirm it on Site Receiving; if it never came, tell Procurement.</div>}
         {filter==="old"&&oldCount>0&&<div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:10,padding:"8px 12px",fontSize:".78rem",color:WC.warn}}><strong>Backlog.</strong> These POs are over {WH_RECENT_DAYS} days old and still show nothing received. Most were probably delivered and never recorded: if it's here, receive it with the DR; if it never came, tell Procurement to close or cancel the PO.</div>}
         {groups.length===0&&<WhEmpty msg={allGroups?"No open PO matches.":"Nothing to receive: every issued PO is delivered."}/>}
         {groups.map(g=>{
@@ -248,6 +254,7 @@ function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,
                 <div style={{minWidth:0}}>
                   <div style={{fontWeight:800,color:WC.ink,fontSize:".9rem"}}>{g.po} <span style={{fontWeight:600,color:WC.muted}}>· {g.supplier}</span></div>
                   <div style={{fontSize:".74rem",color:WC.muted,marginTop:2}}>
+                    {g.billed&&<span style={{color:WC.warn,fontWeight:800,marginRight:6}}>● Supplier billed</span>}
                     {g.stock&&<span style={{color:WC.accent,fontWeight:700}}>GMD stock{g.projects.size?" + ":""}</span>}
                     {[...g.projects].slice(0,2).join(" · ")}{g.projects.size>2?` +${g.projects.size-2}`:""}
                   </div>
