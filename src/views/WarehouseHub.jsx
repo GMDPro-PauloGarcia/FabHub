@@ -23,6 +23,7 @@ const whErr=e=>(e?.message||String(e||"")).replace(/^.*?:\s*(?=[A-Z])/,"");
 const whIsMissing=e=>/does not exist|schema cache|PGRST20[25]|42P01|42883/i.test(`${e?.code||""} ${e?.message||""}`);
 const whDays=d=>d?Math.max(0,Math.floor((Date.now()-new Date(d).getTime())/86400000)):null;
 const WH_OPEN_PO=["PO Issued","Partially Delivered"];
+const WH_RECENT_DAYS=30;
 const WH_CATS=["Sheet Materials","Metal Works","Hardware","Finishing","Lighting","Signage","Electrical","Consumables","Tools","Other"];
 const WH_UNITS=["pcs","sheets","meters","sqm","kg","sets","rolls","liters","gallons","bags","lots","pairs","boxes"];
 const WH_PURPOSES=[["Fabrication","🔨 Fabrication floor"],["Site","🚚 Project site"],["Other","Other"]];
@@ -158,7 +159,7 @@ function WhEmpty({msg}){return <div style={{...whCard,padding:28,textAlign:"cent
 // ── INCOMING: every open PO, oldest first; Cost Control's shopping lists ──────
 function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}){
   const[view,setView]=useState("po");
-  const[filter,setFilter]=useState("all");
+  const[filter,setFilter]=useState("recent");
   const[q,setQ]=useState("");
   const[openPo,setOpenPo]=useState(null);
   const[rx,setRx]=useState(null); // {line, qty, dr, item, note}
@@ -174,13 +175,18 @@ function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,
     let out=Object.values(m);
     if(filter==="stock")out=out.filter(g=>g.stock);
     if(filter==="project")out=out.filter(g=>g.projects.size>0);
-    if(filter==="old")out=out.filter(g=>whDays(g.poDate)>14);
+    // 999 POs were open on 2026-12-04, 591 of them over 30 days old: most were delivered and never
+    // recorded. Default to the last 30 days, newest first, so this week's deliveries aren't buried;
+    // the backlog is its own filter, oldest first, for Warehouse / Procurement to clear.
+    if(filter==="recent")out=out.filter(g=>!g.poDate||whDays(g.poDate)<=WH_RECENT_DAYS);
+    if(filter==="old")out=out.filter(g=>g.poDate&&whDays(g.poDate)>WH_RECENT_DAYS);
     const s=whNm(q);
     if(s)out=out.filter(g=>whNm(g.po).includes(s)||whNm(g.supplier).includes(s)||[...g.projects].some(x=>whNm(x).includes(s))||g.lines.some(l=>whNm(l.itemName).includes(s)));
-    return out.sort((a,b)=>String(a.poDate).localeCompare(String(b.poDate)));
+    const dir=filter==="old"?1:-1;
+    return out.sort((a,b)=>dir*String(a.poDate).localeCompare(String(b.poDate))||dir*String(a.po).localeCompare(String(b.po)));
   },[openLines,filter,q,isStockLine,dealLabel]);
   const allGroups=useMemo(()=>new Set(openLines.map(p=>p.poNumber)).size,[openLines]);
-  const oldCount=useMemo(()=>{const m={};openLines.forEach(p=>{if(!m[p.poNumber]||p.poDate<m[p.poNumber])m[p.poNumber]=p.poDate;});return Object.values(m).filter(d=>whDays(d)>14).length;},[openLines]);
+  const oldCount=useMemo(()=>{const m={};openLines.forEach(p=>{if(!m[p.poNumber]||p.poDate<m[p.poNumber])m[p.poNumber]=p.poDate;});return Object.values(m).filter(d=>d&&whDays(d)>WH_RECENT_DAYS).length;},[openLines]);
 
   const startRx=(p)=>{
     const left=Math.max(0,whN(p.qty)-whN(p.qtyDelivered));
@@ -229,8 +235,9 @@ function WhIncoming({openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,
       <>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
           <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search PO, supplier, item, project…" style={{...whInp,maxWidth:isMobile?"100%":320}}/>
-          {[["all","All"],["stock","Stock POs"],["project","Project POs"],["old",`Over 14 days (${oldCount})`]].map(([id,l])=><button key={id} onClick={()=>setFilter(id)} style={whChip(filter===id)}>{l}</button>)}
+          {[["recent",`Last ${WH_RECENT_DAYS} days`],["stock","Stock POs"],["project","Project POs"],["old",`Backlog: over ${WH_RECENT_DAYS} days (${oldCount})`],["all","All"]].map(([id,l])=><button key={id} onClick={()=>setFilter(id)} style={whChip(filter===id)}>{l}</button>)}
         </div>
+        {filter==="old"&&oldCount>0&&<div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:10,padding:"8px 12px",fontSize:".78rem",color:WC.warn}}><strong>Backlog.</strong> These POs are over {WH_RECENT_DAYS} days old and still show nothing received. Most were probably delivered and never recorded: if it's here, receive it with the DR; if it never came, tell Procurement to close or cancel the PO.</div>}
         {groups.length===0&&<WhEmpty msg={allGroups?"No open PO matches.":"Nothing to receive: every issued PO is delivered."}/>}
         {groups.map(g=>{
           const age=whDays(g.poDate);const open=openPo===g.po;
