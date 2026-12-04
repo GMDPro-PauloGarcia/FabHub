@@ -19,7 +19,11 @@ import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
 // prf_step_block() in that migration.
 
 const PRF_STAGES=WON_STAGES.filter(s=>s!=="14 · Completed");
-const PRF_CREATOR_ROLES=["Manager","ProjectMover","Operations","Coordinator"];
+// QS (Cost Control: Rodney, Ardrin) write PRFs too since 2026-12-04 (Paulo); theirs go
+// straight to Procurement, and neither can approve the PO that fills their own PRF.
+// They also approve / reject at "For PM Approval" (never their own PRF): prf_step_block.
+// (save_prf / submit_prf / po_require_approver, migration 20261204010000).
+const PRF_CREATOR_ROLES=["Manager","ProjectMover","Operations","Coordinator","QS"];
 const PRF_STEP_ROLES={"For Warehouse":["Warehouse"],"For Cost Control":["QS"],"For Procurement":["Procurement","ProcurementManager","Manager"]};
 const PRF_OPEN=["Draft","For PM Approval","For Warehouse","For Cost Control","For Procurement","Rejected"];
 export const PRF_STATUS_CLR={"Draft":"#94a3b8","For PM Approval":"#8b5cf6","For Warehouse":"#0ea5e9","For Cost Control":"#f59e0b",
@@ -73,7 +77,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
   const isProjectPM=p=>{const pc=pcards[p.deal_id];return !!(pc&&myName&&[pc.pm1,pc.pm2,pc.pm3].some(x=>x&&prfNorm(x)===prfNorm(myName)));};
   const canActOn=p=>{
     if(!p||isMine(p)) return false;
-    if(p.status==="For PM Approval") return role==="Manager"||role==="Operations"||isProjectPM(p);
+    if(p.status==="For PM Approval") return role==="Manager"||role==="Operations"||role==="QS"||isProjectPM(p);
     return (PRF_STEP_ROLES[p.status]||[]).includes(role);
   };
   const canCreate=PRF_CREATOR_ROLES.includes(role);
@@ -98,8 +102,8 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
   };
   // Since 2026-11-30 a PRF goes PM -> Procurement (migration 20261130020000); the
   // Warehouse / Cost Control entries stay only for PRFs already at those steps.
-  const NEXT_CH={"For PM Approval":["ops"],"For Warehouse":["warehouse"],"For Cost Control":["financialcontrol"],"For Procurement":["procurement"],"From Stock":["ops","warehouse"],"Ordered":["ops","warehouse"]};
-  const NEXT_HEAD={"For PM Approval":"📝 PRF needs PM approval","For Warehouse":"📦 PRF for warehouse stock check","For Cost Control":"🧮 PRF for cost verification",
+  const NEXT_CH={"For PM Approval":["ops","financialcontrol"],"For Warehouse":["warehouse"],"For Cost Control":["financialcontrol"],"For Procurement":["procurement"],"From Stock":["ops","warehouse"],"Ordered":["ops","warehouse"]};
+  const NEXT_HEAD={"For PM Approval":"📝 PRF needs approval (PM / Cost Control)","For Warehouse":"📦 PRF for warehouse stock check","For Cost Control":"🧮 PRF for cost verification",
     "For Procurement":"🛒 PRF ready to order","From Stock":"✅ PRF — all items from stock","Ordered":"✅ PRF ordered"};
 
   const run=async(fn,args,p,okMsg)=>{
@@ -153,7 +157,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:12,marginBottom:16}}>
         <div>
           <h2 style={{margin:0,fontWeight:800,color:"#0f172a",fontSize:"1.15rem"}}>📦 Purchase Requests (PRF)</h2>
-          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM → PM approval → Procurement orders it (same day if in by 10:15)</div>
+          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM / QS → approval by the PM, Operations or Cost Control (skipped when one of them wrote it) → Procurement orders it (same day if in by 10:15)</div>
         </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={load} style={prfBtn("#f1f5f9","#475569")}>↻ Refresh</button>
@@ -318,7 +322,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
           {mine&&p.status==="Draft"&&<button disabled={busy} onClick={()=>run("submit_prf",{p_id:p.id},p,"PRF submitted")} style={prfBtn("#f97316","#fff")}>Submit</button>}
           {(mine?["Draft","Rejected","For PM Approval","For Warehouse"].includes(p.status):role==="Manager"&&!["Ordered","From Stock","Cancelled"].includes(p.status))&&<button disabled={busy} onClick={cancel} style={prfBtn("#fff","#64748b","#e2e8f0")}>Cancel PRF</button>}
           {canAct&&<button disabled={busy} onClick={reject} style={prfBtn("#fef2f2","#dc2626","#fecaca")}>↩ Reject</button>}
-          {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Procurement")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve (PM)</button>}
+          {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Procurement")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve</button>}
           {canAct&&step==="For Warehouse"&&<button disabled={busy} onClick={()=>run("sign_prf_warehouse",{p_id:p.id,p_lines:lines.map(l=>({id:l.id,stock_qty:wh[l.id]?.stock_qty??"",note:wh[l.id]?.note||""}))},p,"Warehouse check signed")} style={prfBtn("#0ea5e9","#fff")}>✓ Sign stock check</button>}
           {canAct&&step==="For Cost Control"&&<button disabled={busy} onClick={()=>run("sign_prf_qs",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,unit_cost:qs[l.id]?.unit_cost??"",note:qs[l.id]?.note||""}))},p,"Cost verified — sent to Procurement")} style={prfBtn("#f59e0b","#fff")}>✓ Verify cost</button>}
           {canAct&&step==="For Procurement"&&<button disabled={busy} onClick={()=>run("link_prf_po",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,po_number:po[l.id]||""}))},p,"PO links saved")} style={prfBtn("#f97316","#fff")}>Save PO links</button>}

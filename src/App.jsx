@@ -8863,8 +8863,14 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   showExportRef.current=showExport;
 
   // ── Helpers ───────────────────────────────────────────────────────────────
-  const openAddDeal=()=>{setDealForm({...emptyDeal,ceNo:nextCENo()});setEditDeal(null);setDealModal(true);};
-  const openEditDeal=d=>{setDealForm({...d,value:String(d.value),invoiced:String(d.invoiced||0),amountPaid:String(d.amountPaid||0),dateAcquired:d.dateAcquired||today,turnoverDate:pcards[d.id]?.targetEndDate||""});setEditDeal(d.id);setDealModal(true);};
+  // "+ New deal" from another window (the BOQ's Duplicate / Link picker): opens
+  // the normal Add Deal form, so every saveDeal rule runs, and hands the new
+  // deal's id back (null if the form is closed without saving).
+  const afterNewDealRef=useRef(null);
+  const openAddDeal=()=>{afterNewDealRef.current=null;setDealForm({...emptyDeal,ceNo:nextCENo()});setEditDeal(null);setDealModal(true);};
+  const openAddDealFor=(prefill,cb)=>{afterNewDealRef.current=cb||null;setDealForm({...emptyDeal,ceNo:nextCENo(),...(prefill||{})});setEditDeal(null);setDealModal(true);};
+  const closeDealModal=()=>{setDealModal(false);const cb=afterNewDealRef.current;afterNewDealRef.current=null;if(cb)cb(null);};
+  const openEditDeal=d=>{afterNewDealRef.current=null;setDealForm({...d,value:String(d.value),invoiced:String(d.invoiced||0),amountPaid:String(d.amountPaid||0),dateAcquired:d.dateAcquired||today,turnoverDate:pcards[d.id]?.targetEndDate||""});setEditDeal(d.id);setDealModal(true);};
   // ── Supabase deal writers ───────────────────────────────────────────────────
   const sbSaveDeal=async(rec)=>{
     try {
@@ -9213,6 +9219,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     }
     setEditDeal(null);
     setDealModal(false);
+    if(!editDeal){const cb=afterNewDealRef.current;afterNewDealRef.current=null;if(cb)cb(rec.id);}
   };
   const delDeal=id=>{
     if(!canDeleteDeal){toastEmit("You don't have permission to delete deals.","error");return;}
@@ -11374,7 +11381,40 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       <CashOutModal kinds={cashOutKinds}/>
       <BillHistoryModal payPays={payPays}/>
       {canonRole(role)==="Manager"&&<DailyActivityModal deals={deals} billings={billings}/>}
-      <DealModal open={dealModal} onClose={()=>setDealModal(false)} form={dealForm} setForm={setDealForm} onSave={saveDeal} editId={editDeal} deals={deals} addenda={addenda} role={role} me={session?.name||""}/>
+      <DealModal open={dealModal} onClose={closeDealModal} form={dealForm} setForm={setDealForm} onSave={saveDeal} editId={editDeal} deals={deals} addenda={addenda} role={role} me={session?.name||""}/>
+      {/* Duplicate-deal prompt: global so a deal added from any page (e.g. the
+      {/* Duplicate-deal prompt: global, so a deal added from any page (e.g. the BOQ's Duplicate window) gets it, not only the Pipeline. */}
+      {dupPrompt&&(
+        <div onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);setDupScopeForm({title:"",desc:"",value:"",});}} style={{position:"fixed",inset:0,background:"rgba(15,23,42,.65)",zIndex:1200,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:isMobile?"18px 18px 0 0":16,width:"100%",maxWidth:isMobile?undefined:500,padding:isMobile?"20px 18px 28px":"24px 28px",boxShadow:"0 24px 64px rgba(0,0,0,.25)",maxHeight:"92vh",overflowY:"auto"}}>
+            {(
+              <>
+                <div style={{fontWeight:800,color:"#0f172a",fontSize:"1.05rem",marginBottom:6}}>⚠️ Looks like a duplicate</div>
+                <div style={{fontSize:".8rem",color:"#64748b",marginBottom:16}}>We found a similar project already in the pipeline for <strong>{dupPrompt.newData.client}</strong>. Is this a brand-new separate project, or a scope addition to an existing one?</div>
+                {dupPrompt.matches.map(m=>(
+                  <div key={m.id} style={{background:"#fffbeb",borderRadius:10,padding:"12px 14px",marginBottom:10,border:"1.5px solid #fbbf24"}}>
+                    <div style={{fontWeight:700,color:"#0f172a",fontSize:".85rem"}}>{m.client}{m.product?` — ${m.product}`:""}</div>
+                    <div style={{fontSize:".74rem",color:"#64748b",marginTop:2}}>{[m.ceNo,m.stage].filter(Boolean).join(" · ")}</div>
+                    <button onClick={()=>{
+                      // A scope change is a linked child deal: save this new deal
+                      // tagged to the existing project (parentDealId). It keeps its
+                      // own billing and rolls into that project's Total Contract.
+                      const d={...dupPrompt.newData,parentDealId:m.id};
+                      setDupPrompt(null);setDupScopeTarget(null);
+                      saveDeal(d,true);
+                      toastEmit&&toastEmit(`Saved as a linked addendum of ${m.client} — it has its own billing and rolls into that project's Total Contract.`,"success",7000);
+                    }} style={{marginTop:8,background:"#fef3c7",border:"1.5px solid #fbbf24",borderRadius:7,padding:"6px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",color:"#92400e",cursor:"pointer"}}>🔗 Add as a linked addendum of this project</button>
+                  </div>
+                ))}
+                <div style={{display:"flex",gap:10,marginTop:16}}>
+                  <button onClick={()=>{const d=dupPrompt.newData;setDupPrompt(null);saveDeal(d,true);}} style={{flex:1,background:"#1e293b",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#fff",cursor:"pointer"}}>✅ Save as New Project</button>
+                  <button onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);}} style={{flex:1,background:"#f1f5f9",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#64748b",cursor:"pointer"}}>↩ Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <ExpenseModal open={expModal} onClose={()=>setExpModal(false)} form={expForm} setForm={setExpForm} onSave={saveExp} onSaveAll={batchSaveExps} editId={editExpId} projList={spendProjList} clientName={clientName} chartOfAccounts={chartOfAccounts} suppliers={suppliers} exps={exps} poRefOptions={[...new Set([...prs.map(p=>p.poNumber),...swos.map(w=>w.woNumber)].filter(Boolean))]}/>
       <Modal open={confirmDel!==null} onClose={()=>{setConfirmDel(null);setDelAck(false);}} title="Delete this deal?">
         {(()=>{
@@ -15235,7 +15275,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         {(()=>{
           const q=(pipeSearch||"").toLowerCase();
           const STALE=14;
-          const pend=deals.filter(d=>d.parentDealId&&d.addendumStatus==="Pending"&&!isLostStage(d.stage)
+          // A pending addendum whose parent is lost is lost too (the server moves it:
+          // trg_deals_lost_cascade_addenda); hide it here even before that lands.
+          const lostParent=d=>isLostStage(deals.find(p=>p.id===d.parentDealId)?.stage);
+          const pend=deals.filter(d=>d.parentDealId&&d.addendumStatus==="Pending"&&!isLostStage(d.stage)&&!lostParent(d)
               &&(pipeAE==="all"||d.salesOwner===pipeAE)
               &&(!q||[d.client,d.contact,d.ceNo,d.salesOwner,d.product].join(" ").toLowerCase().includes(q)))
             .map(d=>({...d,_wait:d.dateAcquired?Math.floor((new Date(today)-new Date(d.dateAcquired))/864e5):0}))
@@ -15260,6 +15303,26 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             logActivity(c.id,"Addendum approved",`${c.contact||c.client} — addendum approved by client (${money(c.value)}) → rolled into ${pname}`,session?.name);
             toastEmit&&toastEmit(`✅ Addendum approved — ${money(c.value)} now in ${pname}'s contract`,"success",6000);
           };
+          // Disapprove = the client turned the addendum down: it becomes Did Not
+          // Win (same as the pipeline's "Mark Did Not Win"), with a reason. Its
+          // addendum_status stays Pending: that field is approver-guarded, and a
+          // lost stage already keeps it out of contract, billing and this list.
+          const canDisapprove=c=>canApprove(c)||role==="Sales";
+          const disapprove=async(c)=>{
+            const reason=await uiPrompt(`Disapprove this addendum?\n\n${c.contact||c.client} — ${money(c.value)}\n\nIt moves to Did Not Win and leaves this list. Reason (required, e.g. "client declined the extra scope"):`,"");
+            if(reason===null) return;
+            const why=String(reason).trim();
+            if(why.length<5){toastEmit&&toastEmit("Give a reason (5+ characters) to disapprove.","error",7000);return;}
+            const stamp=new Date().toISOString().slice(0,10);
+            const notes=(c.notes||"")+`\n[DID NOT WIN ${stamp}]: Addendum disapproved — ${why} (${session?.name||role})`;
+            const upd={stage:"Did Not Win",probability:0,notes,updated_at:new Date().toISOString()};
+            if(isSupabaseReady()&&!await sbUpdate('deals',c.id,upd)){
+              toastEmit&&toastEmit("Addendum NOT disapproved: the server didn't confirm it. Try again.","error",9000);return;
+            }
+            upDeals(ds=>ds.map(d=>d.id===c.id?{...d,stage:"Did Not Win",probability:0,notes}:d));
+            logActivity(c.id,"Did Not Win",`${c.contact||c.client} — addendum disapproved (${money(c.value)}): ${why}`,session?.name);
+            toastEmit&&toastEmit("Addendum disapproved — moved to Did Not Win.","success",6000);
+          };
           return(
             <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:12,padding:"12px 16px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
@@ -15281,6 +15344,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                     {!BUDGET_ONLY.includes(role)&&<div style={{fontFamily:"'IBM Plex Mono',monospace",fontWeight:700,fontSize:".8rem",color:"#d97706",whiteSpace:"nowrap"}}>{money(c.value)}</div>}
                     <span title={`Waiting ${c._wait} day${c._wait!==1?"s":""} since acquired`} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".64rem",fontWeight:700,padding:"2px 8px",borderRadius:20,whiteSpace:"nowrap",background:stale?"#fef2f2":"#f8fafc",color:stale?"#dc2626":"#64748b",border:`1px solid ${stale?"#fecaca":"#e2e8f0"}`}}>{stale?"⚠ ":""}{c._wait}d{stale?" · chase client":""}</span>
                     {canApprove(c)&&<button onClick={()=>approve(c)} style={{background:"#059669",border:"none",borderRadius:7,padding:"6px 14px",fontSize:".78rem",color:"#fff",cursor:"pointer",fontFamily:"inherit",fontWeight:700,flexShrink:0}}>✅ Approve</button>}
+                    {canDisapprove(c)&&<button onClick={()=>disapprove(c)} style={{background:"#fff",border:"1.5px solid #fecaca",borderRadius:7,padding:"6px 12px",fontSize:".78rem",color:"#dc2626",cursor:"pointer",fontFamily:"inherit",fontWeight:700,flexShrink:0}}>✕ Disapprove</button>}
                   </div>
                 );
               })}
@@ -16048,37 +16112,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         toastEmit("Price saved — Sales team notified.");
         setPriceModal(null);
       }}/>}
-      {dupPrompt&&(
-        <div onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);setDupScopeForm({title:"",desc:"",value:"",});}} style={{position:"fixed",inset:0,background:"rgba(15,23,42,.65)",zIndex:1200,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}>
-          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:isMobile?"18px 18px 0 0":16,width:"100%",maxWidth:isMobile?undefined:500,padding:isMobile?"20px 18px 28px":"24px 28px",boxShadow:"0 24px 64px rgba(0,0,0,.25)",maxHeight:"92vh",overflowY:"auto"}}>
-            {(
-              <>
-                <div style={{fontWeight:800,color:"#0f172a",fontSize:"1.05rem",marginBottom:6}}>⚠️ Looks like a duplicate</div>
-                <div style={{fontSize:".8rem",color:"#64748b",marginBottom:16}}>We found a similar project already in the pipeline for <strong>{dupPrompt.newData.client}</strong>. Is this a brand-new separate project, or a scope addition to an existing one?</div>
-                {dupPrompt.matches.map(m=>(
-                  <div key={m.id} style={{background:"#fffbeb",borderRadius:10,padding:"12px 14px",marginBottom:10,border:"1.5px solid #fbbf24"}}>
-                    <div style={{fontWeight:700,color:"#0f172a",fontSize:".85rem"}}>{m.client}{m.product?` — ${m.product}`:""}</div>
-                    <div style={{fontSize:".74rem",color:"#64748b",marginTop:2}}>{[m.ceNo,m.stage].filter(Boolean).join(" · ")}</div>
-                    <button onClick={()=>{
-                      // A scope change is a linked child deal: save this new deal
-                      // tagged to the existing project (parentDealId). It keeps its
-                      // own billing and rolls into that project's Total Contract.
-                      const d={...dupPrompt.newData,parentDealId:m.id};
-                      setDupPrompt(null);setDupScopeTarget(null);
-                      saveDeal(d,true);
-                      toastEmit&&toastEmit(`Saved as a linked addendum of ${m.client} — it has its own billing and rolls into that project's Total Contract.`,"success",7000);
-                    }} style={{marginTop:8,background:"#fef3c7",border:"1.5px solid #fbbf24",borderRadius:7,padding:"6px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",color:"#92400e",cursor:"pointer"}}>🔗 Add as a linked addendum of this project</button>
-                  </div>
-                ))}
-                <div style={{display:"flex",gap:10,marginTop:16}}>
-                  <button onClick={()=>{const d=dupPrompt.newData;setDupPrompt(null);saveDeal(d,true);}} style={{flex:1,background:"#1e293b",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#fff",cursor:"pointer"}}>✅ Save as New Project</button>
-                  <button onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);}} style={{flex:1,background:"#f1f5f9",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#64748b",cursor:"pointer"}}>↩ Cancel</button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
       {quickAddClientOpen&&(
         <div style={{position:"fixed",inset:0,background:"rgba(15,23,42,.5)",zIndex:1100,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:16}} onClick={()=>{setQuickAddClientOpen(false);resetQAC();}}>
           <div style={{background:"#fff",borderRadius:isMobile?"18px 18px 0 0":18,padding:isMobile?"20px 16px 28px":28,width:"100%",maxWidth:isMobile?undefined:580,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 80px rgba(0,0,0,.2)"}} onClick={e=>e.stopPropagation()}>
@@ -18585,7 +18618,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       };
       return(<Wrap><BOQBuilder key={"co:"+boqCoId} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} initialCoId={boqCoId} coRecord={co} saveCoBoq={boqCoReadOnly?undefined:saveCoBoq} readOnly={boqCoReadOnly} onBack={()=>{setBoqCoReadOnly(false);setBoqCoId(null);}}/></Wrap>);
     }
-    if(boqDealId) return(<Wrap><BOQBuilder key={"deal:"+boqDealId} onDuplicateToDeal={duplicateBoqToDeal} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} initialDealId={boqDealId} clearBoqDeal={()=>setBoqDealId(null)} onBack={()=>setBoqDealId(null)} onBoqValue={(dealId,netTotal)=>{const v=Math.round((Number(netTotal)||0)*100)/100;const cur=deals.find(d=>d.id===dealId);if(isMotherPO(cur))return;if(cur&&Math.round((Number(cur.value)||0)*100)/100===v)return;upDeals(ds=>ds.map(d=>d.id===dealId?{...d,value:v}:d));if(isSupabaseReady())sbUpdate('deals',dealId,{value:v}).catch(()=>{});}} onBoqData={(dealId,bd)=>upDeals(ds=>ds.map(d=>d.id===dealId?{...d,boqData:bd}:d))} onBoqVat={(dealId,vatEnabled)=>{
+    if(boqDealId) return(<Wrap><BOQBuilder key={"deal:"+boqDealId} onDuplicateToDeal={duplicateBoqToDeal} onNewDeal={roleCanInsert("deals")?openAddDealFor:undefined} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} initialDealId={boqDealId} clearBoqDeal={()=>setBoqDealId(null)} onBack={()=>setBoqDealId(null)} onBoqValue={(dealId,netTotal)=>{const v=Math.round((Number(netTotal)||0)*100)/100;const cur=deals.find(d=>d.id===dealId);if(isMotherPO(cur))return;if(cur&&Math.round((Number(cur.value)||0)*100)/100===v)return;upDeals(ds=>ds.map(d=>d.id===dealId?{...d,value:v}:d));if(isSupabaseReady())sbUpdate('deals',dealId,{value:v}).catch(()=>{});}} onBoqData={(dealId,bd)=>upDeals(ds=>ds.map(d=>d.id===dealId?{...d,boqData:bd}:d))} onBoqVat={(dealId,vatEnabled)=>{
       // The BOQ is the authority on VAT: its decided VAT choice sets the deal's
       // receipt type (VAT 12% → OR, No VAT → AR), overriding whatever the sales
       // form had — the form defaults to OR, so an "explicit" OR there is usually
@@ -18604,7 +18637,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       upDeals(ds=>ds.map(d=>d.id===dealId?{...d,receiptType:rt,withholding:rt==="AR"?false:d.withholding}:d));
       if(isSupabaseReady())sbUpdate('deals',dealId,{receipt_type:rt,...(rt==="AR"?{withholding:false}:{})}).catch(()=>{});
     }}/></Wrap>);
-    if(boqStandaloneId) return(<Wrap><BOQBuilder key={"sa:"+boqStandaloneId} onDuplicateToDeal={duplicateBoqToDeal} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} standaloneBoqs={standaloneBoqs} saveStandaloneBoq={saveStandaloneBoq} initialStandaloneId={boqStandaloneId} clearBoqStandalone={()=>setBoqStandaloneId(null)} onBack={()=>setBoqStandaloneId(null)} onLinkToDeal={async(dealId,boqData,opts)=>{const sid=boqStandaloneId;if(!(await attachBoqToDeal(dealId,boqData,opts)))return false;deleteStandaloneBoq(sid);setBoqStandaloneId(null);setBoqDealId(dealId);toastEmit&&toastEmit(opts?.setValue?"✅ BOQ linked to project — deal value set from BOQ":"✅ BOQ linked to project","success");return true;}}/></Wrap>);
+    if(boqStandaloneId) return(<Wrap><BOQBuilder key={"sa:"+boqStandaloneId} onDuplicateToDeal={duplicateBoqToDeal} onNewDeal={roleCanInsert("deals")?openAddDealFor:undefined} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} standaloneBoqs={standaloneBoqs} saveStandaloneBoq={saveStandaloneBoq} initialStandaloneId={boqStandaloneId} clearBoqStandalone={()=>setBoqStandaloneId(null)} onBack={()=>setBoqStandaloneId(null)} onLinkToDeal={async(dealId,boqData,opts)=>{const sid=boqStandaloneId;if(!(await attachBoqToDeal(dealId,boqData,opts)))return false;deleteStandaloneBoq(sid);setBoqStandaloneId(null);setBoqDealId(dealId);toastEmit&&toastEmit(opts?.setValue?"✅ BOQ linked to project — deal value set from BOQ":"✅ BOQ linked to project","success");return true;}}/></Wrap>);
     return(<Wrap>{boqInPipeline&&<PipeTabBar/>}<BOQHomeView standaloneBoqs={standaloneBoqs} deals={deals} session={session} role={role} today={today} onOpenStandalone={id=>{setBoqCoId(null);setBoqDealId(null);setBoqStandaloneId(id);}} onOpenDeal={id=>{setBoqCoId(null);setBoqStandaloneId(null);setBoqDealId(id);}} onNewStandalone={()=>{const id=uid();saveStandaloneBoq({id,title:"",location:"",quotationNo:"",boqDate:today,items:[],sections:[],vatEnabled:true,discount:"",createdBy:session?.name||"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});setBoqCoId(null);setBoqDealId(null);setBoqStandaloneId(id);}} onDeleteStandalone={deleteStandaloneBoq}/></Wrap>);
   }
 
@@ -27323,8 +27356,25 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
   const setAllClients=open=>setOpenClients(open?new Set(billingRows.filter(r=>r.clientHead).map(r=>r.key)):new Set());
   // Shared grid template for the billing list header + rows:
   // Project | Gross | VAT | Total | Paid | Balance | Status | Actions
-  const BILL_COLS="2fr 1.05fr 1.05fr 1.05fr 1.05fr 1.15fr 100px 170px";
-  const BILL_MINW=1080;
+  const BILL_COLS="2fr 1.05fr 1.05fr 1.05fr 1.05fr 1.15fr 150px 170px";
+  const BILL_MINW=1130;
+  // Status chips: one per line, most urgent first, at most 3 lines; past that
+  // fold into "+N" (its tooltip names them). Before 2026-12-04 the column was
+  // 100px and chips up to ~135px wide spilled under the Open / ⋯ buttons.
+  const BILL_CHIP_TONE={red:["#fef2f2","#dc2626","#fecaca"],pink:["#fdf2f8","#be185d","#f9a8d4"],green:["#ecfdf5","#047857","#6ee7b7"],amber:["#fffbeb","#b45309","#fcd34d"],paid:["#f0fdf4","#059669","#6ee7b7"],blue:["#eff6ff","#3b82f6","#93c5fd"]};
+  const billChip=([label,tone,title],k)=>{const [bg,c,b]=BILL_CHIP_TONE[tone];return <span key={k} title={title} style={{fontSize:".66rem",background:bg,color:c,border:`1px solid ${b}`,borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span>;};
+  const billChips=(list,max=3)=>{
+    const items=list.filter(Boolean);
+    if(!items.length) return _dash;
+    const shown=items.length>max?items.slice(0,max-1):items;
+    const rest=items.slice(shown.length);
+    return(
+      <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:4,minWidth:0}}>
+        {shown.map(billChip)}
+        {rest.length>0&&billChip([`+${rest.length} more`,"blue",rest.map(x=>x[0]).join(" · ")],"more")}
+      </div>
+    );
+  };
   // The five money cells (all VAT-inclusive, what the client pays), shared by
   // client, project and subtotal rows. x has contract / invoiced / collected /
   // dueNow / notInvoiced / noMilestone / draftsReady / ewtPaid.
@@ -27689,15 +27739,13 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           if(row.clientHead){
             const r=row;
             const meta=`${r.projects} project${r.projects===1?"":"s"}${r.addenda?` · ${r.addenda} addend${r.addenda===1?"um":"a"}`:""}${r.latest?` · last invoice ${r.latest}`:""}${r.noSchedCount?` · ${r.noSchedCount} with no billing yet`:""}`;
-            const badges=(
-              <span style={{display:"inline-flex",gap:4,flexWrap:"wrap"}}>
-                {r.hasOverdue&&<span title={`${r.odCount} overdue invoice${r.odCount===1?"":"s"}, oldest ${r.maxOverdue} days`} style={{fontSize:".66rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>📞 {r.maxOverdue}d overdue</span>}
-                {r.hasUnsent&&<span style={{fontSize:".66rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
-                {r.billFinal&&<span title="A project is done on site but not fully invoiced. Open the client to see which." style={{fontSize:".66rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
-                {r.gapOff&&<span title="A project's billing milestones don't add up to its contract. Open the client to see which." style={{fontSize:".66rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
-                {r.fullyPaid&&<span style={{fontSize:".66rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
-              </span>
-            );
+            const badges=billChips([
+              r.hasOverdue&&[`📞 ${r.maxOverdue}d overdue`,"red",`${r.odCount} overdue invoice${r.odCount===1?"":"s"}, oldest ${r.maxOverdue} days`],
+              r.gapOff&&["Billing ≠ Contract","pink","A project's billing milestones don't add up to its contract. Open the client to see which."],
+              r.billFinal&&["Done · bill final","green","A project is done on site but not fully invoiced. Open the client to see which."],
+              r.hasUnsent&&["Not sent","amber","A Draft milestone is past its due date and hasn't been sent"],
+              r.fullyPaid&&["Paid","paid"],
+            ]);
             const soaBtns=(
               <>
                 <button onClick={e=>{e.stopPropagation();printSOA(r.soaClient);}} title={`Statement of account for ${r.name}`}
@@ -27735,7 +27783,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                   <div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1,paddingLeft:14}}>{meta}</div>
                 </div>
                 {moneyCells(r)}
-                <div>{badges}</div>
+                <div style={{minWidth:0}}>{badges}</div>
                 <div style={{display:"flex",gap:5,alignItems:"center"}}>{soaBtns}</div>
               </div>
             );
@@ -27761,17 +27809,14 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             );
           }
           const {d,billFinal,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odCount,hasUnsent,fullyPaid,toBill,milestoneCount,groupOverdue,childOf,addendumCount,contractGap,gapOff}=row;
-          const statusBadge=(
-            <>
-              {hasOverdue&&<span style={{fontSize:".68rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Overdue</span>}
-              {gapOff&&<span title={row.vatMismatch?`The milestones' receipt type (VAT / non-VAT) doesn't match the project's: the client is billed ${fmt(total)} against a ${fmt(row.contract)} contract. Open the project to fix.`:`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`} style={{fontSize:".68rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
-              {billFinal&&<span title="The project is done (Close-Out / Completed) but part of the contract isn't invoiced yet. Send the final billing." style={{fontSize:".68rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
-              {hasUnsent&&<span title="A Draft milestone is past its due date and hasn't been sent" style={{fontSize:".68rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
-              {fullyPaid&&<span style={{fontSize:".68rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
-              {!hasOverdue&&!hasUnsent&&!fullyPaid&&milestoneCount>0&&<span style={{fontSize:".68rem",background:"#eff6ff",color:"#3b82f6",border:"1px solid #93c5fd",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Active</span>}
-              {milestoneCount===0&&<span style={{fontSize:".68rem",color:"#e2e8f0"}}>—</span>}
-            </>
-          );
+          const statusBadge=billChips([
+            hasOverdue&&["Overdue","red",`${odCount} overdue invoice${odCount===1?"":"s"}, oldest ${maxOverdue} days`],
+            gapOff&&["Billing ≠ Contract","pink",row.vatMismatch?`The milestones' receipt type (VAT / non-VAT) doesn't match the project's: the client is billed ${fmt(total)} against a ${fmt(row.contract)} contract. Open the project to fix.`:`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`],
+            billFinal&&["Done · bill final","green","The project is done (Close-Out / Completed) but part of the contract isn't invoiced yet. Send the final billing."],
+            hasUnsent&&["Not sent","amber","A Draft milestone is past its due date and hasn't been sent"],
+            fullyPaid&&["Paid","paid"],
+            !hasOverdue&&!hasUnsent&&!fullyPaid&&milestoneCount>0&&["Active","blue"],
+          ]);
           // Row-menu delete options adapt to the row: a billed project (milestones
           // present) offers "Delete billing schedule" (archived, reversible); a
           // "Not billed" 0-milestone project has no schedule to delete, so it
@@ -27874,7 +27919,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
               onMouseLeave={e=>e.currentTarget.style.background=hasOverdue?"#fffafa":i%2?"#fafafa":"#fff"}>
               {projectCell}
               {moneyCells(row,".86rem",600)}
-              <div>{statusBadge}</div>
+              <div style={{minWidth:0}}>{statusBadge}</div>
               <div style={{display:"flex",gap:5,alignItems:"center"}}>{actionButtons}</div>
             </div>
           );
