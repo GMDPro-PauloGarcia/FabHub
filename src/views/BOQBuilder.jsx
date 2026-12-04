@@ -3,7 +3,7 @@ import {today,uid,KEYS,Card,uiConfirm,addPrintClose,docLogo,ProjectSelect} from 
 import {supabase,isSupabaseReady,sbInsert,sbUpdate,sbDelete} from "../supabaseClient";
 // Clearing a deal's BOQ is Manager-only, also enforced by migration
 // 20261006010000_deals_boq_safeguards.sql — keep in sync.
-import {canonRole,NET_DAY_OPTIONS,boqPdfClean} from "../core";
+import {canonRole,NET_DAY_OPTIONS,boqPdfClean,WON_STAGES} from "../core";
 import {downloadBoqXlsx,boqXlsxFileName} from "./boqExcel";
 import {useSharePdf,openPdfTab} from "./SharePdf";
 
@@ -166,7 +166,7 @@ const GMD_DEFAULT_LIBRARY=[
 
 // ─── CHART OF ACCOUNTS ──────────────────────────────────────────────────────
 
-function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],setBoqLibrary,initialDealId,clearBoqDeal,onBack,standaloneBoqs=[],saveStandaloneBoq,initialStandaloneId,clearBoqStandalone,onLinkToDeal,onDuplicateToDeal,onBoqValue,onBoqData,onBoqVat,initialCoId,coRecord,saveCoBoq,readOnly=false}){
+function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],setBoqLibrary,initialDealId,clearBoqDeal,onBack,standaloneBoqs=[],saveStandaloneBoq,initialStandaloneId,clearBoqStandalone,onLinkToDeal,onDuplicateToDeal,onNewDeal,onBoqValue,onBoqData,onBoqVat,initialCoId,coRecord,saveCoBoq,readOnly=false}){
   // Read-only mode: the BOQ can be viewed and printed/exported (e.g. Sales sending
   // a change-order BOQ to a client) but never edited. Every mutator no-ops and the
   // editing chrome is hidden, so the printed PDF always matches the saved figures.
@@ -881,6 +881,17 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
   const xferSeqRef=useRef(0);
   const xferTargets=deals.filter(d=>d.id!==selDeal&&!d.standbyPO&&d.stage!=="Did Not Win"&&d.stage!=="Cancelled")
     .sort((a,b)=>(a.client||"").localeCompare(b.client||"")||(a.ceNo||"").localeCompare(b.ceNo||""));
+  // Picker groups (Paulo, 2026-12-04): open pipeline deals first, then active
+  // projects, closed ones last; a deal that already has a BOQ (this device's
+  // copy) sinks to the bottom of its group. The list used to open on
+  // Completed / Close-Out projects A–Z, where a new BOQ almost never belongs.
+  const XFER_CLOSED=["12 · Close-Out","14 · Completed"];
+  const xferGroups=(()=>{
+    const g=[["Open deal",[]],["Active project",[]],["Closed project",[]]];
+    xferTargets.forEach(d=>g[XFER_CLOSED.includes(d.stage)?2:WON_STAGES.includes(d.stage)?1:0][1].push(d));
+    g.forEach(([,ds])=>ds.sort((a,b)=>(hasBoqContent(a.boqData)?1:0)-(hasBoqContent(b.boqData)?1:0)));
+    return g.filter(([,ds])=>ds.length);
+  })();
   const openXfer=(mode)=>setXfer({mode,dealId:"",check:null,location:"",setValue:true,busy:false});
   // Pick the target deal, then re-read its BOQ from the server: this device's
   // deals state can lag, so the cached boqData alone can't prove the deal is empty.
@@ -901,6 +912,33 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
       .then(r=>r,e=>({error:e}))
       .then(({data,error})=>done(error?d2?.boqData:(data?.boq_data||null),!!error));
   };
+  // "+ New deal": hide this window, open the normal Add Deal form (every
+  // saveDeal rule, duplicate check and CE claim still runs), then come back with
+  // the new deal picked. A duplicated BOQ is usually a new site of the same
+  // client, so the client and location are filled in; a standalone BOQ's title
+  // becomes the project name.
+  const [newDealId,setNewDealId]=useState(null);
+  const startNewDeal=()=>{
+    if(!onNewDeal||!xfer||xfer.busy) return;
+    const fromDeal=selDeal?deals.find(d=>d.id===selDeal):null;
+    const prefill={};
+    if(fromDeal?.client&&!fromDeal.standbyPO) prefill.client=fromDeal.client;
+    const loc=(xfer.location||"").trim()||(standaloneId?(location||"").trim():"");
+    if(loc) prefill.location=loc;
+    if(standaloneId&&(boqTitle||"").trim()) prefill.contact=boqTitle.trim();
+    xferSeqRef.current++;
+    setXfer(x=>x&&({...x,creating:true,dealId:"",check:null}));
+    onNewDeal(prefill,id=>{
+      setXfer(x=>x&&({...x,creating:false}));
+      if(id) setNewDealId(id);
+    });
+  };
+  // The new deal reaches this component's deals on a later render.
+  useEffect(()=>{
+    if(!newDealId||!xfer||!deals.some(d=>d.id===newDealId)) return;
+    const id=newDealId;setNewDealId(null);pickXferDeal(id);
+  },[newDealId,deals,xfer]);
+
   const confirmXfer=async()=>{
     if(!xfer||!xfer.dealId||xfer.busy) return;
     const target=deals.find(d=>d.id===xfer.dealId);
@@ -1225,7 +1263,7 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
       })()}
 
       {/* Send-to-deal modal (Duplicate / Link) */}
-      {xfer&&(()=>{
+      {xfer&&!xfer.creating&&(()=>{
         const dup=xfer.mode==="duplicate";
         const target=deals.find(d=>d.id===xfer.dealId);
         const ck=xfer.check;
@@ -1252,8 +1290,13 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
             <label style={lbl}>Deal <span style={{color:"#dc2626"}}>*</span></label>
             <ProjectSelect autoFocus value={xfer.dealId} disabled={xfer.busy} onChange={e=>pickXferDeal(e.target.value)} style={{...inpSt,marginBottom:12}}>
               <option value="">— Pick the deal this BOQ belongs to —</option>
-              {xferTargets.map(d=><option key={d.id} value={d.id}>{d.client}{d.contact?" · "+d.contact:""}{d.ceNo?" ("+d.ceNo+")":" (no CE no.)"}{d.stage?" — "+d.stage:""}</option>)}
+              {xferGroups.map(([label,ds])=><optgroup key={label} label={label}>
+                {ds.map(d=><option key={d.id} value={d.id}>{d.client}{d.contact?" · "+d.contact:""}{d.ceNo?" ("+d.ceNo+")":" (no CE no.)"}{d.stage?" — "+d.stage:""}{hasBoqContent(d.boqData)?" · has a BOQ":""}</option>)}
+              </optgroup>)}
             </ProjectSelect>
+            {onNewDeal&&!target&&<div style={{fontSize:".74rem",color:"#64748b",margin:"-4px 0 12px"}}>
+              Not in the list? <button type="button" onClick={startNewDeal} disabled={xfer.busy} style={{background:"none",border:"none",padding:0,fontFamily:"inherit",fontSize:".74rem",fontWeight:800,color:"#7c3aed",cursor:"pointer",textDecoration:"underline"}}>+ Create a new deal</button> — opens the Add Deal form; this BOQ goes onto it once it's saved.
+            </div>}
 
             {target&&ck&&(ck.loading
               ?<div style={{fontSize:".76rem",color:"#64748b",marginBottom:12}}>⟳ Checking whether this deal already has a BOQ…</div>
