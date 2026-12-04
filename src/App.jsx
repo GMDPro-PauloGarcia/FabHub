@@ -27337,8 +27337,25 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
   const setAllClients=open=>setOpenClients(open?new Set(billingRows.filter(r=>r.clientHead).map(r=>r.key)):new Set());
   // Shared grid template for the billing list header + rows:
   // Project | Gross | VAT | Total | Paid | Balance | Status | Actions
-  const BILL_COLS="2fr 1.05fr 1.05fr 1.05fr 1.05fr 1.15fr 100px 170px";
-  const BILL_MINW=1080;
+  const BILL_COLS="2fr 1.05fr 1.05fr 1.05fr 1.05fr 1.15fr 150px 170px";
+  const BILL_MINW=1130;
+  // Status chips: one per line, most urgent first, at most 3 lines; past that
+  // fold into "+N" (its tooltip names them). Before 2026-12-04 the column was
+  // 100px and chips up to ~135px wide spilled under the Open / ⋯ buttons.
+  const BILL_CHIP_TONE={red:["#fef2f2","#dc2626","#fecaca"],pink:["#fdf2f8","#be185d","#f9a8d4"],green:["#ecfdf5","#047857","#6ee7b7"],amber:["#fffbeb","#b45309","#fcd34d"],paid:["#f0fdf4","#059669","#6ee7b7"],blue:["#eff6ff","#3b82f6","#93c5fd"]};
+  const billChip=([label,tone,title],k)=>{const [bg,c,b]=BILL_CHIP_TONE[tone];return <span key={k} title={title} style={{fontSize:".66rem",background:bg,color:c,border:`1px solid ${b}`,borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span>;};
+  const billChips=(list,max=3)=>{
+    const items=list.filter(Boolean);
+    if(!items.length) return _dash;
+    const shown=items.length>max?items.slice(0,max-1):items;
+    const rest=items.slice(shown.length);
+    return(
+      <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:4,minWidth:0}}>
+        {shown.map(billChip)}
+        {rest.length>0&&billChip([`+${rest.length} more`,"blue",rest.map(x=>x[0]).join(" · ")],"more")}
+      </div>
+    );
+  };
   // The five money cells (all VAT-inclusive, what the client pays), shared by
   // client, project and subtotal rows. x has contract / invoiced / collected /
   // dueNow / notInvoiced / noMilestone / draftsReady / ewtPaid.
@@ -27703,15 +27720,13 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
           if(row.clientHead){
             const r=row;
             const meta=`${r.projects} project${r.projects===1?"":"s"}${r.addenda?` · ${r.addenda} addend${r.addenda===1?"um":"a"}`:""}${r.latest?` · last invoice ${r.latest}`:""}${r.noSchedCount?` · ${r.noSchedCount} with no billing yet`:""}`;
-            const badges=(
-              <span style={{display:"inline-flex",gap:4,flexWrap:"wrap"}}>
-                {r.hasOverdue&&<span title={`${r.odCount} overdue invoice${r.odCount===1?"":"s"}, oldest ${r.maxOverdue} days`} style={{fontSize:".66rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>📞 {r.maxOverdue}d overdue</span>}
-                {r.hasUnsent&&<span style={{fontSize:".66rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
-                {r.billFinal&&<span title="A project is done on site but not fully invoiced. Open the client to see which." style={{fontSize:".66rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
-                {r.gapOff&&<span title="A project's billing milestones don't add up to its contract. Open the client to see which." style={{fontSize:".66rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
-                {r.fullyPaid&&<span style={{fontSize:".66rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
-              </span>
-            );
+            const badges=billChips([
+              r.hasOverdue&&[`📞 ${r.maxOverdue}d overdue`,"red",`${r.odCount} overdue invoice${r.odCount===1?"":"s"}, oldest ${r.maxOverdue} days`],
+              r.gapOff&&["Billing ≠ Contract","pink","A project's billing milestones don't add up to its contract. Open the client to see which."],
+              r.billFinal&&["Done · bill final","green","A project is done on site but not fully invoiced. Open the client to see which."],
+              r.hasUnsent&&["Not sent","amber","A Draft milestone is past its due date and hasn't been sent"],
+              r.fullyPaid&&["Paid","paid"],
+            ]);
             const soaBtns=(
               <>
                 <button onClick={e=>{e.stopPropagation();printSOA(r.soaClient);}} title={`Statement of account for ${r.name}`}
@@ -27749,7 +27764,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
                   <div style={{fontSize:".68rem",color:"#94a3b8",marginTop:1,paddingLeft:14}}>{meta}</div>
                 </div>
                 {moneyCells(r)}
-                <div>{badges}</div>
+                <div style={{minWidth:0}}>{badges}</div>
                 <div style={{display:"flex",gap:5,alignItems:"center"}}>{soaBtns}</div>
               </div>
             );
@@ -27775,17 +27790,14 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
             );
           }
           const {d,billFinal,ms,grossBase,vat,total,collected,collectible,balance,hasOverdue,maxOverdue,odCount,hasUnsent,fullyPaid,toBill,milestoneCount,groupOverdue,childOf,addendumCount,contractGap,gapOff}=row;
-          const statusBadge=(
-            <>
-              {hasOverdue&&<span style={{fontSize:".68rem",background:"#fef2f2",color:"#dc2626",border:"1px solid #fecaca",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Overdue</span>}
-              {gapOff&&<span title={row.vatMismatch?`The milestones' receipt type (VAT / non-VAT) doesn't match the project's: the client is billed ${fmt(total)} against a ${fmt(row.contract)} contract. Open the project to fix.`:`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`} style={{fontSize:".68rem",background:"#fdf2f8",color:"#be185d",border:"1px solid #f9a8d4",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Billing ≠ Contract</span>}
-              {billFinal&&<span title="The project is done (Close-Out / Completed) but part of the contract isn't invoiced yet. Send the final billing." style={{fontSize:".68rem",background:"#ecfdf5",color:"#047857",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700,whiteSpace:"nowrap"}}>Done · bill final</span>}
-              {hasUnsent&&<span title="A Draft milestone is past its due date and hasn't been sent" style={{fontSize:".68rem",background:"#fffbeb",color:"#b45309",border:"1px solid #fcd34d",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Not sent</span>}
-              {fullyPaid&&<span style={{fontSize:".68rem",background:"#f0fdf4",color:"#059669",border:"1px solid #6ee7b7",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Paid</span>}
-              {!hasOverdue&&!hasUnsent&&!fullyPaid&&milestoneCount>0&&<span style={{fontSize:".68rem",background:"#eff6ff",color:"#3b82f6",border:"1px solid #93c5fd",borderRadius:20,padding:"2px 8px",fontWeight:700}}>Active</span>}
-              {milestoneCount===0&&<span style={{fontSize:".68rem",color:"#e2e8f0"}}>—</span>}
-            </>
-          );
+          const statusBadge=billChips([
+            hasOverdue&&["Overdue","red",`${odCount} overdue invoice${odCount===1?"":"s"}, oldest ${maxOverdue} days`],
+            gapOff&&["Billing ≠ Contract","pink",row.vatMismatch?`The milestones' receipt type (VAT / non-VAT) doesn't match the project's: the client is billed ${fmt(total)} against a ${fmt(row.contract)} contract. Open the project to fix.`:`Billing milestones ${contractGap<0?"are short of":"exceed"} the contract by ${fmt(Math.abs(contractGap))}. Open the project to fix.`],
+            billFinal&&["Done · bill final","green","The project is done (Close-Out / Completed) but part of the contract isn't invoiced yet. Send the final billing."],
+            hasUnsent&&["Not sent","amber","A Draft milestone is past its due date and hasn't been sent"],
+            fullyPaid&&["Paid","paid"],
+            !hasOverdue&&!hasUnsent&&!fullyPaid&&milestoneCount>0&&["Active","blue"],
+          ]);
           // Row-menu delete options adapt to the row: a billed project (milestones
           // present) offers "Delete billing schedule" (archived, reversible); a
           // "Not billed" 0-milestone project has no schedule to delete, so it
@@ -27888,7 +27900,7 @@ function BillingView({billings,wonDeals,completedDeals,deals,addenda,addMileston
               onMouseLeave={e=>e.currentTarget.style.background=hasOverdue?"#fffafa":i%2?"#fafafa":"#fff"}>
               {projectCell}
               {moneyCells(row,".86rem",600)}
-              <div>{statusBadge}</div>
+              <div style={{minWidth:0}}>{statusBadge}</div>
               <div style={{display:"flex",gap:5,alignItems:"center"}}>{actionButtons}</div>
             </div>
           );
