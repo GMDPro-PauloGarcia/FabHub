@@ -39,6 +39,8 @@ const useStableComponent=(impl)=>{
 
 // Blockers removed 2026-11-07 (0 ever recorded); a project that still has one keeps showing it.
 const BLOCKERS_ON=false;
+// Who opens the Warehouse page ("deliveries"); the database decides what each can do there.
+const WAREHOUSE_PAGE_ROLES=["Manager","Warehouse","QS","Procurement","ProcurementManager","Finance","FinanceAssistant"];
 // Sidebar hubs: one nav item for pages that belong together (see hubbedNav).
 const NAV_HUBS={orders:{l:"Orders",icon:"📦"},warehouse:{l:"Warehouse",icon:"🗃️"},
   payables:{l:"Payables",icon:"📤"},cash:{l:"Cash",icon:"🏦"},monitoring:{l:"Monitoring",icon:"🚦"},accounting:{l:"Accounting",icon:"📒"},
@@ -125,6 +127,7 @@ const SubconCertView=_lazyView(()=>import('./views/SubconCertView'));
 const PurchasingHub=_lazyView(()=>import('./views/PurchasingHub'));
 const OrderBoard=_lazyView(()=>import('./views/OrderBoard'));
 const MaterialBudget=_lazyView(()=>import('./views/MaterialBudget'));
+const WarehouseHub=_lazyView(()=>import('./views/WarehouseHub'));
 const ProjectProgress=_lazyView(()=>import('./views/ProjectProgress'));
 const ManagerHome=_lazyView(()=>import('./views/ManagerHome'));
 const LoansView=_lazyView(()=>import('./views/LoansView'));
@@ -8875,8 +8878,14 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   showExportRef.current=showExport;
 
   // ── Helpers ───────────────────────────────────────────────────────────────
-  const openAddDeal=()=>{setDealForm({...emptyDeal,ceNo:nextCENo()});setEditDeal(null);setDealModal(true);};
-  const openEditDeal=d=>{setDealForm({...d,value:String(d.value),invoiced:String(d.invoiced||0),amountPaid:String(d.amountPaid||0),dateAcquired:d.dateAcquired||today,turnoverDate:pcards[d.id]?.targetEndDate||""});setEditDeal(d.id);setDealModal(true);};
+  // "+ New deal" from another window (the BOQ's Duplicate / Link picker): opens
+  // the normal Add Deal form, so every saveDeal rule runs, and hands the new
+  // deal's id back (null if the form is closed without saving).
+  const afterNewDealRef=useRef(null);
+  const openAddDeal=()=>{afterNewDealRef.current=null;setDealForm({...emptyDeal,ceNo:nextCENo()});setEditDeal(null);setDealModal(true);};
+  const openAddDealFor=(prefill,cb)=>{afterNewDealRef.current=cb||null;setDealForm({...emptyDeal,ceNo:nextCENo(),...(prefill||{})});setEditDeal(null);setDealModal(true);};
+  const closeDealModal=()=>{setDealModal(false);const cb=afterNewDealRef.current;afterNewDealRef.current=null;if(cb)cb(null);};
+  const openEditDeal=d=>{afterNewDealRef.current=null;setDealForm({...d,value:String(d.value),invoiced:String(d.invoiced||0),amountPaid:String(d.amountPaid||0),dateAcquired:d.dateAcquired||today,turnoverDate:pcards[d.id]?.targetEndDate||""});setEditDeal(d.id);setDealModal(true);};
   // ── Supabase deal writers ───────────────────────────────────────────────────
   const sbSaveDeal=async(rec)=>{
     try {
@@ -9225,6 +9234,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     }
     setEditDeal(null);
     setDealModal(false);
+    if(!editDeal){const cb=afterNewDealRef.current;afterNewDealRef.current=null;if(cb)cb(rec.id);}
   };
   const delDeal=id=>{
     if(!canDeleteDeal){toastEmit("You don't have permission to delete deals.","error");return;}
@@ -10691,7 +10701,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Work",        items:[{id:"pipeline",l:"Pipeline"},{id:"boq",l:"BOQ"},{id:"clients",l:"Clients"},{id:"sales-reports",l:"Sales Reports"},{id:"ceqs",l:"CE/QS Queue"},
                                    {id:"projects",l:"Projects"},{id:"progress",l:"Progress"},{id:"subconcert",l:"Subcon Billing"},
                                    {id:"designboard",l:"Design Board"},{id:"drf",l:"Design Requests"},
-                                   {id:"materialreq",l:"PRF"},{id:"materialbudget",l:"Material Budget"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Deliveries"},{id:"inventory",l:"Inventory"},{id:"masters",l:"Suppliers"}]},
+                                   {id:"materialreq",l:"PRF"},{id:"materialbudget",l:"Material Budget"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Warehouse"},{id:"masters",l:"Suppliers"}]},
       {group:"Money",       items:[{id:"executive",l:"Overview"},...[["exectxns","txns","Transactions"],["execpl","pl","P&L"],["execloans","loans","Loans"]].filter(([,t])=>!HIDDEN_FIN_TABS.has(t)).map(([id,,l])=>({id,l})),{id:"monboard",l:"Monitoring Board"},...(OWNER_USERS.includes(session?.username)?[{id:"projectmargins",l:"Project Margins"}]:[]),{id:"costanalysis",l:"Budget & Costs"},{id:"finance-reports",l:"Reports"},
                                    {id:"billing",l:"Billing"},{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},
                                    {id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),
@@ -10711,7 +10721,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"}]},
       {group:"Operations",  items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"},{id:"subconcert",l:"Subcon Billing"}]},
       {group:"Design",      items:[{id:"drf",l:"Design Requests"}]},
-      {group:"Procurement", items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"inventory",l:"Inventory"},{id:"deliveries",l:"Deliveries"},{id:"stockmove",l:"Stock Movements"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Procurement", items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"QS / Cost",   items:[{id:"ceqs",l:"CE/QS Queue"},{id:"costanalysis",l:"Cost Analysis"},{id:"materialbudget",l:"Material Budget"}]},
       {group:"Admin",       items:[{id:"audit",l:"Audit"},{id:"botsettings",l:"Bot Settings"},{id:"activity",l:"Team Activity"}]},
     ],
@@ -10732,13 +10742,13 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     ],
     Procurement:[
       {group:"Overview",   items:[{id:"home",l:"Overview"}]},
-      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"materialbudget",l:"Material Budget"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"inventory",l:"Inventory"},{id:"stockmove",l:"Stock Movements"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"materialbudget",l:"Material Budget"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"Projects",   items:[{id:"projects",l:"Projects"},{id:"clients",l:"Clients"}]},
     ],
     QS:[
       {group:"Overview", items:[{id:"home",l:"Dashboard"}]},
       {group:"Sales",    items:[{id:"pipeline",l:"Sales Pipeline"},{id:"boq",l:"BOQ"}]},
-      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Order Materials"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"}]},
+      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Order Materials"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Warehouse Stock"}]},
       {group:"Operations", items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"}]},
     ],
     Operations:[
@@ -10769,9 +10779,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Work",     items:[{id:"projects",l:"Project Cards"},{id:"progress",l:"Progress"},{id:"materialbudget",l:"Material Budget"},{id:"materialreq",l:"Purchase Requests (PRF)"}]},
     ],
     Warehouse:[
-      {group:"Overview", items:[{id:"home",l:"Dashboard"}]},
-      // Dashboard is the Deliveries board; Inventory and Stock Movements are hidden.
-      {group:"Stock",    items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"inventory",l:"Inventory"},{id:"stockmove",l:"Stock Movements"}]},
+      // Home is the Warehouse page (src/views/WarehouseHub.jsx, 2026-12-02): Incoming,
+      // Stock, Count, Withdrawals, Where it went. The old Inventory / Stock Movements stay retired.
+      {group:"Overview", items:[{id:"home",l:"Warehouse"}]},
+      {group:"Stock",    items:[{id:"materialreq",l:"Purchase Requests (PRF)"}]},
     ],
     SalesOpsAdmin:[
       {group:"Overview",   items:[{id:"home",l:"Dashboard"},{id:"calendar",l:"Calendar"}]},
@@ -10790,7 +10801,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     // difference is authority (they approve POs), not navigation.
     ProcurementManager:[
       {group:"Overview",   items:[{id:"home",l:"Overview"}]},
-      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"materialbudget",l:"Material Budget"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"inventory",l:"Inventory"},{id:"stockmove",l:"Stock Movements"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"materialbudget",l:"Material Budget"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"Projects",   items:[{id:"projects",l:"Projects"},{id:"clients",l:"Clients"}]},
     ],
   };
@@ -11385,7 +11396,40 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       <CashOutModal kinds={cashOutKinds}/>
       <BillHistoryModal payPays={payPays}/>
       {canonRole(role)==="Manager"&&<DailyActivityModal deals={deals} billings={billings}/>}
-      <DealModal open={dealModal} onClose={()=>setDealModal(false)} form={dealForm} setForm={setDealForm} onSave={saveDeal} editId={editDeal} deals={deals} addenda={addenda} role={role} me={session?.name||""}/>
+      <DealModal open={dealModal} onClose={closeDealModal} form={dealForm} setForm={setDealForm} onSave={saveDeal} editId={editDeal} deals={deals} addenda={addenda} role={role} me={session?.name||""}/>
+      {/* Duplicate-deal prompt: global so a deal added from any page (e.g. the
+      {/* Duplicate-deal prompt: global, so a deal added from any page (e.g. the BOQ's Duplicate window) gets it, not only the Pipeline. */}
+      {dupPrompt&&(
+        <div onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);setDupScopeForm({title:"",desc:"",value:"",});}} style={{position:"fixed",inset:0,background:"rgba(15,23,42,.65)",zIndex:1200,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:isMobile?"18px 18px 0 0":16,width:"100%",maxWidth:isMobile?undefined:500,padding:isMobile?"20px 18px 28px":"24px 28px",boxShadow:"0 24px 64px rgba(0,0,0,.25)",maxHeight:"92vh",overflowY:"auto"}}>
+            {(
+              <>
+                <div style={{fontWeight:800,color:"#0f172a",fontSize:"1.05rem",marginBottom:6}}>⚠️ Looks like a duplicate</div>
+                <div style={{fontSize:".8rem",color:"#64748b",marginBottom:16}}>We found a similar project already in the pipeline for <strong>{dupPrompt.newData.client}</strong>. Is this a brand-new separate project, or a scope addition to an existing one?</div>
+                {dupPrompt.matches.map(m=>(
+                  <div key={m.id} style={{background:"#fffbeb",borderRadius:10,padding:"12px 14px",marginBottom:10,border:"1.5px solid #fbbf24"}}>
+                    <div style={{fontWeight:700,color:"#0f172a",fontSize:".85rem"}}>{m.client}{m.product?` — ${m.product}`:""}</div>
+                    <div style={{fontSize:".74rem",color:"#64748b",marginTop:2}}>{[m.ceNo,m.stage].filter(Boolean).join(" · ")}</div>
+                    <button onClick={()=>{
+                      // A scope change is a linked child deal: save this new deal
+                      // tagged to the existing project (parentDealId). It keeps its
+                      // own billing and rolls into that project's Total Contract.
+                      const d={...dupPrompt.newData,parentDealId:m.id};
+                      setDupPrompt(null);setDupScopeTarget(null);
+                      saveDeal(d,true);
+                      toastEmit&&toastEmit(`Saved as a linked addendum of ${m.client} — it has its own billing and rolls into that project's Total Contract.`,"success",7000);
+                    }} style={{marginTop:8,background:"#fef3c7",border:"1.5px solid #fbbf24",borderRadius:7,padding:"6px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",color:"#92400e",cursor:"pointer"}}>🔗 Add as a linked addendum of this project</button>
+                  </div>
+                ))}
+                <div style={{display:"flex",gap:10,marginTop:16}}>
+                  <button onClick={()=>{const d=dupPrompt.newData;setDupPrompt(null);saveDeal(d,true);}} style={{flex:1,background:"#1e293b",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#fff",cursor:"pointer"}}>✅ Save as New Project</button>
+                  <button onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);}} style={{flex:1,background:"#f1f5f9",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#64748b",cursor:"pointer"}}>↩ Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <ExpenseModal open={expModal} onClose={()=>setExpModal(false)} form={expForm} setForm={setExpForm} onSave={saveExp} onSaveAll={batchSaveExps} editId={editExpId} projList={spendProjList} clientName={clientName} chartOfAccounts={chartOfAccounts} suppliers={suppliers} exps={exps} poRefOptions={[...new Set([...prs.map(p=>p.poNumber),...swos.map(w=>w.woNumber)].filter(Boolean))]}/>
       <Modal open={confirmDel!==null} onClose={()=>{setConfirmDel(null);setDelAck(false);}} title="Delete this deal?">
         {(()=>{
@@ -16083,37 +16127,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         toastEmit("Price saved — Sales team notified.");
         setPriceModal(null);
       }}/>}
-      {dupPrompt&&(
-        <div onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);setDupScopeForm({title:"",desc:"",value:"",});}} style={{position:"fixed",inset:0,background:"rgba(15,23,42,.65)",zIndex:1200,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:20}}>
-          <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:isMobile?"18px 18px 0 0":16,width:"100%",maxWidth:isMobile?undefined:500,padding:isMobile?"20px 18px 28px":"24px 28px",boxShadow:"0 24px 64px rgba(0,0,0,.25)",maxHeight:"92vh",overflowY:"auto"}}>
-            {(
-              <>
-                <div style={{fontWeight:800,color:"#0f172a",fontSize:"1.05rem",marginBottom:6}}>⚠️ Looks like a duplicate</div>
-                <div style={{fontSize:".8rem",color:"#64748b",marginBottom:16}}>We found a similar project already in the pipeline for <strong>{dupPrompt.newData.client}</strong>. Is this a brand-new separate project, or a scope addition to an existing one?</div>
-                {dupPrompt.matches.map(m=>(
-                  <div key={m.id} style={{background:"#fffbeb",borderRadius:10,padding:"12px 14px",marginBottom:10,border:"1.5px solid #fbbf24"}}>
-                    <div style={{fontWeight:700,color:"#0f172a",fontSize:".85rem"}}>{m.client}{m.product?` — ${m.product}`:""}</div>
-                    <div style={{fontSize:".74rem",color:"#64748b",marginTop:2}}>{[m.ceNo,m.stage].filter(Boolean).join(" · ")}</div>
-                    <button onClick={()=>{
-                      // A scope change is a linked child deal: save this new deal
-                      // tagged to the existing project (parentDealId). It keeps its
-                      // own billing and rolls into that project's Total Contract.
-                      const d={...dupPrompt.newData,parentDealId:m.id};
-                      setDupPrompt(null);setDupScopeTarget(null);
-                      saveDeal(d,true);
-                      toastEmit&&toastEmit(`Saved as a linked addendum of ${m.client} — it has its own billing and rolls into that project's Total Contract.`,"success",7000);
-                    }} style={{marginTop:8,background:"#fef3c7",border:"1.5px solid #fbbf24",borderRadius:7,padding:"6px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",color:"#92400e",cursor:"pointer"}}>🔗 Add as a linked addendum of this project</button>
-                  </div>
-                ))}
-                <div style={{display:"flex",gap:10,marginTop:16}}>
-                  <button onClick={()=>{const d=dupPrompt.newData;setDupPrompt(null);saveDeal(d,true);}} style={{flex:1,background:"#1e293b",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#fff",cursor:"pointer"}}>✅ Save as New Project</button>
-                  <button onClick={()=>{setDupPrompt(null);setDupScopeTarget(null);}} style={{flex:1,background:"#f1f5f9",border:"none",borderRadius:9,padding:"10px",fontFamily:"inherit",fontWeight:700,fontSize:".85rem",color:"#64748b",cursor:"pointer"}}>↩ Cancel</button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
       {quickAddClientOpen&&(
         <div style={{position:"fixed",inset:0,background:"rgba(15,23,42,.5)",zIndex:1100,display:"flex",alignItems:isMobile?"flex-end":"center",justifyContent:"center",padding:isMobile?0:16}} onClick={()=>{setQuickAddClientOpen(false);resetQAC();}}>
           <div style={{background:"#fff",borderRadius:isMobile?"18px 18px 0 0":18,padding:isMobile?"20px 16px 28px":28,width:"100%",maxWidth:isMobile?undefined:580,maxHeight:"92vh",overflowY:"auto",boxShadow:"0 24px 80px rgba(0,0,0,.2)"}} onClick={e=>e.stopPropagation()}>
@@ -17563,6 +17576,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // ── WAREHOUSE ───────────────────────────────────────────────────────────────
   // Warehousing is hidden (shared.jsx): the Warehouse role's whole workspace
   // was Deliveries / Inventory / Stock Movements, so it gets a notice instead.
+  // Warehouse page (2026-12-02 redesign): the Warehouse role's home and the
+  // "deliveries" page for everyone who has it in their nav. Every stock number is
+  // kept by the database (migration 20261202010000_warehouse_count_withdrawal.sql).
+  if(!WAREHOUSE_HIDDEN&&((role==="Warehouse"&&["home","deliveries","inventory","stockmove"].includes(page))||(page==="deliveries"&&WAREHOUSE_PAGE_ROLES.includes(canonRole(role))))) return(
+    <Wrap><WarehouseHub session={session} role={role} deals={deals} prs={prs} upPrs={upPrs} isMobile={isMobile}/></Wrap>
+  );
   if(role==="Warehouse"&&WAREHOUSE_HIDDEN) return(<Wrap><EmptyState icon="🏭" msg="Warehousing is offline while FabHub's modules are being rebuilt. Please coordinate deliveries and stock with Procurement for now."/></Wrap>);
   if(role==="Warehouse"||(["Manager","Finance"].includes(role)&&page==="deliveries")){
     if(role==="Warehouse"&&page==="stockmove") return(<Wrap><StockMovementView inventory={inventory} stocklog={stocklog} wonDeals={wonDeals} logStockMove={logStockMove} session={session} role={role}/></Wrap>);
@@ -18614,7 +18633,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       };
       return(<Wrap><BOQBuilder key={"co:"+boqCoId} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} initialCoId={boqCoId} coRecord={co} saveCoBoq={boqCoReadOnly?undefined:saveCoBoq} readOnly={boqCoReadOnly} onBack={()=>{setBoqCoReadOnly(false);setBoqCoId(null);}}/></Wrap>);
     }
-    if(boqDealId) return(<Wrap><BOQBuilder key={"deal:"+boqDealId} onDuplicateToDeal={duplicateBoqToDeal} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} initialDealId={boqDealId} clearBoqDeal={()=>setBoqDealId(null)} onBack={()=>setBoqDealId(null)} onBoqValue={(dealId,netTotal)=>{const v=Math.round((Number(netTotal)||0)*100)/100;const cur=deals.find(d=>d.id===dealId);if(isMotherPO(cur))return;if(cur&&Math.round((Number(cur.value)||0)*100)/100===v)return;upDeals(ds=>ds.map(d=>d.id===dealId?{...d,value:v}:d));if(isSupabaseReady())sbUpdate('deals',dealId,{value:v}).catch(()=>{});}} onBoqData={(dealId,bd)=>upDeals(ds=>ds.map(d=>d.id===dealId?{...d,boqData:bd}:d))} onBoqVat={(dealId,vatEnabled)=>{
+    if(boqDealId) return(<Wrap><BOQBuilder key={"deal:"+boqDealId} onDuplicateToDeal={duplicateBoqToDeal} onNewDeal={roleCanInsert("deals")?openAddDealFor:undefined} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} initialDealId={boqDealId} clearBoqDeal={()=>setBoqDealId(null)} onBack={()=>setBoqDealId(null)} onBoqValue={(dealId,netTotal)=>{const v=Math.round((Number(netTotal)||0)*100)/100;const cur=deals.find(d=>d.id===dealId);if(isMotherPO(cur))return;if(cur&&Math.round((Number(cur.value)||0)*100)/100===v)return;upDeals(ds=>ds.map(d=>d.id===dealId?{...d,value:v}:d));if(isSupabaseReady())sbUpdate('deals',dealId,{value:v}).catch(()=>{});}} onBoqData={(dealId,bd)=>upDeals(ds=>ds.map(d=>d.id===dealId?{...d,boqData:bd}:d))} onBoqVat={(dealId,vatEnabled)=>{
       // The BOQ is the authority on VAT: its decided VAT choice sets the deal's
       // receipt type (VAT 12% → OR, No VAT → AR), overriding whatever the sales
       // form had — the form defaults to OR, so an "explicit" OR there is usually
@@ -18633,7 +18652,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       upDeals(ds=>ds.map(d=>d.id===dealId?{...d,receiptType:rt,withholding:rt==="AR"?false:d.withholding}:d));
       if(isSupabaseReady())sbUpdate('deals',dealId,{receipt_type:rt,...(rt==="AR"?{withholding:false}:{})}).catch(()=>{});
     }}/></Wrap>);
-    if(boqStandaloneId) return(<Wrap><BOQBuilder key={"sa:"+boqStandaloneId} onDuplicateToDeal={duplicateBoqToDeal} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} standaloneBoqs={standaloneBoqs} saveStandaloneBoq={saveStandaloneBoq} initialStandaloneId={boqStandaloneId} clearBoqStandalone={()=>setBoqStandaloneId(null)} onBack={()=>setBoqStandaloneId(null)} onLinkToDeal={async(dealId,boqData,opts)=>{const sid=boqStandaloneId;if(!(await attachBoqToDeal(dealId,boqData,opts)))return false;deleteStandaloneBoq(sid);setBoqStandaloneId(null);setBoqDealId(dealId);toastEmit&&toastEmit(opts?.setValue?"✅ BOQ linked to project — deal value set from BOQ":"✅ BOQ linked to project","success");return true;}}/></Wrap>);
+    if(boqStandaloneId) return(<Wrap><BOQBuilder key={"sa:"+boqStandaloneId} onDuplicateToDeal={duplicateBoqToDeal} onNewDeal={roleCanInsert("deals")?openAddDealFor:undefined} wonDeals={wonDeals} deals={deals} jos={jos} session={session} role={role} toastEmit={toastEmit} boqLibrary={boqLibrary} setBoqLibrary={setBoqLibrary} standaloneBoqs={standaloneBoqs} saveStandaloneBoq={saveStandaloneBoq} initialStandaloneId={boqStandaloneId} clearBoqStandalone={()=>setBoqStandaloneId(null)} onBack={()=>setBoqStandaloneId(null)} onLinkToDeal={async(dealId,boqData,opts)=>{const sid=boqStandaloneId;if(!(await attachBoqToDeal(dealId,boqData,opts)))return false;deleteStandaloneBoq(sid);setBoqStandaloneId(null);setBoqDealId(dealId);toastEmit&&toastEmit(opts?.setValue?"✅ BOQ linked to project — deal value set from BOQ":"✅ BOQ linked to project","success");return true;}}/></Wrap>);
     return(<Wrap>{boqInPipeline&&<PipeTabBar/>}<BOQHomeView standaloneBoqs={standaloneBoqs} deals={deals} session={session} role={role} today={today} onOpenStandalone={id=>{setBoqCoId(null);setBoqDealId(null);setBoqStandaloneId(id);}} onOpenDeal={id=>{setBoqCoId(null);setBoqStandaloneId(null);setBoqDealId(id);}} onNewStandalone={()=>{const id=uid();saveStandaloneBoq({id,title:"",location:"",quotationNo:"",boqDate:today,items:[],sections:[],vatEnabled:true,discount:"",createdBy:session?.name||"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});setBoqCoId(null);setBoqDealId(null);setBoqStandaloneId(id);}} onDeleteStandalone={deleteStandaloneBoq}/></Wrap>);
   }
 
