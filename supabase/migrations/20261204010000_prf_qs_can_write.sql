@@ -11,9 +11,12 @@
 --    QS (≤ ₱150,000) or a Manager approves it. Managers are unchanged.
 -- 4. order_split_report counts a PO line filled from a QS-written PRF as QS, so
 --    the weekly "QS about 70%" figure isn't moved into the PRF lane.
+-- 5. prf_step_block: QS may approve (sign_prf_pm) or reject a PRF at
+--    "For PM Approval", like a project PM, Operations or a Manager. Never their
+--    own PRF (checked first, unchanged).
 --
 -- Everything else is unchanged; each function is the live definition from
--- 20261027150000 / 20261130020000 / 20261128110000 / 20261130040000 with the
+-- 20261027150000 / 20261130020000 / 20261128110000 / 20261130040000 / 20261107000000 with the
 -- marked edits. create or replace keeps grants; the revokes are repeated.
 
 -- 1. save_prf
@@ -326,9 +329,36 @@ begin
 end $$;
 revoke execute on function public.order_split_report(boolean, date) from public, anon, authenticated;
 
--- ROLLBACK: re-run the four function definitions from
+-- 5. prf_step_block
+create or replace function public.prf_step_block(r public.prfs)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare me record;
+begin
+  select * into me from public.prf_me();
+  if lower(r.requested_by) = lower(coalesce(me.o_user,'')) then
+    return 'You can''t sign your own PRF';
+  end if;
+  if r.status = 'For PM Approval' then
+    if me.o_role in ('Manager','Operations','QS') or public.prf_is_project_pm(r.deal_id, me.o_name) then return null; end if;
+    return 'Only a PM of this project, Operations, Cost Control (QS) or a Manager approves this step';
+  elsif r.status = 'For Warehouse' then
+    if public.has_role('Warehouse') then return null; end if;
+    return 'Only the Warehouse team signs this step';
+  elsif r.status = 'For Cost Control' then
+    if public.has_role('QS') then return null; end if;
+    return 'Only Cost Control (QS) signs this step';
+  elsif r.status = 'For Procurement' then
+    if public.has_role('Procurement','ProcurementManager','Manager') then return null; end if;
+    return 'Only Procurement handles this step';
+  end if;
+  return 'This PRF is ' || r.status || ' — there is nothing to sign';
+end $$;
+revoke execute on function public.prf_step_block(public.prfs) from public, anon, authenticated;
+
+-- ROLLBACK: re-run the five function definitions from
 --   20261027150000_coordinator_role.sql            (save_prf)
 --   20261130020000_qs_orders_and_fast_prf.sql      (submit_prf)
 --   20261128110000_po_approval_cost_control_only.sql (po_require_approver)
 --   20261130040000_order_split_weekly_report.sql   (order_split_report)
+--   20261107000000_prf_procurement_manager.sql      (prf_step_block)
 -- PRFs QS wrote in the meantime stay; a Manager can cancel_prf them.
