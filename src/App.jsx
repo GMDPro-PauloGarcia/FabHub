@@ -19,7 +19,7 @@ import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 
 // Returns a component whose function IDENTITY is stable across renders while its
@@ -2128,7 +2128,7 @@ function DealModal({open,onClose,form:initialForm,setForm:_setForm,onSave,editId
 function ExpenseModal({open,onClose,form:initialExpForm,setForm:_setExpForm,onSave,onSaveAll,editId,projList,clientName,chartOfAccounts=[],suppliers=[],exps=[]}){
   const todayStr=new Date().toISOString().slice(0,10);
   const emptyRow=()=>({expDate:todayStr,supplier:"",payee:"",projectId:null,note:"",qty:"1",pricePerQty:"",tin:"",category:"Materials",accountCode:"",remarks:"",bankAccount:"",receipt:"",month:new Date().getMonth(),year:new Date().getFullYear(),_exp:false});
-  const expenseAccounts=(chartOfAccounts||[]).filter(a=>a.type==="COGS"||a.type==="Expense").sort((x,y)=>String(x.code).localeCompare(String(y.code)));
+  const expenseAccounts=(chartOfAccounts||[]).filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense")).sort((x,y)=>String(x.code).localeCompare(String(y.code)));
   const[rows,setRows]=useState([emptyRow()]);
   const[errors,setErrors]=useState({});
   useEffect(()=>{
@@ -8833,11 +8833,26 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   },[]);
   // ── Chart of Accounts (synced via app_settings, like standalone BOQs) ──
   const[chartOfAccounts,setChartOfAccounts]=useState(()=>{try{return JSON.parse(localStorage.getItem("gmdv5:chartOfAccounts")||"[]");}catch{return [];}});
-  const saveChartOfAccounts=useCallback((next)=>{
+  // Chart of Accounts (2026-12-04): a table changed only through save_coa_account
+  // (Paolo, Paulo, Mar; migration 20261204020000). The server answers with the
+  // whole list, which it also keeps in app_settings.chart_of_accounts for loading.
+  // Returns true when saved; false after showing why not.
+  const saveCoaAccount=useCallback(async(acc,reason=null)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection. Try again when you're back online.","error");return false;}
+    const call=r=>_rpcWithTimeout(supabase.rpc('save_coa_account',{p_code:String(acc.code||"").trim(),p_name:String(acc.name||"").trim(),p_type:acc.type,p_active:acc.active!==false,p_reason:r}));
+    let{data,error}=await call(reason);
+    if(error&&/give a reason/i.test(error.message||"")){
+      const why=await uiPrompt({title:`Change the type of ${acc.code}?`,tone:"warning",confirmLabel:"Change type",
+        message:`Account ${acc.code} is already used on bills, POs, work orders or expenses. Changing its type moves that money to another line of the statements.\n\nWhy? (10+ characters, kept in the Audit Trail)`});
+      if(!why||String(why).trim().length<10){if(why!=null) toastEmit("Not saved: the reason needs 10 or more characters.","error");return false;}
+      ({data,error}=await call(String(why).trim()));
+    }
+    if(error){toastEmit("Account not saved: "+error.message,"error",9000);return false;}
+    const next=Array.isArray(data)?data:[];
     setChartOfAccounts(next);
     localStorage.setItem("gmdv5:chartOfAccounts",JSON.stringify(next));
     idbSetMany([["gmdv5:chartOfAccounts",next]]).catch(()=>{});
-    if(isSupabaseReady()) sbUpsert('app_settings',{key:'chart_of_accounts',value:next,updated_at:new Date().toISOString()},'key').catch(()=>{});
+    return true;
   },[]);
   // (viewport tracking now handled by the reactive useIsMobile() hook above)
   useEffect(()=>{const on=()=>setIsOnline(true);const off=()=>setIsOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off);};},[]);
@@ -16544,7 +16559,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -17485,7 +17500,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           exps={exps}
           payables={payables}
           vouchers={vouchers}
-          loans={loans}
+          loans={loans} onLoans={ls=>upLoans(()=>ls)}
           suppliers={suppliers}
           subcons={subcons}
           inventory={inventory}
@@ -18623,7 +18638,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   }
 
   if(page==="tvboard"&&role==="Manager") return(<Wrap><TVBoardAdmin announcements={announcements} upAnnouncements={upAnnouncements} session={session} today={today}/></Wrap>);
-  if(page==="coa") return(<Wrap><ChartOfAccountsView chartOfAccounts={chartOfAccounts} saveChartOfAccounts={saveChartOfAccounts} session={session} role={role}/></Wrap>);
+  if(page==="coa") return(<Wrap><ChartOfAccountsView chartOfAccounts={chartOfAccounts} saveCoaAccount={saveCoaAccount} session={session}/></Wrap>);
   if(page==="acctreport") return(<Wrap><AccountReportView chartOfAccounts={chartOfAccounts} exps={exps} role={role}/></Wrap>);
 
   // ── COST ANALYSIS (Budget + Costing Study combined) ─────────────────────────
@@ -31399,100 +31414,8 @@ function MasterListsView({suppliers,addSupplier,updateSupplier,deleteSupplier,su
 
 const COA_TYPES=["Asset","Liability","Equity","Income","COGS","Expense"];
 const COA_TYPE_CLR={Asset:"#0ea5e9",Liability:"#f97316",Equity:"#8b5cf6",Income:"#10b981",COGS:"#f59e0b",Expense:"#ef4444"};
-// Default chart tailored to a PH fabrication / construction company (GMD Productions)
-// GMD Production Inc. — actual chart of accounts, translated 1:1 from the
-// company's own management FS (Income Statement / Balance Sheet / Source Data,
-// Jan–Aug 2026 pack). Names mirror the finance team's real pivot categories so
-// FabHub reproduces that exact statement; codes and types are added here.
-// Mapping of the FS "Classification" tag → FabHub type:
-//   COGS → COGS · OPEX → Expense · (revenue) → Income · balance-sheet → Asset/
-//   Liability/Equity. Loan proceeds/repayment & dividends are financing/equity
-//   movements, not P&L, so they are NOT expense/income accounts here.
-// Obvious source typos are corrected (Ammortization→Amortization,
-// Occular→Ocular); everything else is kept verbatim for clean reconciliation.
-const DEFAULT_COA=[
-  // ── 1xxx ASSETS (Balance Sheet) ──────────────────────────
-  {code:"1000",name:"Cash on Hand",type:"Asset"},
-  {code:"1100",name:"Accounts Receivable",type:"Asset"},
-  {code:"1110",name:"Accounts Receivable - Credit",type:"Asset"},      // memo item per BS Note 1
-  {code:"1200",name:"Advances to Employees",type:"Asset"},             // liquidated via "Return From Advances"
-  {code:"1210",name:"Advances - Mobilization",type:"Asset"},           // recovered via "Return From Mobilization"
-  {code:"1500",name:"Office Equipment (PPE)",type:"Asset"},
-  {code:"1510",name:"Production Equipment (PPE)",type:"Asset"},
-  {code:"1520",name:"Vehicle",type:"Asset"},
-  {code:"1590",name:"Accumulated Depreciation",type:"Asset"},
-  // ── 2xxx LIABILITIES (Balance Sheet) ─────────────────────
-  {code:"2000",name:"Accounts Payable",type:"Liability"},
-  {code:"2100",name:"Short-Term Loan",type:"Liability"},
-  {code:"2110",name:"Short-Term Interest Payable",type:"Liability"},
-  {code:"2200",name:"Long-Term Loan",type:"Liability"},
-  {code:"2210",name:"Long-Term Interest Payable",type:"Liability"},
-  {code:"2300",name:"Vehicle Loan",type:"Liability"},
-  // ── 3xxx EQUITY ──────────────────────────────────────────
-  {code:"3000",name:"Capital",type:"Equity"},
-  {code:"3100",name:"Retained Earnings",type:"Equity"},
-  // ── 4xxx INCOME ──────────────────────────────────────────
-  {code:"4000",name:"Sales Revenue (Contract Price)",type:"Income"},
-  {code:"4100",name:"Other Income",type:"Income"},                     // "Other Collection"
-  {code:"4900",name:"Interest Income (Bank Interest)",type:"Income"},
-  // ── 5xxx COST OF SALES (FS "COGS" — direct / project) ────
-  {code:"5000",name:"Warehouse Rental",type:"COGS"},
-  {code:"5010",name:"Warehouse Improvement",type:"COGS"},
-  {code:"5020",name:"Production Supplies",type:"COGS"},
-  {code:"5030",name:"Production Payroll",type:"COGS"},
-  {code:"5040",name:"Production Payroll - Overtime",type:"COGS"},
-  {code:"5050",name:"Production Equipment",type:"COGS"},
-  {code:"5060",name:"Production - Tools",type:"COGS"},
-  {code:"5070",name:"Production - Subcon",type:"COGS"},
-  {code:"5080",name:"Production - Signage",type:"COGS"},
-  {code:"5090",name:"Production - Printing",type:"COGS"},
-  {code:"5100",name:"Sub-Con Prof Fee",type:"COGS"},
-  {code:"5110",name:"Freight Charges",type:"COGS"},
-  {code:"5120",name:"Mobilization - Repair",type:"COGS"},
-  {code:"5130",name:"Mobilization - Pullout",type:"COGS"},
-  {code:"5140",name:"Mobilization - Ocular",type:"COGS"},
-  {code:"5150",name:"Mobilization - Installation",type:"COGS"},
-  {code:"5160",name:"Repair And Maintenance",type:"COGS"},
-  {code:"5170",name:"Logistic",type:"COGS"},
-  {code:"5180",name:"Delivery Fee",type:"COGS"},
-  {code:"5190",name:"OT Meal Allowance",type:"COGS"},
-  {code:"5200",name:"Load Allowance",type:"COGS"},
-  {code:"5210",name:"Insurance - Project",type:"COGS"},
-  {code:"5220",name:"Toll Fee",type:"COGS"},
-  // ── 6xxx OPERATING EXPENSES (FS "OPEX" — G&A) ────────────
-  {code:"6000",name:"Office Salaries Expense",type:"Expense"},
-  {code:"6010",name:"Sales Commission",type:"Expense"},
-  {code:"6020",name:"Employee Benefit",type:"Expense"},
-  {code:"6030",name:"Employee Benefit Expense (Other)",type:"Expense"},
-  {code:"6040",name:"Insurance - Employee",type:"Expense"},
-  {code:"6050",name:"Government Dues",type:"Expense"},
-  {code:"6060",name:"Employees Seminars",type:"Expense"},
-  {code:"6070",name:"Last Pay",type:"Expense"},
-  {code:"6100",name:"Utilities",type:"Expense"},
-  {code:"6110",name:"Other Rental",type:"Expense"},
-  {code:"6120",name:"Office Supplies Expense",type:"Expense"},
-  {code:"6130",name:"Office Services Expense",type:"Expense"},
-  {code:"6140",name:"Office Event",type:"Expense"},
-  {code:"6150",name:"Office-Improvement",type:"Expense"},
-  {code:"6160",name:"Office Equipment",type:"Expense"},
-  {code:"6170",name:"Courier Expense",type:"Expense"},
-  {code:"6200",name:"Travel Expense",type:"Expense"},
-  {code:"6210",name:"Transportation",type:"Expense"},
-  {code:"6220",name:"Parking Fee",type:"Expense"},
-  {code:"6230",name:"Gas - Expense",type:"Expense"},
-  {code:"6250",name:"Meal Allowance",type:"Expense"},
-  {code:"6300",name:"Taxes",type:"Expense"},
-  {code:"6310",name:"Business And Lic Permit",type:"Expense"},
-  {code:"6320",name:"Car Registration",type:"Expense"},
-  {code:"6330",name:"Professional Fee",type:"Expense"},
-  {code:"6400",name:"Marketing Collateral",type:"Expense"},
-  {code:"6500",name:"Bank Services",type:"Expense"},
-  {code:"6510",name:"Bank Charge",type:"Expense"},
-  {code:"6520",name:"Amortization",type:"Expense"},
-  {code:"6900",name:"Other Expense",type:"Expense"},
-  {code:"6910",name:"Miscellaneous Expense",type:"Expense"},
-  {code:"6950",name:"Interest Expense",type:"Expense"},                // shown under Other Income (Expense) on the FS
-];
+// GMD's chart (from the Jan–Aug 2026 management FS) now lives in the
+// chart_of_accounts table, seeded by migration 20261204020000.
 
 // Finance Daily Digest — self-contained snapshot (Collections/AR · Cash Position
 // · Billing/Payables · Profitability) with a Send-to-Telegram action. Computes
@@ -31719,60 +31642,65 @@ const erpThNum={...erpTh,textAlign:"right"};
 const erpTdNum={...erpTd,textAlign:"right",fontVariantNumeric:"tabular-nums"};
 
 
-function ChartOfAccountsView({chartOfAccounts=[],saveChartOfAccounts,session,role}){
-  const canEdit=["Manager","Finance","Accounting"].includes(role);
-  const[form,setForm]=React.useState({code:"",name:"",type:"Expense"});
-  const[editId,setEditId]=React.useState(null);
+// Chart of Accounts (2026-12-04): read by everyone, changed only by Paolo,
+// Paulo or Mar through save_coa_account (isCoaAdmin mirrors coa_admin()).
+// Codes are never renumbered or deleted: an account is deactivated, so bills
+// already coded keep pointing at it. Every change is in the Audit Trail.
+function ChartOfAccountsView({chartOfAccounts=[],saveCoaAccount,session}){
+  const canEdit=isCoaAdmin(session?.username);
+  const blank={code:"",name:"",type:"Expense"};
+  const[form,setForm]=React.useState(blank);
+  const[editCode,setEditCode]=React.useState(null);
+  const[busy,setBusy]=React.useState(false);
   const[q,setQ]=React.useState("");
+  const[showOff,setShowOff]=React.useState(false);
   const sorted=[...chartOfAccounts].sort((a,b)=>String(a.code).localeCompare(String(b.code)));
+  const offCount=sorted.filter(a=>a.active===false).length;
   const ql=q.trim().toLowerCase();
-  const filtered=ql?sorted.filter(a=>String(a.code).includes(ql)||(a.name||"").toLowerCase().includes(ql)):sorted;
-  const seedDefaults=async ()=>{
-    if(chartOfAccounts.length){if(!(await uiConfirm("Append the default chart to your existing accounts? Duplicates (same code) are skipped.")))return;}
-    const have=new Set(chartOfAccounts.map(a=>String(a.code)));
-    const add=DEFAULT_COA.filter(d=>!have.has(d.code)).map(d=>({id:uid(),code:d.code,name:d.name,type:d.type,active:true}));
-    if(!add.length){uiAlert("All default accounts are already in your chart.");return;}
-    saveChartOfAccounts([...chartOfAccounts,...add]);
-  };
-  const submit=()=>{
+  const filtered=sorted.filter(a=>(showOff||a.active!==false)&&(!ql||String(a.code).includes(ql)||(a.name||"").toLowerCase().includes(ql)));
+  const run=async(acc)=>{if(busy) return false;setBusy(true);try{return await saveCoaAccount(acc);}finally{setBusy(false);}};
+  const submit=async()=>{
     const code=form.code.trim(),name=form.name.trim();
-    if(!code||!name){uiAlert("Account code and name are required.");return;}
-    if(chartOfAccounts.some(a=>String(a.code)===code&&a.id!==editId)){uiAlert(`Account code ${code} already exists.`);return;}
-    if(editId) saveChartOfAccounts(chartOfAccounts.map(a=>a.id===editId?{...a,code,name,type:form.type}:a));
-    else saveChartOfAccounts([...chartOfAccounts,{id:uid(),code,name,type:form.type,active:true}]);
-    setForm({code:"",name:"",type:"Expense"});setEditId(null);
+    if(!/^\d{4}$/.test(code)){uiAlert("The account code is 4 digits (e.g. 6950).");return;}
+    if(name.length<2){uiAlert("Give the account a name.");return;}
+    const cur=chartOfAccounts.find(a=>String(a.code)===code);
+    if(!editCode&&cur){uiAlert(`Account ${code} already exists (${cur.name}). Edit it instead.`);return;}
+    if(await run({code,name,type:form.type,active:cur?cur.active!==false:true})){
+      toastEmit(editCode?`Account ${code} saved`:`Account ${code} added`,"success");
+      setForm(blank);setEditCode(null);
+    }
   };
-  const startEdit=(a)=>{setEditId(a.id);setForm({code:String(a.code),name:a.name,type:a.type});};
-  const del=async (a)=>{if((await uiConfirm(`Delete account ${a.code} — ${a.name}?`))) saveChartOfAccounts(chartOfAccounts.filter(x=>x.id!==a.id));};
+  const startEdit=(a)=>{setEditCode(String(a.code));setForm({code:String(a.code),name:a.name,type:a.type});};
+  const toggle=async(a)=>{
+    const off=a.active!==false;
+    if(off&&!(await uiConfirm(`Deactivate ${a.code} · ${a.name}?\n\nIt disappears from the account pickers. Bills already coded to it keep the code, and it still counts in the statements. You can reactivate it any time.`))) return;
+    if(await run({...a,active:!off})) toastEmit(`${a.code} ${off?"deactivated":"reactivated"}`,"success");
+  };
   const inpSt={border:"1.5px solid #e2e8f0",borderRadius:7,padding:"7px 10px",fontFamily:"inherit",fontSize:".82rem",outline:"none",boxSizing:"border-box"};
   return(
     <div style={{maxWidth:860,margin:"0 auto"}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:12,marginBottom:6,flexWrap:"wrap"}}>
-        <div>
-          <h2 style={{margin:"0 0 4px",fontWeight:900,fontSize:"1.4rem",color:"#0f172a",fontFamily:"'Barlow Condensed',sans-serif"}}>📒 Chart of Accounts</h2>
-          <p style={{margin:0,fontSize:".8rem",color:"#64748b"}}>The accounts used to classify every transaction. {chartOfAccounts.length} account{chartOfAccounts.length!==1?"s":""}.</p>
-        </div>
-        {canEdit&&<button onClick={seedDefaults} style={{background:"#f1f5f9",border:"1.5px solid #e2e8f0",borderRadius:9,padding:"9px 16px",color:"#475569",fontFamily:"inherit",fontWeight:700,fontSize:".82rem",cursor:"pointer",whiteSpace:"nowrap"}}>Load standard chart of accounts</button>}
+      <div style={{marginBottom:6}}>
+        <h2 style={{margin:"0 0 4px",fontWeight:900,fontSize:"1.4rem",color:"#0f172a",fontFamily:"'Barlow Condensed',sans-serif"}}>📒 Chart of Accounts</h2>
+        <p style={{margin:0,fontSize:".8rem",color:"#64748b"}}>The accounts used to classify every transaction. {sorted.length-offCount} active{offCount?`, ${offCount} inactive`:""}.
+          {canEdit?" You can add, rename and deactivate accounts; every change is kept in the Audit Trail.":" Only Paolo, Paulo or Mar can change it."}</p>
       </div>
       {canEdit&&(
         <div style={{background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:10,padding:"12px 14px",margin:"14px 0",display:"flex",gap:8,alignItems:"flex-end",flexWrap:"wrap"}}>
-          <div><div style={{fontSize:".65rem",fontWeight:700,color:"#64748b",marginBottom:3}}>Code</div><input value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))} placeholder="e.g. 6020" style={{...inpSt,width:90}}/></div>
-          <div style={{flex:1,minWidth:160}}><div style={{fontSize:".65rem",fontWeight:700,color:"#64748b",marginBottom:3}}>Account Name</div><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Rent" onKeyDown={e=>e.key==="Enter"&&submit()} style={{...inpSt,width:"100%"}}/></div>
+          <div><div style={{fontSize:".65rem",fontWeight:700,color:"#64748b",marginBottom:3}}>Code</div><input value={form.code} disabled={!!editCode} title={editCode?"A code is never renumbered: bills point at it":""} onChange={e=>setForm(f=>({...f,code:e.target.value.replace(/\D/g,"").slice(0,4)}))} placeholder="e.g. 6950" style={{...inpSt,width:90,background:editCode?"#f1f5f9":"#fff"}}/></div>
+          <div style={{flex:1,minWidth:160}}><div style={{fontSize:".65rem",fontWeight:700,color:"#64748b",marginBottom:3}}>Account Name</div><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Interest Expense" onKeyDown={e=>e.key==="Enter"&&submit()} style={{...inpSt,width:"100%"}}/></div>
           <div><div style={{fontSize:".65rem",fontWeight:700,color:"#64748b",marginBottom:3}}>Type</div><select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} style={{...inpSt}}>{COA_TYPES.map(t=><option key={t}>{t}</option>)}</select></div>
-          <button onClick={submit} style={{background:"#1e293b",border:"none",borderRadius:8,padding:"8px 16px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",cursor:"pointer"}}>{editId?"Save":"＋ Add"}</button>
-          {editId&&<button onClick={()=>{setEditId(null);setForm({code:"",name:"",type:"Expense"});}} style={{background:"none",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"8px 14px",color:"#64748b",fontFamily:"inherit",fontWeight:600,fontSize:".8rem",cursor:"pointer"}}>Cancel</button>}
+          <button onClick={submit} disabled={busy} style={{background:"#1e293b",border:"none",borderRadius:8,padding:"8px 16px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",cursor:busy?"wait":"pointer"}}>{busy?"Saving…":editCode?"Save":"＋ Add"}</button>
+          {editCode&&<button onClick={()=>{setEditCode(null);setForm(blank);}} style={{background:"none",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"8px 14px",color:"#64748b",fontFamily:"inherit",fontWeight:600,fontSize:".8rem",cursor:"pointer"}}>Cancel</button>}
         </div>
       )}
-      {chartOfAccounts.length===0?(
-        <div style={{background:"#fff",borderRadius:14,border:"1.5px dashed #cbd5e1",padding:"44px 24px",textAlign:"center"}}>
-          <div style={{fontSize:"1.8rem",marginBottom:8}}>📒</div>
-          <div style={{fontWeight:700,color:"#0f172a",fontSize:".95rem",marginBottom:4}}>No accounts yet</div>
-          <div style={{fontSize:".8rem",color:"#64748b",marginBottom:16}}>Load the GMD default chart to get started, then customize it.</div>
-          {canEdit&&<button onClick={seedDefaults} style={{background:"#1e293b",border:"none",borderRadius:9,padding:"9px 18px",color:"#fff",fontFamily:"inherit",fontWeight:700,fontSize:".82rem",cursor:"pointer"}}>Load GMD default chart</button>}
-        </div>
+      {sorted.length===0?(
+        <div style={{background:"#fff",borderRadius:14,border:"1.5px dashed #cbd5e1",padding:"44px 24px",textAlign:"center",fontSize:".85rem",color:"#64748b"}}>No accounts loaded yet. Refresh once you're online.</div>
       ):(
         <>
-          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search by code or name…" style={{...inpSt,width:"100%",padding:"9px 13px",marginBottom:14}}/>
+          <div style={{display:"flex",gap:10,alignItems:"center",marginBottom:14,flexWrap:"wrap"}}>
+            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search by code or name…" style={{...inpSt,flex:1,minWidth:200,padding:"9px 13px"}}/>
+            {offCount>0&&<label style={{fontSize:".75rem",color:"#475569",display:"flex",gap:5,alignItems:"center"}}><input type="checkbox" checked={showOff} onChange={e=>setShowOff(e.target.checked)}/> Show inactive ({offCount})</label>}
+          </div>
           {COA_TYPES.map(type=>{
             const rows=filtered.filter(a=>a.type===type);
             if(!rows.length) return null;
@@ -31784,14 +31712,13 @@ function ChartOfAccountsView({chartOfAccounts=[],saveChartOfAccounts,session,rol
                   <span style={{fontSize:".7rem",color:"#94a3b8"}}>{rows.length}</span>
                 </div>
                 <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #e2e8f0",overflow:"hidden"}}>
-                  {rows.map((a,i)=>(
-                    <div key={a.id} style={{display:"flex",alignItems:"center",gap:12,padding:"9px 14px",borderBottom:i<rows.length-1?"1px solid #f1f5f9":"none"}}>
+                  {rows.map((a,i)=>{const off=a.active===false;return(
+                    <div key={a.code} style={{display:"flex",alignItems:"center",gap:12,padding:"9px 14px",borderBottom:i<rows.length-1?"1px solid #f1f5f9":"none",opacity:off?.55:1}}>
                       <span style={{fontFamily:"'IBM Plex Mono',monospace",fontWeight:700,color:COA_TYPE_CLR[type],fontSize:".82rem",minWidth:52}}>{a.code}</span>
-                      <span style={{flex:1,color:"#0f172a",fontSize:".85rem",fontWeight:500}}>{a.name}</span>
-                      {canEdit&&<button onClick={()=>startEdit(a)} style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".78rem",padding:2}} title="Edit">✏</button>}
-                      {canEdit&&<button onClick={()=>del(a)} style={{background:"none",border:"none",color:"#ef4444",cursor:"pointer",fontSize:".78rem",padding:2,opacity:.6}} title="Delete">🗑</button>}
-                    </div>
-                  ))}
+                      <span style={{flex:1,color:"#0f172a",fontSize:".85rem",fontWeight:500}}>{a.name}{off&&<span style={{marginLeft:8,fontSize:".68rem",color:"#64748b",fontWeight:700}}>INACTIVE</span>}</span>
+                      {canEdit&&<button onClick={()=>startEdit(a)} disabled={busy} style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".78rem",padding:2}} title="Rename / change type">✏</button>}
+                      {canEdit&&<button onClick={()=>toggle(a)} disabled={busy} style={{background:"none",border:"1px solid #e2e8f0",borderRadius:6,color:off?"#047857":"#b45309",cursor:"pointer",fontSize:".7rem",fontWeight:700,padding:"2px 8px",fontFamily:"inherit"}}>{off?"Reactivate":"Deactivate"}</button>}
+                    </div>);})}
                 </div>
               </div>
             );

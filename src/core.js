@@ -2140,6 +2140,10 @@ export const supplierDocsStatus=(p,{prs=[],drs=[],suppliers=[]}={})=>{
 // 20261130010000_procurement_rules.sql.
 export const BILL_APPROVERS=["paolo","mar","paulo"];
 export const isBillApprover=username=>BILL_APPROVERS.includes(String(username||"").trim().toLowerCase());
+// Chart of Accounts: only Paolo, Paulo or Mar change it (Paulo, 2026-12-04).
+// Mirrors coa_admin() / save_coa_account (migration 20261204020000). Keep in sync.
+export const COA_ADMINS=["paolo","paulo","mar"];
+export const isCoaAdmin=username=>COA_ADMINS.includes(String(username||"").trim().toLowerCase());
 // Advance to a supplier before delivery / invoice copy (Paulo, 2026-11-30): up to
 // 30% of the PO's total, across all payments on that PO. Mirrors
 // po_advance_ok() in the payment docs gate, same migration.

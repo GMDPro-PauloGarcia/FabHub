@@ -446,3 +446,68 @@ function PayForm({init,cashPositions,today,isMgr,userName,saveDayPos,cashDayIsCu
       <button disabled={busy} onClick={save} style={{...lnSave,background:"#047857"}}>{busy?"Saving…":ent?"Add to cash sheet":"Mark paid"}</button></div>
   </Modal>);
 }
+
+// ─── Cash sheet → loan (2026-12-04) ─────────────────────────────────────────
+// A Daily Cash Position disbursement typed "Loan / financing" must name the loan
+// it paid: one loan_payments row (principal + interest) linked to the sheet row
+// by cash_key. Principal lowers the loan (Loans Payable); only interest is an
+// expense (6950 Interest Expense). The row must already be saved on the server
+// (DailyCashPosition checks), so the key never points at unsaved money.
+// Suggested split: wording "interest" = all interest; a loan with a rate =
+// interest on the balance; otherwise the last installment of the same amount
+// (fixed amortizations like Security Bank / First Circle repeat it).
+const lnSuggest=(loan,amt,text,today)=>{
+  if(!loan) return{principal:amt,interest:0};
+  if(/interest/i.test(text||"")||Number(loan.interestRate)>0) return lnSplit(loan,amt,text,today);
+  const same=[...(loan.payments||[])].filter(p=>Math.abs(lnNum(p.principal)+lnNum(p.interest)-amt)<0.01).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  return same?{principal:lnNum(same.principal),interest:lnNum(same.interest)}:{principal:amt,interest:0};
+};
+// Only a confident guess: the lender's name in the row, or credit-line / amortization wording on the same bank.
+const lnRowGuess=(loans,text,bank)=>{
+  const t=String(text||"").toLowerCase();
+  const byName=loans.filter(l=>{const w=String(l.lender||"").toLowerCase().split(/\s+/).filter(x=>x.length>3);return w.length&&w.every(x=>t.includes(x));});
+  if(byName.length===1) return byName[0].id;
+  return LOAN_TEXT.test(text||"")?lnGuessLoan(byName.length?byName:loans,text,bank):"";
+};
+export function CashRowLoanModal({row,date,loans=[],today,onClose,onSaved}){
+  const amt=Math.round(lnNum(row.amount)*100)/100;
+  const text=`${row.payee||""} ${row.particulars||""}`.trim();
+  const pool=useMemo(()=>loans.filter(l=>l.status!=="Paid Off"&&l.status!=="Cancelled"),[loans]);
+  const[loanId,setLoanId]=useState(()=>lnRowGuess(pool,text,row.bank));
+  const[sp,setSp]=useState(()=>lnSuggest(pool.find(l=>l.id===loanId),amt,text,today));
+  const[busy,setBusy]=useState(false);
+  const loan=pool.find(l=>l.id===loanId);
+  const st=loan?(loan.kind==="credit_line"?creditLineStatus(loan):bankLoanStatus(loan,today)):null;
+  const pick=id=>{setLoanId(id);setSp(lnSuggest(pool.find(l=>l.id===id),amt,text,today));};
+  const sum=Math.round(((Number(sp.principal)||0)+(Number(sp.interest)||0))*100)/100;
+  const save=async()=>{
+    if(busy) return;
+    if(!loan){await uiAlert("Pick the loan this payment went to.");return;}
+    if((Number(sp.principal)||0)<0||(Number(sp.interest)||0)<0){await uiAlert("Principal and interest can't be negative.");return;}
+    if(Math.abs(sum-amt)>0.009){await uiAlert(`Principal + interest (₱${sum.toLocaleString("en-PH")}) must equal the cash-sheet amount (₱${amt.toLocaleString("en-PH")}). Check the bank's debit memo for the split.`);return;}
+    if(!isSupabaseReady()){toastEmit("No server connection: not saved","error");return;}
+    setBusy(true);
+    try{
+      const{error}=await supabase.from("loan_payments").insert(loanEntryToSb({id:uid(),loanId:loan.id,type:"payment",date,bank:row.bank||"",
+        principal:Number(sp.principal)||0,interest:Number(sp.interest)||0,cashKey:`${date}#out#${row.id}`,cashDate:date,note:text}));
+      if(error){toastEmit("Not saved: "+lnErr(error),"error",9000);return;}
+      let ls=null;try{ls=await fetchLoans();}catch(_){}
+      toastEmit(`✓ ₱${amt.toLocaleString("en-PH")} recorded on ${loan.lender} · ${loan.name||"loan"}`,"success");
+      onSaved(ls);
+    }finally{setBusy(false);}
+  };
+  return(<Modal open onClose={onClose} title="Which loan did this pay?">
+    <div style={{fontSize:".78rem",color:"#475569",marginBottom:10,lineHeight:1.5}}>
+      {date} · {(BANKS.find(b=>b.id===row.bank)||{}).short||String(row.bank||"—").toUpperCase()} · <b>₱{amt.toLocaleString("en-PH",{minimumFractionDigits:2})}</b>{text?` · ${text}`:""}
+    </div>
+    <LnField label="Loan"><select value={loanId} onChange={e=>pick(e.target.value)} style={lnInp}><option value="">Choose…</option>{pool.map(l=><option key={l.id} value={l.id}>{l.lender} · {l.name||(l.kind==="credit_line"?"Credit line":"Bank loan")}</option>)}</select></LnField>
+    {st&&<div style={{fontSize:".72rem",color:"#475569",marginBottom:8}}>{loan.kind==="credit_line"?"Drawn":"Balance"} now: <b>₱{Math.round(loan.kind==="credit_line"?st.drawn:st.balance).toLocaleString("en-PH")}</b>{loan.interestRate?` · ${loan.interestRate}% a year`:""}{loan.monthlyPayment?` · installment ₱${Math.round(loan.monthlyPayment).toLocaleString("en-PH")}`:""}</div>}
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 12px"}}>
+      <LnField label="Principal (₱)" hint="Lowers the loan, not an expense"><input type="number" value={sp.principal??""} onChange={e=>{const v=e.target.value;setSp({principal:v,interest:Math.max(0,Math.round((amt-(Number(v)||0))*100)/100)});}} style={lnInp}/></LnField>
+      <LnField label="Interest (₱)" hint="Expense: 6950 Interest Expense"><input type="number" value={sp.interest??""} onChange={e=>setSp(x=>({...x,interest:e.target.value}))} style={lnInp}/></LnField>
+    </div>
+    {Math.abs(sum-amt)>0.009&&<div style={{fontSize:".72rem",color:"#b91c1c",fontWeight:700,marginBottom:8}}>Principal + interest is ₱{sum.toLocaleString("en-PH")}, not ₱{amt.toLocaleString("en-PH")}.</div>}
+    <div style={{display:"flex",justifyContent:"flex-end",gap:8}}><button onClick={onClose} style={{...lnSave,background:"#f1f5f9",color:"#475569"}}>Cancel</button>
+      <button disabled={busy} onClick={save} style={{...lnSave,background:"#047857"}}>{busy?"Saving…":"Record on the loan"}</button></div>
+  </Modal>);
+}
