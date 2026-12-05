@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo,useCallback} from "react";
 import {supabase,isSupabaseReady,sbListAll} from "../supabaseClient";
 import {useIsMobile} from "../shared";
-import {projDisplayName} from "../core";
+import {projDisplayName,CASH_PICKUP_LIMIT,CASH_PICKUP_TERMS} from "../core";
 
 // ─── ORDER BOARD (Orders › Order Board) ─────────────────────────────────────
 // Procurement's daily view of every PRF (agreed with Paulo 2026-11-06):
@@ -60,6 +60,7 @@ export default function OrderBoard({deals=[],prs=[],suppliers=[],role,onCreatePo
   const[loading,setLoading]=useState(true);
   const[pick,setPick]=useState({});    // lineId -> false when unticked
   const[supOf,setSupOf]=useState({});  // lineId -> supplier chosen by Procurement
+  const[viaOf,setViaOf]=useState({});  // lineId -> "PO" | "Cash" chosen here (saved by link_prf_po with the PO)
   const[q,setQ]=useState("");
   const[urgentOnly,setUrgentOnly]=useState(false);
   const[now,setNow]=useState(()=>Date.now());
@@ -113,13 +114,14 @@ export default function OrderBoard({deals=[],prs=[],suppliers=[],role,onCreatePo
       if(urgentOnly&&!["urgent","carried"].includes(prfBatchTag(p,today))) return false;
       if(qq&&![l.description,l.spec,l.brand,p.prf_no,projName(p.deal_id),supOf[l.id]||suggest(l)].some(x=>String(x||"").toLowerCase().includes(qq))) return false;
       return true;
-    }).map(l=>{const p=prfById[l.prf_id];return{...l,prf:p,tag:prfBatchTag(p,today),supplier:(supOf[l.id]??suggest(l))||""};});
-  },[lines,prfById,q,urgentOnly,supOf,today,lastSupplier,dealById]);
+    }).map(l=>{const p=prfById[l.prf_id];return{...l,prf:p,tag:prfBatchTag(p,today),supplier:(supOf[l.id]??suggest(l))||"",via:viaOf[l.id]||l.buy_via||(l.cash_suggested?"Cash":"PO")};});
+  },[lines,prfById,q,urgentOnly,supOf,viaOf,today,lastSupplier,dealById]);
 
   const groups=useMemo(()=>{
     const g={};
-    ready.forEach(l=>{const k=l.supplier||"";(g[k]=g[k]||[]).push(l);});
-    return Object.entries(g).map(([s,ls])=>({supplier:s,lines:ls.sort((a,b)=>TAG_RANK[a.tag]-TAG_RANK[b.tag]||String(a.prf.prf_no).localeCompare(String(b.prf.prf_no))),
+    // One PO per supplier and route: cash pickup items go on their own COD PO.
+    ready.forEach(l=>{const k=(l.supplier||"")+"\u0001"+l.via;(g[k]=g[k]||[]).push(l);});
+    return Object.entries(g).map(([k,ls])=>({key:k,supplier:k.split("\u0001")[0],via:ls[0].via,lines:ls.sort((a,b)=>TAG_RANK[a.tag]-TAG_RANK[b.tag]||String(a.prf.prf_no).localeCompare(String(b.prf.prf_no))),
       rank:Math.min(...ls.map(l=>TAG_RANK[l.tag])),total:ls.reduce((t,l)=>t+obBuyQty(l)*obUnitCost(l),0)}))
       .sort((a,b)=>(a.supplier?0:1)-(b.supplier?0:1)||a.rank-b.rank||b.total-a.total);
   },[ready]);
@@ -163,7 +165,7 @@ export default function OrderBoard({deals=[],prs=[],suppliers=[],role,onCreatePo
   const createPo=g=>{
     const ls=g.lines.filter(ticked);
     if(!ls.length) return;
-    onCreatePo&&onCreatePo({supplier:g.supplier,lines:ls.map(l=>({prfId:l.prf_id,prfNo:l.prf.prf_no,lineId:l.id,dealId:l.prf.deal_id,
+    onCreatePo&&onCreatePo({supplier:g.supplier,terms:g.via==="Cash"?CASH_PICKUP_TERMS:"",lines:ls.map(l=>({prfId:l.prf_id,prfNo:l.prf.prf_no,lineId:l.id,dealId:l.prf.deal_id,buyVia:l.via,
       itemName:[l.description,l.spec,l.brand].filter(Boolean).join(" · "),qty:obBuyQty(l),unit:l.unit||"pcs",estUnitCost:obUnitCost(l),category:l.category||"Materials"}))});
   };
 
@@ -250,11 +252,13 @@ export default function OrderBoard({deals=[],prs=[],suppliers=[],role,onCreatePo
         const sel=g.lines.filter(ticked);
         const selTotal=sel.reduce((t,l)=>t+obBuyQty(l)*obUnitCost(l),0);
         return(
-          <div key={g.supplier||"_none"} style={{...obBox,marginBottom:12,overflow:"hidden"}}>
+          <div key={g.key} style={{...obBox,marginBottom:12,overflow:"hidden",...(g.via==="Cash"?{borderLeft:"4px solid #f59e0b"}:{})}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:"10px 14px",background:"#f8fafc",borderBottom:`1px solid ${C.line}`}}>
               <div>
                 <span style={{fontWeight:800,color:g.supplier?C.navy:C.warn,fontSize:".95rem"}}>{g.supplier||"No supplier yet"}</span>
+                {g.via==="Cash"&&<span style={{marginLeft:8}}>{obChip("💵 Cash pickup · COD","#b45309","#fffbeb")}</span>}
                 <span style={{fontSize:".72rem",color:C.faint,marginLeft:8}}>{g.lines.length} line{g.lines.length>1?"s":""} · {[...new Set(g.lines.map(l=>l.prf.prf_no))].length} PRF · {obPeso(g.total)}</span>
+                {g.via==="Cash"&&selTotal>CASH_PICKUP_LIMIT&&<div style={{fontSize:".7rem",color:C.bad,marginTop:3}}>Over ₱{CASH_PICKUP_LIMIT.toLocaleString("en-PH")}: cash pickup is for small counter buys. Switch these to PO, or order fewer.</div>}
               </div>
               {canOrder&&<button disabled={!g.supplier||!sel.length} onClick={()=>createPo(g)} title={!g.supplier?"Pick a supplier for these lines first":""}
                 style={{background:g.supplier&&sel.length?C.navy:"#cbd5e1",color:"#fff",border:"none",borderRadius:8,padding:"8px 14px",fontWeight:700,fontSize:".78rem",cursor:g.supplier&&sel.length?"pointer":"not-allowed",fontFamily:"inherit"}}>
@@ -273,6 +277,12 @@ export default function OrderBoard({deals=[],prs=[],suppliers=[],role,onCreatePo
                       <td style={{padding:"8px 10px",fontSize:".78rem",whiteSpace:"nowrap",textAlign:"right"}}>{obBuyQty(l)} {l.unit}</td>
                       <td style={{padding:"8px 10px",fontSize:".78rem",whiteSpace:"nowrap",textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{obPeso(obBuyQty(l)*obUnitCost(l))}</td>
                       <td style={{padding:"8px 10px"}}>{obChip(t,c,bg)}</td>
+                      <td style={{padding:"8px 10px",width:130}}>
+                        <select value={l.via} onChange={e=>setViaOf(s=>({...s,[l.id]:e.target.value}))} aria-label="How to buy" disabled={!canOrder} style={{...obInp,width:"100%"}}>
+                          <option value="PO">PO on terms</option><option value="Cash">💵 Cash pickup</option>
+                        </select>
+                        {l.cash_suggested&&!l.buy_via&&<div style={{fontSize:".64rem",color:"#b45309",marginTop:2}}>requester suggested cash</div>}
+                      </td>
                       <td style={{padding:"8px 10px",width:210}}>
                         <input list="ob-suppliers" value={supOf[l.id]??suggest(l)} onChange={e=>setSupOf(s=>({...s,[l.id]:e.target.value}))} placeholder="Supplier…" aria-label="Supplier" style={{...obInp,width:"100%"}}/>
                       </td>
