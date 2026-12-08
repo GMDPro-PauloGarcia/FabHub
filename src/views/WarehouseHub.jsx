@@ -5,7 +5,7 @@ import {projDisplayName,canonRole} from "../core";
 
 // ─── WAREHOUSE (redesign, Paulo 2026-12-02) ───────────────────────────────────
 // Agreed on 2026-12-01 by Procurement, Warehousing, Cost Control and Finance:
-//   Warehouse knows every PO and Cost Control's shopping list (Incoming), keeps
+//   Warehouse knows every PO (Incoming), keeps
 //   an inventory checklist (Count), uses a withdrawal slip for anything taken
 //   from the stockroom (Withdrawals) and reports where stock goes (Where it went);
 //   Cost Control sees and approves the stock figure.
@@ -71,8 +71,6 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
   const[slips,setSlips]=useState([]);
   const[slipLines,setSlipLines]=useState([]);
   const[moves,setMoves]=useState([]);
-  const[budgets,setBudgets]=useState([]);
-  const[budgetLines,setBudgetLines]=useState([]);
   const[billedPos,setBilledPos]=useState(()=>new Set());
 
   const load=useCallback(async()=>{
@@ -80,14 +78,13 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
     try{
       const probe=await supabase.from("stock_counts").select("id").limit(1);
       if(probe.error){if(whIsMissing(probe.error)){setMissing(true);setLoading(false);return;}throw probe.error;}
-      const[it,sc,scl,sw,swl,mv,mb,mbl]=await Promise.all([
+      const[it,sc,scl,sw,swl,mv]=await Promise.all([
         sbListAll("inventory_items"),sbListAll("stock_counts"),sbListAll("stock_count_lines"),
         sbListAll("stock_withdrawals"),sbListAll("stock_withdrawal_lines"),sbListAll("stock_movements"),
-        sbListAll("material_budgets").catch(()=>[]),sbListAll("material_budget_lines").catch(()=>[]),
       ]);
       // POs with a supplier bill waiting: PO numbers only (wh_po_bill_flags); a missing function just means no flags.
       try{const{data:bf}=await supabase.rpc("wh_po_bill_flags");setBilledPos(new Set((bf||[]).map(x=>x.po_number)));}catch{}
-      setItems(it);setCounts(sc);setCountLines(scl);setSlips(sw);setSlipLines(swl);setMoves(mv);setBudgets(mb);setBudgetLines(mbl);
+      setItems(it);setCounts(sc);setCountLines(scl);setSlips(sw);setSlipLines(swl);setMoves(mv);
       setMissing(false);
     }catch(e){toastEmit("Couldn't load the warehouse: "+whErr(e),"error",8000);}
     setLoading(false);
@@ -146,7 +143,7 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
       </div>
       {loading?<div style={{padding:30,textAlign:"center",color:WC.faint}}>Loading…</div>:(
         <>
-          {tab==="incoming"&&<WhIncoming {...{billedPos,openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}}/>}
+          {tab==="incoming"&&<WhIncoming {...{billedPos,openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,isMobile,deals,dealById}}/>}
           {tab==="stock"&&<WhStock {...{items,activeItems,moves,canMove,load,isMobile,lastApproved,openCount}}/>}
           {tab==="count"&&<WhCount {...{counts,countLines,openCount,activeItems,itemById,canMove,canApproveCount,isMgr,me,rpc,load,isMobile}}/>}
           {tab==="slips"&&<WhSlips {...{slips,slipLines,itemById,activeItems,canMove,isMgr,rpc,load,dealLabel,dealOptions,isMobile}}/>}
@@ -159,9 +156,8 @@ export default function WarehouseHub({session,role,deals=[],prs=[],upPrs,isMobil
 
 function WhEmpty({msg}){return <div style={{...whCard,padding:28,textAlign:"center",color:WC.muted,fontSize:".88rem"}}>{msg}</div>;}
 
-// ── INCOMING: every open PO, oldest first; Cost Control's shopping lists ──────
-function WhIncoming({billedPos,openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,budgets,budgetLines,isMobile,deals,dealById}){
-  const[view,setView]=useState("po");
+// ── INCOMING: every open PO, oldest first ──────
+function WhIncoming({billedPos,openLines,isStockLine,dealLabel,activeItems,canReceive,rpc,load,upPrs,prs,isMobile,deals,dealById}){
   const[filter,setFilter]=useState("recent");
   const[q,setQ]=useState("");
   const[openPo,setOpenPo]=useState(null);
@@ -232,11 +228,6 @@ function WhIncoming({billedPos,openLines,isStockLine,dealLabel,activeItems,canRe
 
   return(
     <div style={{display:"flex",flexDirection:"column",gap:12}}>
-      <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
-        <button onClick={()=>setView("po")} style={whChip(view==="po")}>Open POs ({allGroups})</button>
-        <button onClick={()=>setView("list")} style={whChip(view==="list")}>Cost Control shopping lists</button>
-      </div>
-      {view==="list"?<WhShoppingLists {...{budgets,budgetLines,prs,dealLabel,deals,dealById}}/>:(
       <>
         <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
           <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search PO, supplier, item, project…" style={{...whInp,maxWidth:isMobile?"100%":320}}/>
@@ -308,35 +299,7 @@ function WhIncoming({billedPos,openLines,isStockLine,dealLabel,activeItems,canRe
             </div>
           );
         })}
-      </>)}
-    </div>
-  );
-}
-
-function WhShoppingLists({budgets,budgetLines,prs,dealLabel}){
-  const locked=budgets.filter(b=>b.locked_rev!=null||b.status==="Locked");
-  const[sel,setSel]=useState("");
-  if(!locked.length) return <WhEmpty msg="Cost Control hasn't locked a shopping list for any project yet. Once Rodney or Ardrin lock a project's material list, it shows here so you can check deliveries against it."/>;
-  const b=locked.find(x=>x.deal_id===sel)||locked[0];
-  const rev=b.locked_rev??b.rev;
-  const lines=budgetLines.filter(l=>l.deal_id===b.deal_id&&(rev==null||l.rev===rev)&&!l.removed);
-  const byKey={};prs.filter(p=>p.mbLineKey&&p.status!=="Cancelled").forEach(p=>{const k=p.mbLineKey;(byKey[k]=byKey[k]||{o:0,r:0});byKey[k].o+=whN(p.qty);byKey[k].r+=whN(p.qtyDelivered);});
-  const offList=prs.filter(p=>p.dealId===b.deal_id&&!p.mbLineKey&&p.status!=="Cancelled"&&p.poNumber);
-  return(
-    <div style={{display:"flex",flexDirection:"column",gap:10}}>
-      <select value={b.deal_id} onChange={e=>setSel(e.target.value)} style={{...whInp,maxWidth:420}}>
-        {locked.map(x=><option key={x.deal_id} value={x.deal_id}>{dealLabel(x.deal_id)}</option>)}
-      </select>
-      <div style={{...whCard,overflowX:"auto"}}>
-        <table style={{width:"100%",borderCollapse:"collapse",minWidth:560}}>
-          <thead><tr><th style={whTh}>Material</th><th style={whTh}>Need by</th><th style={{...whTh,textAlign:"right"}}>List</th><th style={{...whTh,textAlign:"right"}}>Ordered</th><th style={{...whTh,textAlign:"right"}}>Received</th><th style={whTh}>Check</th></tr></thead>
-          <tbody>{lines.map(l=>{const k=byKey[l.line_key]||{o:0,r:0};const flag=k.o===0?["Not ordered",WC.warn]:k.r>=whN(l.qty)?["Complete",WC.good]:k.r>0?["Partly in",WC.warn]:["Waiting",WC.muted];return(
-            <tr key={l.id}><td style={whTd}><strong>{l.item}</strong>{l.spec&&<div style={{fontSize:".7rem",color:WC.muted}}>{l.spec}</div>}</td><td style={whTd}>{l.need_by||"—"}</td>
-              <td style={{...whTd,textAlign:"right"}}>{whQ(l.qty)} {l.unit}</td><td style={{...whTd,textAlign:"right"}}>{whQ(k.o)}</td><td style={{...whTd,textAlign:"right"}}>{whQ(k.r)}</td>
-              <td style={{...whTd,color:flag[1],fontWeight:700}}>{flag[0]}</td></tr>);})}</tbody>
-        </table>
-      </div>
-      {offList.length>0&&<div style={{fontSize:".78rem",color:WC.warn,background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"8px 12px"}}>{offList.length} PO line(s) on this project are not on the shopping list (e.g. {offList.slice(0,3).map(p=>`${p.itemName} on ${p.poNumber}`).join(", ")}). Check them with Cost Control.</div>}
+      </>
     </div>
   );
 }
