@@ -5,10 +5,16 @@
 // figure: issued POs (this project's lines only), committed WOs, bills / PRVs
 // not on one of them, and older expenses not routed to a bill. VAT-ex.
 // POs / WOs still waiting for approval are listed apart and not counted.
-// Pesos only for those who see cost and margin (owners + QS, like the Finance
-// tab); everyone else who can read POs sees what was ordered, its status and
-// whether it is billed / paid. Read-only: no writes here.
-import React, { useMemo, useState } from "react";
+// Liquidations charged to the project (project_liquidations RPC, migration
+// 20261208010000) are listed too and added to the tab's total; Committed Cost
+// and Project Margins don't count them yet. Each row shows its account code;
+// rows without one are counted at the top (Paulo: every expense carries a
+// project / OPEX tag and an account code).
+// Pesos for showAmounts (owners, QS, Paolo Gomez, Marian: App's
+// COST_LIST_AMOUNT_USERS); everyone else who can read POs sees what was ordered,
+// its status and whether it is billed / paid. Read-only: no writes here.
+import React, { useEffect, useMemo, useState } from "react";
+import { supabase, isSupabaseReady } from "../supabaseClient";
 import { ledgerCosts } from "../core";
 import { buildOrders } from "../data/ledger";
 
@@ -19,6 +25,25 @@ const chip = c => ({ fontSize: ".64rem", fontWeight: 700, color: c, background: 
 
 export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [], exps = [], showAmounts = false, isMobile = false }) {
   const [open, setOpen] = useState(null);   // PO / WO number whose lines are shown
+  const [liqs, setLiqs] = useState([]);
+  const [liqErr, setLiqErr] = useState("");
+  useEffect(() => {
+    let live = true;
+    setLiqs([]); setLiqErr("");
+    if (!dealId || !isSupabaseReady()) return;
+    (async () => {
+      let { data, error } = await supabase.rpc("project_liquidations", { p_deal: dealId });
+      // Before the migration is applied: the roles that can read the table directly.
+      if (error && /project_liquidations|function/i.test(error.message || "")) {
+        ({ data, error } = await supabase.from("liquidations").select("id,liq_no,payee,purpose,requester_name,amount,status,items,created_at,paid_date,checked_by")
+          .eq("project_id", dealId).neq("status", "Cancelled").order("created_at", { ascending: false }));
+      }
+      if (!live) return;
+      if (error) setLiqErr(error.message || "Liquidations couldn't be loaded.");
+      else setLiqs(data || []);
+    })();
+    return () => { live = false; };
+  }, [dealId]);
   const data = useMemo(() => {
     const rows = ledgerCosts(exps, payables, prs, swos).filter(r => r.projectId === dealId);
     const orders = buildOrders({ prs, swos, payables });
@@ -43,6 +68,12 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
     const pending = orders.filter(o => o.status === "Pending Approval" &&
       (o.kind === "PO" ? (o.items || []).some(i => projOf(i) === dealId && i.status === "Pending Approval") : (o.projectIds || []).includes(dealId)))
       .map(o => ({ ...o, lines: o.kind === "PO" ? o.items.filter(i => projOf(i) === dealId && i.status === "Pending Approval") : [] }));
+    // Account code per order: the PO lines' codes (this project's), the WO's own.
+    ordered.forEach(o => {
+      const codes = o.kind === "PO" ? o.lines.map(l => l.accountCode).filter(Boolean) : (o.items || []).map(w => w.accountCode).filter(Boolean);
+      o.codes = [...new Set(codes)];
+      o.uncoded = o.kind === "PO" ? o.lines.some(l => !l.accountCode) : !o.codes.length;
+    });
     const sum = a => a.reduce((s, x) => s + x.net, 0);
     return { ordered, bills, legacy, pending, total: Math.round(rows.reduce((s, r) => s + r.net, 0) * 100) / 100,
       poTotal: sum(ordered.filter(o => o.kind === "PO")), woTotal: sum(ordered.filter(o => o.kind === "WO")),
@@ -77,6 +108,8 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
             <span style={{ fontWeight: 700, color: "#0f172a", fontSize: ".8rem" }}>{o.no}</span>
             <span style={{ fontSize: ".78rem", color: "#334155" }}>{o.vendor || "—"}</span>
             {!isPending && o.payStatus && <span style={chip(PAY_CLR[o.payStatus] || "#64748b")}>{o.payStatus}</span>}
+            {!isPending && (o.codes || []).map(c => <span key={c} style={chip("#475569")}>{c}</span>)}
+            {!isPending && o.uncoded && code("", true)}
           </div>
           <div style={sub}>
             {[o.date, o.status, o.kind === "PO" ? o.delivery : o.delivery, o.shared ? "shared PO: only this project's lines count" : ""].filter(x => x && x !== "—").join(" · ")}
@@ -93,14 +126,30 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
     );
   };
   const pos = data.ordered.filter(o => o.kind === "PO"), wos = data.ordered.filter(o => o.kind === "WO");
-  const nothing = !data.ordered.length && !data.bills.length && !data.legacy.length && !data.pending.length;
+  // Liquidations: paid out (Approved / Paid) or still being checked; their
+  // whole amount counts (no VAT to strip on receipts).
+  const liqTotal = liqs.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const grand = Math.round((data.total + liqTotal) * 100) / 100;
+  const uncoded = data.ordered.filter(o => o.uncoded).length + data.bills.filter(b => !b.p.accountCode).length
+    + data.legacy.length + liqs.length;   // older expenses and liquidations carry no account code yet
+  const nothing = !data.ordered.length && !data.bills.length && !data.legacy.length && !data.pending.length && !liqs.length;
+  const code = (c, missing) => missing
+    ? <span style={chip("#dc2626")} title="No account code">no code</span>
+    : c ? <span style={chip("#475569")}>{c}</span> : null;
 
   return (
     <div style={box}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <div style={{ fontWeight: 700, color: "#0f172a", fontSize: ".82rem" }}>🧾 POs &amp; costs on this project</div>
-        {showAmounts && <div style={{ fontSize: ".8rem", color: "#0f172a" }}>Committed cost (VAT-ex): <b>{pcPeso(data.total)}</b></div>}
+        {showAmounts && <div style={{ fontSize: ".8rem", color: "#0f172a", textAlign: "right" }}>
+          Total on this project: <b>{pcPeso(grand)}</b>
+          {liqTotal > 0 && <div style={{ fontSize: ".68rem", color: "#64748b" }}>Committed cost {pcPeso(data.total)} + liquidations {pcPeso(liqTotal)}</div>}
+        </div>}
       </div>
+      {uncoded > 0 && <div style={{ fontSize: ".72rem", color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 10px", marginTop: 8 }}>
+        {uncoded} item{uncoded === 1 ? "" : "s"} here {uncoded === 1 ? "has" : "have"} no account code.
+      </div>}
+      {liqErr && <div style={{ fontSize: ".72rem", color: "#b45309", marginTop: 6 }}>Couldn't load liquidations: {liqErr}</div>}
       {nothing && <div style={{ fontSize: ".78rem", color: "#94a3b8", marginTop: 8 }}>No PO, Work Order, bill or expense is charged to this project yet.</div>}
 
       {pos.length > 0 && <>{head("Purchase orders (issued)", pos.length, data.poTotal)}{pos.map(o => orderRow(o, false))}</>}
@@ -114,6 +163,7 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
                 <span style={{ fontWeight: 700, color: "#0f172a", fontSize: ".8rem" }}>{b.p.apNumber || b.p.invoiceNumber || "Bill"}</span>
                 <span style={{ fontSize: ".78rem", color: "#334155" }}>{b.p.vendor || "—"}</span>
                 {b.p.status && <span style={chip(PAY_CLR[b.p.status === "Paid" ? "Paid" : Number(b.p.paidAmount) > 0 ? "Partly paid" : "Unpaid"])}>{b.p.status}</span>}
+                {code(b.p.accountCode, !b.p.accountCode)}
               </div>
               <div style={sub}>{[b.date, b.p.category, b.p.invoiceNumber && b.p.apNumber ? `Inv ${b.p.invoiceNumber}` : "", b.p.poId || b.p.poNumber ? `on ${b.p.poId || b.p.poNumber} (not issued)` : ""].filter(Boolean).join(" · ")}</div>
             </div>
@@ -133,14 +183,32 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
           </div>
         ))}
       </>}
+      {liqs.length > 0 && <>
+        {head("Liquidations (cash spent, refilled)", liqs.length, liqTotal)}
+        {liqs.map(l => (
+          <div key={l.id} style={row}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                <span style={{ fontWeight: 700, color: "#0f172a", fontSize: ".8rem" }}>{l.liq_no || "Liquidation"}</span>
+                <span style={{ fontSize: ".78rem", color: "#334155" }}>{l.payee || l.requester_name || "—"}</span>
+                <span style={chip(l.status === "Paid" ? "#059669" : l.status === "Returned" ? "#dc2626" : "#d97706")}>{l.status}</span>
+                {code("", true)}
+              </div>
+              <div style={sub}>{[String(l.created_at || "").slice(0, 10), l.requester_name ? `by ${l.requester_name}` : "", l.purpose,
+                Array.isArray(l.items) && l.items.length ? `${l.items.length} receipt line${l.items.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</div>
+            </div>
+            {showAmounts && <div style={{ fontWeight: 700, fontSize: ".8rem", color: "#0f172a", whiteSpace: "nowrap" }}>{pcPeso(l.amount)}</div>}
+          </div>
+        ))}
+      </>}
       {data.pending.length > 0 && <>
         <div style={{ fontWeight: 700, color: "#b45309", fontSize: ".8rem", margin: "14px 0 6px" }}>Waiting for approval: not counted yet <span style={{ color: "#94a3b8", fontWeight: 400 }}>({data.pending.length})</span></div>
         {data.pending.map(o => orderRow(o, true))}
       </>}
 
       <div style={{ fontSize: ".68rem", color: "#94a3b8", marginTop: 12, lineHeight: 1.5 }}>
-        {showAmounts ? "Amounts are VAT-exclusive, the same basis as Committed Cost and Project Margins. " : ""}
-        Not included yet: liquidations, cash paid with no bill, payroll and stock withdrawn from the warehouse. Change orders billed as their own project are not on this list.
+        {showAmounts ? "POs, WOs and bills are VAT-exclusive (the Committed Cost basis); liquidations are counted in full. " : ""}
+        Cash from the cash sheet shows here once it is tied to a bill, PRV or liquidation charged to this project. Not included yet: payroll and stock withdrawn from the warehouse. Change orders billed as their own project are not on this list.
       </div>
     </div>
   );

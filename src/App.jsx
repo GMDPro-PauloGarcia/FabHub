@@ -73,6 +73,11 @@ const MGR_FIN_TAB_NAV={txns:"exectxns",pl:"execpl",loans:"execloans"};
 const MGR_SIMPLE_HOME=true;
 // Owners (Paulo, Mar, Arrius from 2026-11-14): Project Margins and the Financial Overview.
 const OWNER_USERS=PO_TIERS_ON?["paulo","mar","arrius"]:["paulo","mar"];
+// Project HQ › POs & Costs shows pesos to the owners and QS (canSeeMargin) and
+// to these users: Paolo Gomez (Finance manager) and Marian (Procurement
+// Manager), whose KPIs include redundant or badly planned project spending
+// (Paulo, 2026-12-08). Only that tab: the Finance tab's margin stays owners + QS.
+const COST_LIST_AMOUNT_USERS=["paolo","marian"];
 // Loans (preview 2026-11-08): credit lines + bank loans, linked to the cash sheet (views/LoansView.jsx).
 const LOANS_V2=true; // on since 13 Nov 2026 (migration 20261108010000 applied)
 // Nav items that are a Finance tab, not a page of their own.
@@ -30499,7 +30504,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </div>
               </>}
 
-              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin} isMobile={isMobile}/>}
+              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
 
               {hqTab==="finance"&&canSeeFinance&&<>
               {/* ── Finance Snapshot ── */}
