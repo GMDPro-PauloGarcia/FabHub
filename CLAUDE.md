@@ -33,6 +33,11 @@ The `DB migrations` GitHub workflow does **not** apply migrations. It has no cre
 - Server: `supabase/functions/mint-session` issues 4-hour tokens, never renews an expired one (`REFRESH_GRACE_S = 0`), re-reads the user's status and role on every renewal, and forces a password login 7 days after the last one. A password change does not end an open session; deactivating the account does (at the next renewal, within 4h).
 - The function is deployed by hand (Supabase MCP `deploy_edge_function`, `verify_jwt` false) and counts as a release. Keep its constants in sync with the app.
 
+## Staff who have left (Paulo, 2026-12-05)
+- Ian Alcantara (Warehouse), Aerwin Del Rosario (Finance), Jay Bernardo (PM) and Andrew Apilado (Coordinator) are no longer with GMD. All four `user_profiles` rows are `inactive`, so mint-session refuses them (Jay and Andrew by migration `20261205090000_offboard_jay_andrew.sql`, applied 2026-12-05; Aerwin by `20260928160000`). Their records and history stay.
+- Andrew's open projects (Pharma Revolution CE-2026-1243 / JO-0148, CE-2026-1211 / JO-0149) moved to Steve Jazmin. Jay's open projects (CE-2026-1333, 1049, 1277, 1032) are for Arrius to reassign in the Project HQ.
+- Jay and Andrew are out of `OPS_TEAM` (`src/core.js`), so new deals and awards can't pick them. Never reactivate an account for someone who has left; a returning employee gets a Manager's decision first.
+
 ## Security model
 - Login is FabHub's own (`verify_login` RPC plus bcrypt), not Supabase Auth. The JWT carries `username` and `user_role`; use `public.app_username()`, `public.app_role()`, `public.has_role(...)` and `public.is_mgr()`.
 - Every table has row-level security, and every policy is gated on `user_role`. Never add a policy for `anon`, and never use `using (true)`.
