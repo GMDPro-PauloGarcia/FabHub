@@ -35,13 +35,17 @@ export default function ExpenseReports({payables=[],exps=[],cashPositions={},loa
   const[drill,setDrill]=useState(null);   // {title, rows}
   const[q,setQ]=useState("");
 
-  const {rows:allRows,gaps:allGaps}=useMemo(()=>expenseLedger({payables,exps,cashPositions,loans,liquidations:liqs,prs,deals}),[payables,exps,cashPositions,loans,liqs,prs,deals]);
+  const {rows:allRows,gaps:allGaps,pettyCash:allPetty}=useMemo(()=>expenseLedger({payables,exps,cashPositions,loans,liquidations:liqs,prs,deals}),[payables,exps,cashPositions,loans,liqs,prs,deals]);
   const allRev=useMemo(()=>revenueRows(billings),[billings]);
   const years=useMemo(()=>{const s=new Set([curYear,curYear+1]);allRows.forEach(r=>{const y=Number(r.date.slice(0,4));if(y>2000)s.add(y);});return [...s].sort((a,b)=>b-a);},[allRows,curYear]);
   const inPeriod=d=>String(d||"").slice(0,4)===String(year)&&(month==="all"||Number(String(d).slice(5,7))-1===Number(month));
   const rows=useMemo(()=>allRows.filter(r=>inPeriod(r.date)),[allRows,year,month]);
   const rev=useMemo(()=>allRev.filter(r=>inPeriod(r.date)),[allRev,year,month]);
   const gaps=useMemo(()=>allGaps.filter(g=>inPeriod(g.date)),[allGaps,year,month]);
+  // Petty cash refilled vs liquidation receipts in the period: the difference
+  // is money spent with no receipt recorded in FabHub.
+  const petty=useMemo(()=>allPetty.filter(g=>inPeriod(g.date)),[allPetty,year,month]);
+  const pettyT=erSum(petty), liqT=erSum(rows.filter(r=>r.src==="liq")), pettyGap=r2(Math.max(0,pettyT-liqT));
 
   const coa=useMemo(()=>new Map((chartOfAccounts||[]).map(a=>[String(a.code),a])),[chartOfAccounts]);
   const dealById=useMemo(()=>new Map((deals||[]).map(d=>[d.id,d])),[deals]);
@@ -74,7 +78,7 @@ export default function ExpenseReports({payables=[],exps=[],cashPositions={},loa
       <span style={{fontSize:".84rem",fontWeight:bold?800:600,fontVariantNumeric:"tabular-nums",color:color||ER_C.ink,whiteSpace:"nowrap"}}>{value}</span>
     </div>);
 
-  const tabs=[["is","Income statement"],["acct","By account"],["proj","By project"],["supp","By supplier"],["fix",`To fix${gaps.length+uncoded.length?` (${gaps.length+uncoded.length})`:""}`]];
+  const tabs=[["is","Income statement"],["acct","By account"],["proj","By project"],["supp","By supplier"],["fix",`To fix${gaps.length+uncoded.length+(pettyGap>0?1:0)?` (${gaps.length+uncoded.length+(pettyGap>0?1:0)})`:""}`]];
   const qq=q.trim().toLowerCase();
   const match=(...xs)=>!qq||xs.join(" ").toLowerCase().includes(qq);
 
@@ -111,6 +115,8 @@ export default function ExpenseReports({payables=[],exps=[],cashPositions={},loa
         <Line label="Net income" value={erPeso(net)} sub={pct(net)} bold top color={net>=0?ER_C.ok:ER_C.bad}/>
         {gaps.length>0&&<div style={{marginTop:10,fontSize:".72rem",color:ER_C.bad,cursor:"pointer"}} onClick={()=>setTab("fix")}>
           ⚠ {erPeso(erSum(gaps))} paid out in this period has no bill / PRV yet, so it isn't in these figures ({gaps.length} payment{gaps.length===1?"":"s"}). See To fix.</div>}
+        {pettyGap>0&&<div style={{marginTop:4,fontSize:".72rem",color:ER_C.bad,cursor:"pointer"}} onClick={()=>setTab("fix")}>
+          ⚠ {erPeso(pettyGap)} of petty cash refilled in this period has no liquidation receipts, so it isn't in these figures. See To fix.</div>}
         <div style={{marginTop:8,fontSize:".68rem",color:ER_C.faint}}>Revenue = billing milestones sent (not Draft / Cancelled), VAT-ex, by invoice date. Expenses = bills and PRVs by bill date, payroll and other no-bill payments from the cash sheet, loan interest, checked liquidations. Tap a line to see its entries.</div>
       </div>}
 
@@ -172,6 +178,16 @@ export default function ExpenseReports({payables=[],exps=[],cashPositions={},loa
               <tr key={g.key}><td style={{...erTd,whiteSpace:"nowrap"}}>{g.date}</td><td style={erTd}>{g.payee||"—"}<div style={{fontSize:".68rem",color:ER_C.faint}}>{g.particulars}</div></td>
                 <td style={{...erTd,color:ER_C.muted}}>{g.kind||"—"}</td><td style={{...erTd,color:ER_C.bad,fontWeight:600}}>{g.why}</td><td style={erTdR}>{erPeso(g.amount)}</td></tr>))}
               <tr><td style={{...erTd,fontWeight:800}} colSpan={4}>Total</td><td style={{...erTdR,fontWeight:800}}>{erPeso(erSum(gaps))}</td></tr></tbody></table></div>}
+        </div>
+        <div style={erCard}>
+          <div style={{fontWeight:800,color:ER_C.navy}}>Petty cash without receipts · {periodLabel}</div>
+          <div style={{fontSize:".72rem",color:ER_C.muted,margin:"2px 0 8px"}}>Petty-cash refills on the cash sheet compared with liquidation receipts checked in FabHub. A refill is spent on many receipts, so they're compared in total. The difference is spending nobody has liquidated.</div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".8rem",borderTop:"1px solid #f1f5f9",cursor:petty.length?"pointer":"default"}} onClick={()=>petty.length&&setDrill({title:"Petty-cash refills",rows:petty.map(g=>({src:"cash",id:g.key,date:g.date,ref:"Cash sheet",supplier:g.payee,note:g.particulars,amount:g.amount,code:"",projectId:null}))})}>
+            <span>Refilled from the cash sheet <span style={{color:ER_C.faint}}>· {petty.length}</span></span><b style={{fontVariantNumeric:"tabular-nums"}}>{erPeso(pettyT)}</b></div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".8rem",borderTop:"1px solid #f1f5f9"}}>
+            <span>Liquidation receipts checked</span><b style={{fontVariantNumeric:"tabular-nums"}}>{erPeso(liqT)}</b></div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".82rem",borderTop:`2px solid ${ER_C.line}`,color:pettyGap>0?ER_C.bad:ER_C.ok,fontWeight:800}}>
+            <span>No receipts yet</span><span style={{fontVariantNumeric:"tabular-nums"}}>{erPeso(pettyGap)}</span></div>
         </div>
         <div style={erCard}>
           <div style={{fontWeight:800,color:ER_C.navy}}>Expenses with no account · {periodLabel}</div>

@@ -197,6 +197,7 @@ export const KIND_ACCOUNT={
 // Not an expense: the money moves on the balance sheet (loan interest is coded
 // through "Which loan?", 6950).
 export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation"];
+export const PETTY_KINDS=["Petty cash / liquidation"];
 export const isNonExpenseKind=k=>NON_EXPENSE_KINDS.includes(String(k||""));
 // No document: the code lives on the row (default from KIND_ACCOUNT, editable).
 export const rowCodedKind=k=>!!k&&NO_BILL_KINDS.includes(String(k))&&!isPrvKind(k)&&!isNonExpenseKind(k);
@@ -358,7 +359,7 @@ export const INTEREST_ACCOUNT="6950";
 export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liquidations=[],prs=[],deals=[]}={})=>{
   const vatPos=poVatSet(prs);
   const nameOf=new Map((deals||[]).map(d=>[d.id,d]));
-  const rows=[], gaps=[];
+  const rows=[], gaps=[], pettyCash=[];
   const push=r=>{ if(r2(r.amount)) rows.push({...r,amount:r2(r.amount),code:String(r.code||""),date:String(r.date||"").slice(0,10)}); };
   (payables||[]).forEach(p=>{
     if(["Cancelled","Void"].includes(p.status)) return;
@@ -381,6 +382,10 @@ export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liqui
     if(isPrvKind(kind)){ gaps.push({...base,kind,why:"No PRV yet"}); return; }
     if(m.billPending||raw.billPending){ gaps.push({...base,kind:"Supplier / subcon bill",why:"Bill not linked"}); return; }
     if(!kind){ gaps.push({...base,kind:"",why:"No Type"}); return; }
+    // A petty-cash refill isn't an expense itself; its liquidation receipts are.
+    // Refills are compared with receipts per period (ExpenseReports), since one
+    // refill covers many receipts and the two aren't linked row by row.
+    if(PETTY_KINDS.includes(kind)){ pettyCash.push(base); return; }
     if(isNonExpenseKind(kind)) return;
     if(!rowCodedKind(kind)) return;
     push({src:"cash",id:m.key,date:m.date,code:rowAccountCode({...raw,noBill:kind,acctCode:raw.acctCode}),projectId:raw.projectId||null,
@@ -397,7 +402,7 @@ export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liqui
       supplier:String(it.supplier||q.payee||"").trim(),amount:num(it.amount),ref:q.liq_no||"Liquidation",note:String(it.description||q.purpose||"")}));
   });
   rows.forEach(r=>{ const d=r.projectId&&nameOf.get(r.projectId); r.isCostCenter=!!(d&&d.isCostCenter); });
-  return {rows,gaps};
+  return {rows,gaps,pettyCash};
 };
 // Revenue on the same basis: milestones invoiced (not Draft / Cancelled), VAT-ex,
 // by invoice date.

@@ -2,7 +2,7 @@ import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
 import {ProjectSelect,AccountSelect,today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked} from "../shared";
 import {arSummary,projDisplayName} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
-import {NO_BILL_KINDS,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
+import {NO_BILL_KINDS,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
 
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
@@ -366,6 +366,7 @@ function DailyCashPosition({
     const k=typeOf(row);
     if(!k) return null;
     const small={fontSize:".64rem",marginTop:3,lineHeight:1.3};
+    if(PETTY_KINDS.includes(k)) return <div style={{...small,color:"#94a3b8"}} title="A refill isn't the expense: each receipt is, on its liquidation (Liquidations › Check & code)">Expense = its liquidation receipts</div>;
     if(isNonExpenseKind(k)) return <div style={{...small,color:"#94a3b8"}} title="Moves money on the balance sheet; no expense account">Not an expense</div>;
     if(rowCodedKind(k)) return <div style={{marginTop:3}}>
       <AccountSelect value={rowAccountCode(row)} coa={chartOfAccounts} disabled={readOnly} fixedMenu noneLabel="— Account? —"
