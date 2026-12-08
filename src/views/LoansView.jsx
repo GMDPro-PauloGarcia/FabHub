@@ -396,6 +396,21 @@ function PayForm({init,cashPositions,today,isMgr,userName,saveDayPos,cashDayIsCu
     if(!BANKS.some(b=>b.id===f.bank)){await uiAlert("Pick the bank it was paid from.");return;}
     if(!(amt>0)){await uiAlert("Enter the amount paid (principal + interest).");return;}
     if(locked&&!isMgr){await uiAlert(`${f.date} is locked. Only a Manager can add to a locked day. Ask a Manager, or pick today's sheet.`);return;}
+    // Already on the sheet? A cheque or row of the same amount on the same bank
+    // is often this payment (BPI 2026-09-14: open cheque #6000083011 ₱1M, then
+    // the credit-line amortization added as a row). A second row counts it twice.
+    {
+      const d0=cashPositions[f.date]||{};
+      const nn=v=>Number(String(v??"").replace(/,/g,""))||0;
+      const same=x=>x&&x.bank===f.bank&&Math.abs(nn(x.amount)-amt)<0.01;
+      const hits=[...(d0.floatingChecks||[]).filter(c=>same(c)&&!c.cleared).map(c=>`cheque #${c.checkNo||"—"} ${c.payee||c.particulars||""}`.trim()),
+        ...(d0.disbursements?.manual||[]).filter(same).map(r=>`row ${r.payee||""} ${r.particulars||""}`.replace(/\s+/g," ").trim())];
+      if(hits.length){
+        const go=await uiConfirm({title:"Is it already on the sheet?",tone:"warning",confirmLabel:"It's a different payment: add it",
+          message:`${f.date} already has ₱${amt.toLocaleString("en-PH",{minimumFractionDigits:2})} from the same bank:\n${hits.map(h=>`• ${h}`).join("\n")}\n\nIf that is this loan payment, cancel and use "Link a sheet row…" on the loan instead: adding another row would take the money off the bank twice.`});
+        if(!go) return;
+      }
+    }
     let pastEdit=null;
     if(locked){
       const why=await uiPrompt({title:`${f.date} is locked`,tone:"warning",confirmLabel:"Add to locked day",message:"This cash-position day has locked. As a Manager you can still add the loan payment; the reason is kept in the Audit Trail and sent to management.\n\nWhy? (e.g. Security Bank auto-debit, missed on the sheet)"});
@@ -408,10 +423,26 @@ function PayForm({init,cashPositions,today,isMgr,userName,saveDayPos,cashDayIsCu
       if(!fresh.ok){await uiAlert(fresh.why);return;}
       const day=cashPositions[f.date];
       const row={id:uid(),bank:f.bank,payee:loan.lender||"",particulars:label,amount:String(amt),noBill:"Loan / financing"};
+      const manual=[...(day.disbursements?.manual||[]),row];
+      // The new row lowers that bank's Ending and Book, the same formula the
+      // sheet uses on Save (Beginning + collections − disbursements; Book =
+      // Ending − open cheques). Before 2026-12-05 they were kept as they were,
+      // so the day overstated the bank by the payment (BPI 2026-09-14, ₱1M)
+      // and the next day carried it into its Beginning.
+      const num=v=>Number(String(v??"").replace(/,/g,""))||0;
+      const br=(day.banks||{})[f.bank]||{};
+      const onBank=r=>r&&r.bank===f.bank;
+      const end=Math.round((num(br.beg)
+        +(day.collections?.manualCollections||[]).filter(onBank).reduce((s,r)=>s+num(r.amount),0)
+        -manual.filter(onBank).reduce((s,r)=>s+num(r.amount),0))*100)/100;
+      const book=Math.round((end-(day.floatingChecks||[]).filter(c=>onBank(c)&&!c.cleared).reduce((s,c)=>s+num(c.amount),0))*100)/100;
+      const banks={...(day.banks||{}),[f.bank]:{...br,end:String(end),book:String(book)}};
+      const bankName=(BANKS.find(b=>b.id===f.bank)||{}).short||f.bank;
       const at=new Date().toISOString();
-      const entry={at,by:userName||"—",action:"Edited",changes:[{field:`Loan payment from Loans · ${loan.lender||""} ${label} ₱${amt.toLocaleString("en-PH",{minimumFractionDigits:2})}`,note:true}]};
+      const entry={at,by:userName||"—",action:"Edited",changes:[{field:`Loan payment from Loans · ${loan.lender||""} ${label} ₱${amt.toLocaleString("en-PH",{minimumFractionDigits:2})}`,note:true},
+        ...(Math.abs(num(br.end)-end)>0.005?[{field:`Ending · ${bankName}`,from:num(br.end),to:end}]:[])]};
       if(pastEdit) entry.pastEdit=pastEdit;
-      const ok=await saveDayPos(f.date,{...day,disbursements:{...(day.disbursements||{}),manual:[...(day.disbursements?.manual||[]),row]},
+      const ok=await saveDayPos(f.date,{...day,banks,disbursements:{...(day.disbursements||{}),manual},
         audit:[...(Array.isArray(day.audit)?day.audit:[]),entry],savedAt:at});
       if(ok===false){await uiAlert(`The ${f.date} cash sheet didn't reach the server, so the loan payment wasn't recorded. If the row shows up on the sheet once you're back online, link it from "Link a sheet row…"; otherwise try again.`);return;}
       const cashKey=`${f.date}#out#${row.id}`;

@@ -7878,6 +7878,50 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(!(a===b)) return {ok:false,why:`The ${date} cash sheet was saved on another device after this one loaded it. Tap 🔄 sync (or reload), then link again so nothing on that sheet is overwritten.`};
     return {ok:true};
   };
+  // The preparer links one row on a locked day (Paulo, 2026-12-05): only its
+  // link tags, through set_cash_row_link (migration 20261205040000), which
+  // checks who, which keys and that every id exists, and appends the Audit Trail
+  // entry. The day is then re-read from the server, so this device holds exactly
+  // the server's copy (and its updated_at for the "saved elsewhere" checks).
+  // Returns the RPC result, or null when nothing was saved (toast says why).
+  const setCashRowLink=async(date,list,rowId,patch,label)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection. A link on a locked day saves straight to the server, so try again when you're back online.","error",9000);return null;}
+    let res;
+    try{ res=await _rpcWithTimeout(supabase.rpc('set_cash_row_link',{p_date:date,p_list:list,p_row_id:rowId,p_link:patch,p_label:label||null})); }
+    catch(e){ toastEmit(`Link not saved: ${e?.message||"no answer from the server"}. Try again.`,"error",10000); return null; }
+    const{data,error}=res||{};
+    if(error){toastEmit(`Link not saved: ${error.message}`,"error",10000);return null;}
+    if(!data) return null;
+    const{data:row,error:rerr}=await supabase.from('cash_positions').select('*').eq('date',date).maybeSingle();
+    if(!rerr&&row){
+      const fresh=convertSbCashPos({[date]:row})[date];
+      upCashPos(cp=>({...cp,[date]:fresh}));
+    } else if(data.changed){
+      // Saved, but the re-read failed: patch the row here and leave savedAt as it
+      // was, so a full-day save from this device is refused as out of date.
+      const swap=rows=>(rows||[]).map(r=>r.id===rowId?data.row:r);
+      upCashPos(cp=>{
+        const day=cp[date]; if(!day) return cp;
+        const next={...day,audit:[...(Array.isArray(day.audit)?day.audit:[]),data.auditEntry]};
+        if(list==="collections") next.collections={...day.collections,manualCollections:swap(day.collections?.manualCollections)};
+        else if(list==="checks") next.floatingChecks=swap(day.floatingChecks);
+        else next.disbursements={...day.disbursements,manual:swap(day.disbursements?.manual)};
+        return {...cp,[date]:next};
+      });
+    }
+    return data;
+  };
+  // Audit Trail length of a day on the server (0 if the day isn't there; null
+  // if it couldn't be read). Before a Manager re-saves a locked day.
+  const cashDayAuditLen=async(date)=>{
+    if(!isSupabaseReady()) return null;
+    const{data,error}=await supabase.from('cash_positions').select('audit').eq('date',date).maybeSingle();
+    if(error) return null;
+    if(!data) return 0;
+    let a=data.audit;
+    if(typeof a==="string"){try{a=JSON.parse(a||"[]");}catch(_){a=[];}}
+    return Array.isArray(a)?a.length:0;
+  };
   const saveDayPos=(date,pos)=>{
     // One timestamp for the local copy AND the server row, so the sheet's
     // "updated elsewhere" check compares like with like after a refresh.
@@ -16608,7 +16652,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} onLinkRow={setCashRowLink} fetchDayAuditLen={cashDayAuditLen} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -16638,7 +16682,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             cash-position disbursement tied to the bill it paid. */}
         {finTab==="expmon"&&(
           <ExpenseMonitoring cashPositions={cashPositions} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent} payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
-            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash}
+            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash} onLockedLink={setCashRowLink}
             onNewPayable={roleCanInsert("payables")?()=>openBillForm({...emptyPayForm(),docType:"AP"}):null}
             onEditPayable={roleCanInsert("payables")?p=>openBillForm({...p},p.id):null}/>
         )}

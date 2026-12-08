@@ -134,6 +134,24 @@ export const CASH_EDIT_USERS = ["mark"];
 export const cashCanEdit=(role,username)=>role==="Manager"||CASH_EDIT_USERS.includes(String(username||"").toLowerCase());
 export const cashDayLockAt=(date)=>new Date(`${addDaysLocalISO(date,1)}T00:01:00`);
 export const cashDayLocked=(date,now=new Date())=>!!date&&now>=cashDayLockAt(date);
+// Link tags on a cash-sheet row (Paulo, 2026-12-05). On a locked day the
+// preparer (cashCanEdit, not a Manager) still links rows: these keys only, one
+// row at a time, saved at once through set_cash_row_link (migration
+// 20261205040000, which allows the same keys per list). Amounts never change.
+export const CASH_LINK_KEYS={
+  disbursements:["payableIds","payableId","noBill","billPending"],
+  checks:["payableIds","payableId","noBill","billPending"],
+  collections:["billingPaymentIds","notBilling"],
+};
+// The link keys that differ between a row and its edited copy; a removed key is null.
+export const cashLinkPatch=(list,oldRow,newRow)=>{
+  const out={};
+  const v=x=>x===undefined?null:x;
+  (CASH_LINK_KEYS[list]||[]).forEach(k=>{
+    if(JSON.stringify(v(oldRow?.[k]))!==JSON.stringify(v(newRow?.[k]))) out[k]=v(newRow?.[k]);
+  });
+  return out;
+};
 
 // ── Hidden modules (Oct 2026 overhaul) ─────────────────────────────────────
 // Finance (the AP / Payments ERP and its Weekly Dues board), CE/QS Queue,
