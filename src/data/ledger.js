@@ -183,6 +183,26 @@ export const prvCategory=k=>/^Rent/.test(k)?"Rent":/^Utilities/.test(k)?"Utility
 // "Other" and "Owner / officer" carry no bill and no rule, so from
 // PRV_RULE_START only a Manager picks them; everyone else picks a bill, a PRV,
 // a liquidation or "Supplier / subcon bill" (bill to follow).
+// ── One expense, one account (Paulo, 2026-12-08) ──
+// A cash-sheet row is a payment, not an expense. Its account comes from the
+// document it pays (bill, PRV, PO / WO line, liquidation receipt), so coding the
+// row as well would count the expense twice. Only rows with no document carry a
+// code on the row (acctCode): payroll and "Other" / "Owner". Rows that aren't an
+// expense at all (transfer, loan principal, petty-cash refill) carry none.
+// Default codes on GMD's FS chart; 5230 Project Payroll is charged to a project.
+export const KIND_ACCOUNT={
+  ...PRV_KINDS,
+  "Payroll – office":"6000","Payroll – production":"5030","Payroll – project-based":"5230",
+};
+// Not an expense: the money moves on the balance sheet (loan interest is coded
+// through "Which loan?", 6950).
+export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation"];
+export const isNonExpenseKind=k=>NON_EXPENSE_KINDS.includes(String(k||""));
+// No document: the code lives on the row (default from KIND_ACCOUNT, editable).
+export const rowCodedKind=k=>!!k&&NO_BILL_KINDS.includes(String(k))&&!isPrvKind(k)&&!isNonExpenseKind(k);
+export const rowAccountCode=r=>String(r?.acctCode||KIND_ACCOUNT[String(r?.noBill||"")]||"");
+// Searchable label for an account: "5030 · Production Payroll".
+export const acctLabel=(code,coa=[])=>{const a=(coa||[]).find(x=>String(x.code)===String(code));return code?(a?`${a.code} · ${a.name}`:String(code)):"";};
 export const MANAGER_ONLY_KINDS=["Other (no bill)","Owner / officer"];
 export const PRV_RULE_START="2026-12-07";
 export const managerOnlyKind=(k,date)=>MANAGER_ONLY_KINDS.includes(String(k||""))&&String(date||"")>=PRV_RULE_START;
