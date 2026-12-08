@@ -12,7 +12,7 @@ import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
 import {buildOrders,payIsOpen,payBalance} from "./data/ledger";
-import {fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
+import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
 import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
@@ -2266,7 +2266,7 @@ function ExpenseModal({open,onClose,form:initialExpForm,setForm:_setExpForm,onSa
             </div>
             <div style={{display:"grid",gridTemplateColumns:expenseAccounts.length?"1fr 1fr 1fr auto":"1fr 1fr auto",gap:7,alignItems:"end"}}>
               <div>{lbl("Category")}<select value={r.category||"Materials"} onChange={e=>upRow(i,"category",e.target.value)} style={{...inp,background:"#fff"}}>{EXP_CATS.map(c=><option key={c}>{c}</option>)}</select></div>
-              {expenseAccounts.length>0&&<div>{lbl("Account")}<select value={r.accountCode||""} onChange={e=>upRow(i,"accountCode",e.target.value)} style={{...inp,background:"#fff"}}><option value="">— None —</option>{expenseAccounts.map(a=><option key={a.id} value={a.code}>{a.code} · {a.name}</option>)}</select></div>}
+              {expenseAccounts.length>0&&<div>{lbl("Account")}<AccountSelect value={r.accountCode||""} coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— None —" onChange={c=>upRow(i,"accountCode",c)} style={{...inp,background:"#fff"}}/></div>}
               <div>{lbl("Bank Account")}<select value={r.bankAccount||""} onChange={e=>upRow(i,"bankAccount",e.target.value||null)} style={{...inp,background:"#fff"}}><option value="">— Cash / untagged —</option>{BANKS.map(b=><option key={b.id} value={b.id}>{b.short}</option>)}</select></div>
               <button onClick={()=>upRow(i,"_exp",!r._exp)} style={{background:r._exp?"#eff6ff":"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:7,padding:"5px 11px",cursor:"pointer",fontSize:".7rem",fontWeight:700,color:"#64748b",fontFamily:"inherit",whiteSpace:"nowrap",marginTop:14}}>{r._exp?"▲ less":"▼ more"}</button>
             </div>
@@ -4739,10 +4739,7 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
       </Fld>
       <Fld label="Category"><Sel value={payForm.category} onChange={e=>setPayForm(p=>({...p,category:e.target.value}))}>{["Supplier","Subcontractor","Utility","Rent","Labor","Government","Other"].map(c=><option key={c}>{c}</option>)}</Sel></Fld>
       <Fld label="Account (Chart of Accounts)" required>
-        <Sel value={payForm.accountCode||""} onChange={e=>setPayForm(p=>({...p,accountCode:e.target.value}))}>
-          <option value="">— Select account —</option>
-          {accounts.map(a=><option key={a.id||a.code} value={a.code}>{a.code} · {a.name}</option>)}
-        </Sel>
+        <AccountSelect value={payForm.accountCode||""} coa={chartOfAccounts} types={["COGS","Expense","Asset"]} noneLabel="— Select account —" onChange={c=>setPayForm(p=>({...p,accountCode:c}))}/>
         {!payForm.accountCode&&<div style={{fontSize:".72rem",color:"#b45309",marginTop:3,fontWeight:600}}>Required — this drives the account-code financial statements.</div>}
       </Fld>
       {!ccOnly&&payForm.docType==="PRV"&&isSubconPayable(payForm)&&(
@@ -23987,11 +23984,8 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
                 <Inp type="number" value={form.dpPct??""} disabled={locked} onChange={e=>f("dpPct",e.target.value)} placeholder={guess?`${guess} (from payment structure)`:isPayrollScope(form.scopeOfWork)?"0 (payroll: PM certifies 100%)":"0 = no down payment"} min={0} max={100}/>
               </Fld>);})()}
             <Fld label="Payment Terms"><Inp value={form.paymentTerms} onChange={e=>f("paymentTerms",e.target.value)} placeholder="e.g. 30 Days, Cash Basis"/></Fld>
-            <Fld label="Account (Chart of Accounts)" hint="Defaults to 5200 · Subcontractor Costs">
-              <Sel value={form.accountCode||""} onChange={e=>f("accountCode",e.target.value)}>
-                <option value="">5200 · Subcontractor Costs (default)</option>
-                {[...chartOfAccounts].filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"||a.type==="Asset")).sort((a,b)=>String(a.code).localeCompare(String(b.code))).map(a=><option key={a.id||a.code} value={a.code}>{a.code} · {a.name}</option>)}
-              </Sel>
+            <Fld label="Account (Chart of Accounts)" hint="Blank = 5070 · Production - Subcon (what its bills get)">
+              <AccountSelect value={form.accountCode||""} coa={chartOfAccounts} types={["COGS","Expense","Asset"]} noneLabel="5070 · Production - Subcon (default)" onChange={c=>f("accountCode",c)}/>
             </Fld>
             <div style={{gridColumn:"1/-1"}}><Fld label="Notes"><Inp value={form.notes} onChange={e=>f("notes",e.target.value)} placeholder="Internal notes (optional)"/></Fld></div>
           </div>
@@ -25168,10 +25162,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
             <Fld label="Status"><Sel value={poStatus} onChange={e=>setPoStatus(e.target.value)}>{PROC_STATUSES.map(s=><option key={s}>{s}</option>)}</Sel></Fld>
             <Fld label="Expected Delivery"><Inp type="date" value={poExpectedDelivery} onChange={e=>setPoExpectedDelivery(e.target.value)}/></Fld>
             <Fld label="Account (Chart of Accounts)">
-              <Sel value={poAccountCode} onChange={e=>setPoAccountCode(e.target.value)}>
-                <option value="">— Select account —</option>
-                {[...chartOfAccounts].filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"||a.type==="Asset")).sort((a,b)=>String(a.code).localeCompare(String(b.code))).map(a=><option key={a.id||a.code} value={a.code}>{a.code} · {a.name}</option>)}
-              </Sel>
+              <AccountSelect value={poAccountCode||""} coa={chartOfAccounts} types={["COGS","Expense","Asset"]} noneLabel="— Select account —" onChange={c=>setPoAccountCode(c)}/>
             </Fld>
             <Fld label="Terms">
               <Sel value={poTerms} onChange={e=>setPoTerms(e.target.value)}>
