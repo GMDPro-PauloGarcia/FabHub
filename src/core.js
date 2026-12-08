@@ -1105,11 +1105,11 @@ export const ledgerCosts = (exps=[], payables=[], prs=null, swos=null, vatPos=nu
   ...commit,
   ...(payables||[]).filter(p=>!["Cancelled","Void"].includes(p.status)&&!(poBasis&&p.poId&&covered.has(p.poId))).map(p=>({
     projectId:p.projectId||p.project_id||null, date:p.invoiceDate||p.invoice_date||p.createdAt||p.created_at||null,
-    gross:_amt(p.amount), net:costNet(p,vatPos), vatTracked:!costVatUnknown(p,vatPos), src:"payable" })),
+    gross:_amt(p.amount), net:costNet(p,vatPos), vatTracked:!costVatUnknown(p,vatPos), src:"payable", id:p.id })),
   ...(exps||[]).filter(e=>!e.payableId&&!e.cvId).map(e=>({
     projectId:e.projectId||e.dealId||null,
     date:e.date||(e.year!=null&&e.month!=null?`${e.year}-${String(Number(e.month)+1).padStart(2,"0")}-01`:null),
-    gross:_amt(e.amount), net:costNet(e), vatTracked:!!(e.vatable||_amt(e.inputVat)>0), src:"expense" })),
+    gross:_amt(e.amount), net:costNet(e), vatTracked:!!(e.vatable||_amt(e.inputVat)>0), src:"expense", id:e.id })),
   ];
 };
 // Cost waiting on approval, per project (VAT-ex, same basis as poCostRows /
