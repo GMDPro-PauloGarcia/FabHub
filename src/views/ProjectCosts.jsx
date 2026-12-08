@@ -20,6 +20,11 @@ import { buildOrders } from "../data/ledger";
 
 const pcPeso = v => "₱" + (Number(v) || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const projOf = l => l.projectId || l.dealId || null;
+// Paulo, 2026-12-08: 2026 is recorded by the outside provider and isn't
+// recoded; account codes are required from 2027, so only rows dated from
+// here on count as "no code".
+export const CODE_RULE_START = "2027-01-01";
+const inCodeYear = d => String(d || "") >= CODE_RULE_START;
 const PAY_CLR = { "Paid": "#059669", "Partly paid": "#d97706", "Unpaid": "#dc2626", "No bill on file": "#94a3b8", "Not issued": "#94a3b8" };
 const chip = c => ({ fontSize: ".64rem", fontWeight: 700, color: c, background: c + "14", border: `1px solid ${c}44`, borderRadius: 20, padding: "1px 8px", whiteSpace: "nowrap" });
 
@@ -72,7 +77,7 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
     ordered.forEach(o => {
       const codes = o.kind === "PO" ? o.lines.map(l => l.accountCode).filter(Boolean) : (o.items || []).map(w => w.accountCode).filter(Boolean);
       o.codes = [...new Set(codes)];
-      o.uncoded = o.kind === "PO" ? o.lines.some(l => !l.accountCode) : !o.codes.length;
+      o.uncoded = inCodeYear(o.date) && (o.kind === "PO" ? o.lines.some(l => !l.accountCode) : !o.codes.length);
     });
     const sum = a => a.reduce((s, x) => s + x.net, 0);
     return { ordered, bills, legacy, pending, total: Math.round(rows.reduce((s, r) => s + r.net, 0) * 100) / 100,
@@ -130,8 +135,11 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
   // whole amount counts (no VAT to strip on receipts).
   const liqTotal = liqs.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const grand = Math.round((data.total + liqTotal) * 100) / 100;
-  const uncoded = data.ordered.filter(o => o.uncoded).length + data.bills.filter(b => !b.p.accountCode).length
-    + data.legacy.length + liqs.length;   // older expenses and liquidations carry no account code yet
+  const liqUncoded = l => !(Array.isArray(l.items) && l.items.length && l.items.every(it => it && it.account_code));
+  const liqCodes = l => [...new Set((Array.isArray(l.items) ? l.items : []).map(it => it && it.account_code).filter(Boolean))];
+  const billUncoded = b => !b.p.accountCode && inCodeYear(b.date);
+  const uncoded = data.ordered.filter(o => o.uncoded).length + data.bills.filter(billUncoded).length
+    + liqs.filter(l => inCodeYear(l.created_at) && liqUncoded(l)).length;
   const nothing = !data.ordered.length && !data.bills.length && !data.legacy.length && !data.pending.length && !liqs.length;
   const code = (c, missing) => missing
     ? <span style={chip("#dc2626")} title="No account code">no code</span>
@@ -147,7 +155,7 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
         </div>}
       </div>
       {uncoded > 0 && <div style={{ fontSize: ".72rem", color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 10px", marginTop: 8 }}>
-        {uncoded} item{uncoded === 1 ? "" : "s"} here {uncoded === 1 ? "has" : "have"} no account code.
+        {uncoded} item{uncoded === 1 ? "" : "s"} from 2027 {uncoded === 1 ? "has" : "have"} no account code.
       </div>}
       {liqErr && <div style={{ fontSize: ".72rem", color: "#b45309", marginTop: 6 }}>Couldn't load liquidations: {liqErr}</div>}
       {nothing && <div style={{ fontSize: ".78rem", color: "#94a3b8", marginTop: 8 }}>No PO, Work Order, bill or expense is charged to this project yet.</div>}
@@ -163,7 +171,7 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
                 <span style={{ fontWeight: 700, color: "#0f172a", fontSize: ".8rem" }}>{b.p.apNumber || b.p.invoiceNumber || "Bill"}</span>
                 <span style={{ fontSize: ".78rem", color: "#334155" }}>{b.p.vendor || "—"}</span>
                 {b.p.status && <span style={chip(PAY_CLR[b.p.status === "Paid" ? "Paid" : Number(b.p.paidAmount) > 0 ? "Partly paid" : "Unpaid"])}>{b.p.status}</span>}
-                {code(b.p.accountCode, !b.p.accountCode)}
+                {code(b.p.accountCode, billUncoded(b))}
               </div>
               <div style={sub}>{[b.date, b.p.category, b.p.invoiceNumber && b.p.apNumber ? `Inv ${b.p.invoiceNumber}` : "", b.p.poId || b.p.poNumber ? `on ${b.p.poId || b.p.poNumber} (not issued)` : ""].filter(Boolean).join(" · ")}</div>
             </div>
@@ -192,7 +200,8 @@ export default function ProjectCosts({ dealId, prs = [], swos = [], payables = [
                 <span style={{ fontWeight: 700, color: "#0f172a", fontSize: ".8rem" }}>{l.liq_no || "Liquidation"}</span>
                 <span style={{ fontSize: ".78rem", color: "#334155" }}>{l.payee || l.requester_name || "—"}</span>
                 <span style={chip(l.status === "Paid" ? "#059669" : l.status === "Returned" ? "#dc2626" : "#d97706")}>{l.status}</span>
-                {code("", true)}
+                {liqCodes(l).map(c => <span key={c} style={chip("#475569")}>{c}</span>)}
+                {inCodeYear(l.created_at) && liqUncoded(l) && code("", true)}
               </div>
               <div style={sub}>{[String(l.created_at || "").slice(0, 10), l.requester_name ? `by ${l.requester_name}` : "", l.purpose,
                 Array.isArray(l.items) && l.items.length ? `${l.items.length} receipt line${l.items.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</div>
