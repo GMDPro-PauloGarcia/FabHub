@@ -11,6 +11,11 @@ import {chip,linkBtn} from "./Ledgers";
 // pays it on Friday. The database keeps every rule and stamp (migration
 // 20261114080000_liquidations_and_friday_run.sql); this screen only mirrors it.
 // Saves use insert / update, never a full-row upsert.
+// Account code per receipt line (Paulo, 2026-12-08): the requester picks it
+// (items[].account_code, Chart of Accounts, COGS / Expense), Finance counter-
+// checks it at Check and returns the liquidation when it's wrong. Required
+// in the app for every new or edited liquidation; the database stores it with
+// the line (jsonb) and doesn't enforce it yet.
 
 const C={ink:"#0f172a",muted:"#64748b",faint:"#94a3b8",line:"#e2e8f0",ok:"#059669",warn:"#d97706",bad:"#dc2626",navy:"#0B2545",blue:"#2563eb"};
 export const LIQ_STATUS={
@@ -28,13 +33,16 @@ export const LIQ_STATUS={
 const FIN_ROLES=["Manager","Finance","FinanceAssistant"];
 const btnS=(clr,ghost)=>({background:ghost?"#fff":clr,color:ghost?clr:"#fff",border:`1px solid ${clr}`,borderRadius:8,padding:"7px 12px",fontSize:".76rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"});
 export const liqFromSb=r=>({...r,items:Array.isArray(r.items)?r.items:[],amount:num(r.amount)});
-const blankLine=()=>({date:TODAY,supplier:"",description:"",amount:"",receipt_path:"",no_receipt:""});
+const blankLine=()=>({date:TODAY,supplier:"",description:"",amount:"",account_code:"",receipt_path:"",no_receipt:""});
 
 // Cash Out › Liquidation bumps newSeq; each new value opens one blank form,
 // whether the page was already open or mounts now. Module-level so a later
 // remount with the same value doesn't reopen it.
 let lastNewSeq=0;
-export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter=null,role="",session,today=TODAY,newSeq=0}){
+export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter=null,role="",session,today=TODAY,newSeq=0,chartOfAccounts=[]}){
+  const accounts=useMemo(()=>(chartOfAccounts||[]).filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"))
+    .sort((x,y)=>String(x.code).localeCompare(String(y.code))),[chartOfAccounts]);
+  const acctName=c=>{const a=(chartOfAccounts||[]).find(x=>String(x.code)===String(c));return a?`${a.code} ${a.name}`:c;};
   const mob=useIsMobile();
   const me=session?.username||"";
   const myName=session?.name||"";
@@ -114,7 +122,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     const f=form;
     const items=f.items.filter(it=>num(it.amount)>0||String(it.description||"").trim()).map(it=>({
       date:it.date||today,supplier:String(it.supplier||"").trim(),description:String(it.description||"").trim(),
-      amount:r2(it.amount),receipt_path:it.receipt_path||"",no_receipt:it.receipt_path?"":String(it.no_receipt||"").trim()}));
+      amount:r2(it.amount),account_code:String(it.account_code||"").trim(),receipt_path:it.receipt_path||"",no_receipt:it.receipt_path?"":String(it.no_receipt||"").trim()}));
     // Same checks as liquidations_guard, so the person sees them before saving.
     if(String(f.purpose||"").trim().length<3){await uiAlert("Say what the money was for.");return;}
     if(!f.project_id){await uiAlert("Pick the project or cost center this is charged to.");return;}
@@ -123,6 +131,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
       const it=items[i];
       if(!(it.amount>0)){await uiAlert(`Line ${i+1}: enter an amount above zero.`);return;}
       if(it.description.length<3){await uiAlert(`Line ${i+1}: say what it was for.`);return;}
+      if(accounts.length&&!it.account_code){await uiAlert(`Line ${i+1}: pick the account code (what kind of expense it is). Finance checks it.`);return;}
       if(!it.receipt_path&&it.no_receipt.length<3){await uiAlert(`Line ${i+1}: attach the receipt, or say why there is none.`);return;}
     }
     const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:f.project_id||null,charge_to:"",items};
@@ -142,7 +151,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
 
   const check=async r=>{
     if(!(await uiConfirm({title:`Check ${r.liq_no}`,confirmLabel:"Receipts match, checked",
-      message:`${r.payee} · ${php2(r.amount)}\n${r.items.length} line(s). Every line has its receipt (or a reason) and the amounts add up.`}))) return;
+      message:`${r.payee} · ${php2(r.amount)}\n${r.items.length} line(s). Every line has its receipt (or a reason), the right project and account code, and the amounts add up.${r.items.some(it=>!it.account_code)?"\n\n⚠️ Some lines have no account code: return it so the requester picks one.":""}`}))) return;
     await patch(r.id,{status:"Checked"});
   };
   const sendBack=async r=>{
@@ -219,7 +228,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               <div style={{marginTop:8,borderTop:"1px solid #f1f5f9",paddingTop:6}}>
                 {r.items.map((it,i)=>(
                   <div key={i} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:".74rem",color:C.muted,padding:"3px 0",flexWrap:"wrap"}}>
-                    <span>{it.date||""} · {it.supplier?it.supplier+" · ":""}<span style={{color:C.ink}}>{it.description}</span> · {it.receipt_path?receiptLink(it.receipt_path):<span style={{color:C.warn}}>no receipt: {it.no_receipt}</span>}</span>
+                    <span>{it.date||""} · {it.supplier?it.supplier+" · ":""}<span style={{color:C.ink}}>{it.description}</span> · {it.account_code?<span style={{color:C.ink}}>{acctName(it.account_code)}</span>:<span style={{color:C.bad}}>no account code</span>} · {it.receipt_path?receiptLink(it.receipt_path):<span style={{color:C.warn}}>no receipt: {it.no_receipt}</span>}</span>
                     <span style={{whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{php2(it.amount)}</span>
                   </div>
                 ))}
@@ -249,10 +258,16 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
           </div>
           <div style={{fontWeight:700,fontSize:".8rem",margin:"12px 0 6px",color:C.ink}}>Receipts</div>
           {form.items.map((it,i)=>(
-            <div key={i} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",marginBottom:8,display:"grid",gridTemplateColumns:mob?"1fr 1fr":"110px 1fr 1.4fr 110px auto",gap:8,alignItems:"end"}}>
+            <div key={i} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",marginBottom:8,display:"grid",gridTemplateColumns:mob?"1fr 1fr":"110px 1fr 1.4fr 1.3fr 110px auto",gap:8,alignItems:"end"}}>
               <Fld label="Date"><Inp type="date" value={it.date} onChange={e=>setLine(i,"date",e.target.value)}/></Fld>
               <Fld label="Store / supplier"><Inp value={it.supplier} onChange={e=>setLine(i,"supplier",e.target.value)}/></Fld>
               <Fld label="What" required><Inp value={it.description} onChange={e=>setLine(i,"description",e.target.value)}/></Fld>
+              <Fld label="Account code" required={accounts.length>0}>
+                <select value={it.account_code||""} onChange={e=>setLine(i,"account_code",e.target.value)} style={{width:"100%",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 8px",fontFamily:"inherit",fontSize:".76rem",background:"#fff"}}>
+                  <option value="">— pick —</option>
+                  {accounts.map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}
+                </select>
+              </Fld>
               <Fld label="Amount" required><Inp value={it.amount} onChange={e=>setLine(i,"amount",e.target.value)} placeholder="0.00"/></Fld>
               <button onClick={()=>setForm(f=>({...f,items:f.items.filter((_,j)=>j!==i)}))} disabled={form.items.length<2} title="Remove line" style={{...btnS(C.bad,true),padding:"6px 9px"}}>✕</button>
               <div style={{gridColumn:"1 / -1",display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",fontSize:".74rem"}}>
