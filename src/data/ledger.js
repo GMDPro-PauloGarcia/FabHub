@@ -5,7 +5,7 @@
 // (payable_payments, with every database guard), and the cash position is
 // still edited only on its own sheet.
 import {BANKS,payeeOf,particularsOf} from "../shared";
-import {poTotals,isCashPayment,chequeEvents} from "../core";
+import {poTotals,isCashPayment,chequeEvents,costNet,poVatSet,isBilledRevenue} from "../core";
 
 export const num=v=>Number(String(v??"").replace(/,/g,""))||0;
 export const r2=v=>Math.round(num(v)*100)/100;
@@ -339,3 +339,68 @@ export const reconcileLedger=({movements=[],payables=[],payPays=[],billings=[],c
     .filter(Boolean);
   return {byKey:res,unmatchedAp,unmatchedBilling};
 };
+
+// ── Expense ledger (Paulo, 2026-12-08): every expense once, one account each ──
+// Billed basis, VAT-exclusive, the same basis as Executive › P&L:
+//  • bill / PRV: by bill date (invoiceDate, else entry date), its own account;
+//    not Cancelled / Void. A cash row that pays a bill is NOT added again.
+//  • legacy expense records not routed to a bill (ledgerCosts' rule).
+//  • cash-sheet rows with no document (payroll, Other, Owner): the row's account
+//    (rowAccountCode), dated the sheet day. Cheques counted once (cashMovements).
+//  • loan interest (loan payments' interest part) on 6950, by payment date.
+//  • liquidation receipts once Checked / Approved / Paid, by receipt date, on the
+//    line's account (acct_code) or Uncoded.
+// Rows that paid money out with no expense document yet are returned in `gaps`
+// (a supplier payment with no bill linked, a rent / utility / gov't payment with
+// no PRV, a payment with no Type), never counted, so nothing is counted twice.
+export const LIQ_EXPENSE_STATUSES=["Checked","Approved","Paid"];
+export const INTEREST_ACCOUNT="6950";
+export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liquidations=[],prs=[],deals=[]}={})=>{
+  const vatPos=poVatSet(prs);
+  const nameOf=new Map((deals||[]).map(d=>[d.id,d]));
+  const rows=[], gaps=[];
+  const push=r=>{ if(r2(r.amount)) rows.push({...r,amount:r2(r.amount),code:String(r.code||""),date:String(r.date||"").slice(0,10)}); };
+  (payables||[]).forEach(p=>{
+    if(["Cancelled","Void"].includes(p.status)) return;
+    push({src:"bill",id:p.id,date:p.invoiceDate||p.createdAt,code:p.accountCode,projectId:p.projectId||null,
+      supplier:String(p.vendor||"").trim(),amount:costNet(p,vatPos),ref:p.apNumber||p.invoiceNumber||p.poId||"",
+      note:[p.poId,p.invoiceNumber?`Inv ${p.invoiceNumber}`:""].filter(Boolean).join(" · ")});
+  });
+  (exps||[]).forEach(e=>{
+    if(e.payableId||e.cvId) return;
+    const date=e.date||e.expDate||(e.year!=null&&e.month!=null?`${e.year}-${String(Number(e.month)+1).padStart(2,"0")}-01`:"");
+    push({src:"expense",id:e.id,date,code:e.accountCode,projectId:e.projectId||e.dealId||null,
+      supplier:String(e.supplier||e.payee||"").trim(),amount:costNet(e),ref:e.receiptNo||"",note:String(e.note||e.description||"")});
+  });
+  cashMovements(cashPositions).forEach(m=>{
+    if(m.dir!=="out") return;
+    const raw=m.raw||{}, kind=String(m.noBill||raw.noBill||"");
+    const linked=(m.payableIds||[]).length>0;
+    const base={date:m.date,payee:m.payee,particulars:m.particulars,amount:m.amount,bank:m.bank,key:m.key};
+    if(linked) return;                       // the bill / PRV is the expense
+    if(isPrvKind(kind)){ gaps.push({...base,kind,why:"No PRV yet"}); return; }
+    if(m.billPending||raw.billPending){ gaps.push({...base,kind:"Supplier / subcon bill",why:"Bill not linked"}); return; }
+    if(!kind){ gaps.push({...base,kind:"",why:"No Type"}); return; }
+    if(isNonExpenseKind(kind)) return;
+    if(!rowCodedKind(kind)) return;
+    push({src:"cash",id:m.key,date:m.date,code:rowAccountCode({...raw,noBill:kind,acctCode:raw.acctCode}),projectId:raw.projectId||null,
+      supplier:m.payee,amount:m.amount,ref:m.list==="check"?(m.checkNo?`Check #${m.checkNo}`:"Check"):"Cash sheet",note:[kind,m.particulars].filter(Boolean).join(" · ")});
+  });
+  (loans||[]).forEach(l=>(l.payments||[]).forEach(e=>{
+    if(e.type==="draw"||!(num(e.interest)>0)) return;
+    push({src:"interest",id:e.id,date:e.date,code:INTEREST_ACCOUNT,projectId:null,supplier:l.lender||l.name||"",
+      amount:num(e.interest),ref:l.name||"Loan",note:"Loan interest"});
+  }));
+  (liquidations||[]).forEach(q=>{
+    if(!LIQ_EXPENSE_STATUSES.includes(q.status)) return;
+    (q.items||[]).forEach((it,i)=>push({src:"liq",id:`${q.id}#${i}`,date:it.date||q.created_at,code:it.acct_code||"",projectId:q.project_id||null,
+      supplier:String(it.supplier||q.payee||"").trim(),amount:num(it.amount),ref:q.liq_no||"Liquidation",note:String(it.description||q.purpose||"")}));
+  });
+  rows.forEach(r=>{ const d=r.projectId&&nameOf.get(r.projectId); r.isCostCenter=!!(d&&d.isCostCenter); });
+  return {rows,gaps};
+};
+// Revenue on the same basis: milestones invoiced (not Draft / Cancelled), VAT-ex,
+// by invoice date.
+export const revenueRows=(billings=[])=>(billings||[]).filter(isBilledRevenue).map(b=>({
+  id:b.id,date:String(b.invoiceDate||b.dueDate||"").slice(0,10),amount:r2(b.amount),projectId:b.dealId||b.projectId||null,ref:b.invoiceNo||b.name||""}))
+  .filter(r=>r.amount);
