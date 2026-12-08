@@ -757,7 +757,7 @@ export const sbLoadAll = async () => {
     const [
       deals, jos, pcards, tasks, deptStatus,
       milestones, payments, expenses, inflows,
-      prs, mreqs, breqs, addenda,
+      prs, mreqs, addenda,
       cashPos, budgets, checklists, swatches, actLog, users, appSettings,
       drfs, inventory, stocklog, projRows,
       suppliers, subcontractors,
@@ -785,7 +785,6 @@ export const sbLoadAll = async () => {
       // as "local-only" (the auto-sync after load), which can overwrite newer rows.
       () => sbListAll('purchase_requests',     { order: 'created_at' }),
       () => sbList('material_requests',        { order: 'created_at', limit: 500 }),
-      () => sbList('budget_requests',          { order: 'created_at', limit: 500 }),
       () => sbList('addenda',                  { order: 'created_at', limit: 500 }),
       () => sbList('cash_positions',           { order: 'date',       limit: 2000 }),
       () => sbList('project_budgets',          { limit: 1000 }),
@@ -906,7 +905,7 @@ export const sbLoadAll = async () => {
     const loansArr = loans.map(l => loanFromSb(l, loanPayments))
 
     return { deals, jos, pcards: pcardsObj, billings: billingsArr, exps: expenses, inflows,
-             prs, mreqs, breqs, addenda, cashPositions: cashPosObj, budgets: budgetsObj,
+             prs, mreqs, addenda, cashPositions: cashPosObj, budgets: budgetsObj,
              checklist: checklists, swatches, actLog, users, settings: settingsObj,
              drfs, inventory, stocklog, projs: projsObj, suppliers, subcontractors,
              payables, loans: loansArr, swos, boqLibrary, standaloneBoqs, checkVouchers, blockers, dailyLogs, ceReqs,

@@ -33,7 +33,7 @@ export const uid=()=>{
   // UUID v4 fallback for older browsers / non-secure contexts
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16);});
 };
-export const KEYS={deals:"gmdv5:deals",projects:"gmdv5:projects",expenses:"gmdv5:expenses",inflows:"gmdv5:inflows",jos:"gmdv5:jos",swatches:"gmdv5:swatches",checklist:"gmdv5:checklist",role:"gmdv5:role",users:"gmdv5:users",session:"gmdv5:session",cashPos:"gmdv5:cashPos",prs:"gmdv5:prs",budgets:"gmdv5:budgets",mreqs:"gmdv5:mreqs",breqs:"gmdv5:breqs",addenda:"gmdv5:addenda",billings:"gmdv5:billings",vvip:"gmdv5:vvip",actlog:"gmdv5:actlog",pcards:"gmdv5:pcards",inventory:"gmdv5:inventory",stocklog:"gmdv5:stocklog",drfs:"gmdv5:drfs",botsettings:"gmdv5:botsettings",suppliers:"gmdv5:suppliers",subcons:"gmdv5:subcons",swos:"gmdv5:swos",customclients:"gmdv5:customclients",blockers:"gmdv5:blockers",boqLibrary:"gmdv5:boqLibrary",boqDrafts:"gmdv5:boqDrafts",vouchers:"gmdv5:vouchers",payables:"gmdv5:payables",payPays:"gmdv5:payPays",loans:"gmdv5:loans",evouchers:"gmdv5:evouchers",dailylogs:"gmdv5:dailylogs",ceReqs:"gmdv5:ceReqs",payouts:"gmdv5:payouts",tools:"gmdv5:tools",drs:"gmdv5:drs",announcements:"gmdv5:announcements"};
+export const KEYS={deals:"gmdv5:deals",projects:"gmdv5:projects",expenses:"gmdv5:expenses",inflows:"gmdv5:inflows",jos:"gmdv5:jos",swatches:"gmdv5:swatches",checklist:"gmdv5:checklist",role:"gmdv5:role",users:"gmdv5:users",session:"gmdv5:session",cashPos:"gmdv5:cashPos",prs:"gmdv5:prs",budgets:"gmdv5:budgets",mreqs:"gmdv5:mreqs",addenda:"gmdv5:addenda",billings:"gmdv5:billings",vvip:"gmdv5:vvip",actlog:"gmdv5:actlog",pcards:"gmdv5:pcards",inventory:"gmdv5:inventory",stocklog:"gmdv5:stocklog",drfs:"gmdv5:drfs",botsettings:"gmdv5:botsettings",suppliers:"gmdv5:suppliers",subcons:"gmdv5:subcons",swos:"gmdv5:swos",customclients:"gmdv5:customclients",blockers:"gmdv5:blockers",boqLibrary:"gmdv5:boqLibrary",boqDrafts:"gmdv5:boqDrafts",vouchers:"gmdv5:vouchers",payables:"gmdv5:payables",payPays:"gmdv5:payPays",loans:"gmdv5:loans",evouchers:"gmdv5:evouchers",dailylogs:"gmdv5:dailylogs",ceReqs:"gmdv5:ceReqs",payouts:"gmdv5:payouts",tools:"gmdv5:tools",drs:"gmdv5:drs",announcements:"gmdv5:announcements"};
 // type: "Operating" = working accounts in the Executive Summary totals;
 // "Reserve" = Chinabank/Security/Unionbank savings, tracked separately (per Aerwin's sheet).
 // acctNo/branch mirror the Bank Account Detail columns of the owners' cash-position report.
@@ -203,7 +203,9 @@ export const isHiddenView=(page,finTab)=>HIDDEN_PAGES.has(page)||(page==="financ
 // Deliveries (receiving). Issue to Site / Fab Release / Stock Log / low-stock
 // prompts are gated with pageOn("inventory"). PM Updates (pmupdates) and Scope
 // Changes (addenda) are replaced by the Progress list (30/60/90/100).
-const RETIRED_PAGES = ["dailylog","swatchboard","budgetreq","requests","audit","checkvouchers","stockmove","inventory","pmupdates","addenda"];
+// 8 Dec 2026 (Paulo): Budget Requests removed from the code (0 ever; a new
+// internal process replaces it). "requests" stays here so old links don't open.
+const RETIRED_PAGES = ["dailylog","swatchboard","requests","audit","checkvouchers","stockmove","inventory","pmupdates","addenda"];
 RETIRED_PAGES.forEach(id=>{HIDDEN_NAV_IDS.add(id);HIDDEN_PAGES.add(id);});
 export const HIDDEN_PIPE_TABS = new Set(["updates"]);
 // A link, tile or quick action to a page shows only while that page is on.

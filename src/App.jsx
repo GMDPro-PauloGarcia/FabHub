@@ -126,7 +126,6 @@ const PrfView=_lazyView(()=>import('./views/PrfView'));
 const SubconCertView=_lazyView(()=>import('./views/SubconCertView'));
 const PurchasingHub=_lazyView(()=>import('./views/PurchasingHub'));
 const OrderBoard=_lazyView(()=>import('./views/OrderBoard'));
-const MaterialBudget=_lazyView(()=>import('./views/MaterialBudget'));
 const WarehouseHub=_lazyView(()=>import('./views/WarehouseHub'));
 const ProjectProgress=_lazyView(()=>import('./views/ProjectProgress'));
 const ManagerHome=_lazyView(()=>import('./views/ManagerHome'));
@@ -4819,7 +4818,6 @@ export default function App(){
   const[addenda,     setAddenda]   = useState([]);   // Project Addenda
   const[billings,    setBillings]  = useState([]);   // Billing milestones
   const[mreqs,       setMreqs]     = useState([]);   // Material Requests
-  const[breqs,       setBreqs]     = useState([]);   // Budget Requests
   const[drfs,        setDrfs]      = useState([]);   // Design Request Forms
   const[suppliers,  setSuppliers] = useState([]);  // Supplier master list
   const[subcons,    setSubcons]   = useState([]);  // Subcontractor master list
@@ -4945,7 +4943,7 @@ export default function App(){
         idb=await idbGetMany([
           KEYS.deals,KEYS.projects,KEYS.expenses,KEYS.inflows,KEYS.jos,
           KEYS.swatches,KEYS.checklist,KEYS.users,KEYS.cashPos,KEYS.prs,
-          KEYS.mreqs,KEYS.breqs,KEYS.drfs,KEYS.suppliers,KEYS.subcons,
+          KEYS.mreqs,KEYS.drfs,KEYS.suppliers,KEYS.subcons,
           KEYS.botsettings,KEYS.customclients,KEYS.addenda,KEYS.budgets,
           KEYS.billings,KEYS.vvip,KEYS.actlog,KEYS.pcards,KEYS.inventory,
           KEYS.stocklog,KEYS.swos,"gmdv5:payables","gmdv5:loans","gmdv5:clientprofiles",
@@ -4962,7 +4960,6 @@ export default function App(){
         if(idb[KEYS.cashPos])     setCashPos(dropPhantomCashDays(idb[KEYS.cashPos]));
         if(idb[KEYS.prs])         setPrs(idb[KEYS.prs]);
         if(idb[KEYS.mreqs])       setMreqs(idb[KEYS.mreqs]);
-        if(idb[KEYS.breqs])       setBreqs(idb[KEYS.breqs]);
         if(idb[KEYS.drfs])        setDrfs(idb[KEYS.drfs]);
         if(idb[KEYS.suppliers])   setSuppliers(idb[KEYS.suppliers]);
         if(idb[KEYS.subcons])     setSubcons(idb[KEYS.subcons]);
@@ -5067,12 +5064,10 @@ export default function App(){
             }
             const _exps=data.exps!=null?data.exps.map(e=>{const dt=e.date?new Date(e.date):null;return{...e,dealId:e.deal_id,projectId:e.deal_id||null,receiptNo:e.receipt_no,bankAccount:e.bank_account||"",expDate:e.date||null,poRef:e.po_ref||"",note:e.note||e.description||"",accountCode:e.account_code||"",month:e.month!=null?e.month:(dt?dt.getMonth():new Date().getMonth()),year:e.year||(dt?dt.getFullYear():new Date().getFullYear())};}) : null;
             if(_exps!=null){setExps(prev=>mlo(_exps,prev));idbE.push([KEYS.expenses,_exps]);}
-            const _prs=data.prs?.length?data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",fromMrId:p.from_mr_id||null,prfLineId:p.prf_line_id||null,mbLineKey:p.mb_line_key||null,createdAt:p.created_at||p.createdAt,urgency:p.urgency||"Normal",approvedAt:p.approved_at||null,deliveryHistory:p.delivery_history?parseDeliveryHistory(p.delivery_history):undefined,acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""})):null;
+            const _prs=data.prs?.length?data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",fromMrId:p.from_mr_id||null,prfLineId:p.prf_line_id||null,createdAt:p.created_at||p.createdAt,urgency:p.urgency||"Normal",approvedAt:p.approved_at||null,deliveryHistory:p.delivery_history?parseDeliveryHistory(p.delivery_history):undefined,acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""})):null;
             if(_prs){setPrs(prev=>{const sbIds=new Set(_prs.map(p=>p.id));const localOnly=prev.filter(p=>!sbIds.has(p.id));return localOnly.length?[..._prs,...localOnly]:_prs;});idbE.push([KEYS.prs,_prs]);}
             const _mreqs=data.mreqs?.length?data.mreqs.map(m=>({...m,dealId:m.deal_id,projectId:m.deal_id,itemName:m.item||"",estimatedCost:Number(m.estimated_cost)||0,estUnitCost:Number(m.estimated_cost)||0,submittedBy:m.submitted_by,requestedBy:m.submitted_by||"",statusChangedAt:m.status_changed_at,urgency:m.urgency||"Normal"})):null;
             if(_mreqs){setMreqs(prev=>mlo(_mreqs,prev));idbE.push([KEYS.mreqs,_mreqs]);}
-            const _breqs=data.breqs?.length?data.breqs.map(b=>({...b,dealId:b.deal_id,projectId:b.deal_id,dateNeeded:b.date_needed,approvedBy:b.approved_by,submittedBy:b.submitted_by,requestedBy:b.submitted_by||"",releasedBy:b.released_by||"",releasedAt:b.released_at,statusChangedAt:b.status_changed_at})):null;
-            if(_breqs){setBreqs(prev=>mlo(_breqs,prev));idbE.push([KEYS.breqs,_breqs]);}
             const _addenda=data.addenda?.length?data.addenda.map(a=>({...a,dealId:a.deal_id,receiptType:a.receipt_type,salesNotified:a.sales_notified,discoveredBy:a.discovered_by,kind:a.kind||"Additive",scopeItems:Array.isArray(a.scope_items)?a.scope_items:[],coBoqData:a.co_boq_data||null,salesOwner:a.sales_owner||"",awardedDate:a.awarded_date||null,subAccount:a.sub_account||null})):null;
             if(_addenda){setAddenda(prev=>mlo(_addenda,prev));idbE.push([KEYS.addenda,_addenda]);}
             const _checklist=data.checklist?.length?data.checklist.map(c=>({...c,projectId:c.deal_id,dealId:c.deal_id,assignedTo:c.assigned_to,dueDate:c.due_date,riskNote:c.risk_note,workDetail:c.work_detail||c.description||c.workDetail||""})):null;
@@ -5166,7 +5161,6 @@ export default function App(){
               const sbJos=(data.jos||[]).map(j=>({id:j.id,joNo:j.jo_no}));
               const sbSwoIds=new Set((data.swos||[]).map(s=>s.id));
               const sbMrIds=new Set((data.mreqs||[]).map(r=>r.id));
-              const sbBrIds=new Set((data.breqs||[]).map(r=>r.id));
               // Guards (2026-11-19). "Not on the server" also means "deleted by
               // someone else" or "beyond the read limit" (job_orders loads 500),
               // and when a table's read FAILED the server list is empty, so every
@@ -5207,11 +5201,6 @@ export default function App(){
                 const missing=localMreqs.filter(r=>uuidRe.test(r.id||"")&&!sbMrIds.has(r.id)&&pushable("material_requests",r));
                 if(missing.length){console.info("[FabHub] Auto-syncing",missing.length,"local-only MRs to Supabase");missing.forEach(r=>sbSyncOne("material_requests",r,toSbMR));}
                 return localMreqs;
-              });
-              setBreqs(localBreqs=>{
-                const missing=localBreqs.filter(r=>uuidRe.test(r.id||"")&&!sbBrIds.has(r.id)&&pushable("budget_requests",r));
-                if(missing.length){console.info("[FabHub] Auto-syncing",missing.length,"local-only BRs to Supabase");missing.forEach(r=>sbSyncOne("budget_requests",r,toSbBR));}
-                return localBreqs;
               });
             },2000); // 2s delay \u2014 let all state settle before comparing
             try{
@@ -5457,7 +5446,6 @@ export default function App(){
     if(data.inflows?.length){const infs=data.inflows.map(i=>({...i,dealId:i.deal_id,refNo:i.ref_no}));setInfs(prev=>mlo(infs,prev));idbE.push([KEYS.inflows,infs]);}
     if(data.prs?.length){const ps=data.prs.map(p=>({...p,dealId:p.deal_id,projectId:p.deal_id,itemName:p.item||"",estimatedCost:Number(p.estimated_cost)||0,estUnitCost:Number(p.estimated_cost)||0,actualCost:Number(p.actual_cost)||0,actUnitCost:Number(p.actual_cost)||0,budgetCategory:p.budget_category,qtyDelivered:Number(p.qty_delivered)||0,deliveryDate:p.delivery_date,deliveryNote:p.delivery_note||"",drNo:p.dr_no,createdBy:p.created_by,poNumber:p.po_number||"",poDate:p.po_date||"",paymentTerms:p.payment_terms||"",termsText:p.terms_text||"",requestedBy:p.requested_by||p.created_by||"",approvedBy:p.approved_by||"",projectName:p.project_name||"",acctStatus:p.acct_status||"",acctNotes:p.acct_notes||"",acctCheckedBy:p.acct_checked_by||"",acctCheckedAt:p.acct_checked_at||"",paymentBank:p.payment_bank||"",paymentRef:p.payment_ref||"",paymentOrderedBy:p.payment_ordered_by||"",paymentOrderedAt:p.payment_ordered_at||"",paidRef:p.paid_ref||"",paidDate:p.paid_date||"",paidAmt:p.paid_amt!=null?Number(p.paid_amt):null,paidBy:p.paid_by||"",discType:p.disc_type||"none",discValue:Number(p.disc_value)||0,poDiscType:p.po_discount_type||"none",poDiscValue:Number(p.po_discount_value)||0,withVat:p.with_vat||false,accountCode:p.account_code||""}));setPrs(prev=>mlo(ps,prev));idbE.push([KEYS.prs,ps]);}
     if(data.mreqs?.length){const ms=data.mreqs.map(m=>({...m,dealId:m.deal_id,projectId:m.deal_id,itemName:m.item||"",estimatedCost:Number(m.estimated_cost)||0,estUnitCost:Number(m.estimated_cost)||0,submittedBy:m.submitted_by,requestedBy:m.submitted_by||"",statusChangedAt:m.status_changed_at}));setMreqs(prev=>mlo(ms,prev));idbE.push([KEYS.mreqs,ms]);}
-    if(data.breqs?.length){const bs2=data.breqs.map(b=>({...b,dealId:b.deal_id,projectId:b.deal_id,dateNeeded:b.date_needed,approvedBy:b.approved_by,submittedBy:b.submitted_by,requestedBy:b.submitted_by||"",releasedBy:b.released_by||"",releasedAt:b.released_at,statusChangedAt:b.status_changed_at}));setBreqs(prev=>mlo(bs2,prev));idbE.push([KEYS.breqs,bs2]);}
     if(data.addenda?.length){const as=data.addenda.map(a=>({...a,dealId:a.deal_id,receiptType:a.receipt_type,salesNotified:a.sales_notified,discoveredBy:a.discovered_by,kind:a.kind||"Additive",scopeItems:Array.isArray(a.scope_items)?a.scope_items:[],coBoqData:a.co_boq_data||null,salesOwner:a.sales_owner||"",awardedDate:a.awarded_date||null,subAccount:a.sub_account||null}));setAddenda(prev=>mlo(as,prev));idbE.push([KEYS.addenda,as]);}
     if(data.checklist?.length){const cs=data.checklist.map(c=>({...c,projectId:c.deal_id,dealId:c.deal_id,assignedTo:c.assigned_to,dueDate:c.due_date,riskNote:c.risk_note,sortOrder:c.sort_order,workDetail:c.work_detail||c.description||c.workDetail||""}));setChecklist(prev=>mlo(cs,prev));idbE.push([KEYS.checklist,cs]);}
     if(data.swatches?.length){const ss=data.swatches.map(s=>({...s,dealId:s.deal_id,refLink:s.ref_link}));setSwatches(prev=>mlo(ss,prev));idbE.push([KEYS.swatches,ss]);}
@@ -5656,7 +5644,6 @@ export default function App(){
     with_vat:r.withVat||false,
     from_mr_id:r.fromMrId||null,
     prf_line_id:r.prfLineId||null,
-    mb_line_key:r.mbLineKey||null,
     // Down payment prompt (20261128010000): only sent when the issuer gave a reason.
     ...(r.dpOverrideReason?{dp_override_reason:r.dpOverrideReason}:{}),
     urgency:r.urgency||"Normal",
@@ -5682,16 +5669,6 @@ export default function App(){
     urgency:r.urgency||"Normal", purpose:r.purpose||"", notes:r.notes||"",
     status:r.status||"Submitted", submitted_by:r.requestedBy||r.submittedBy||"",
     created_by:r.createdBy||r.requestedBy||r.submittedBy||"",
-    status_changed_at:r.statusChangedAt||null,
-  });};
-  const toSbBR = r=>{const uuidRe=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;const rawId=r.projectId||r.dealId||null;const dealId=rawId&&uuidRe.test(rawId)?rawId:null;return({
-    id:r.id, deal_id:dealId, purpose:r.purpose||"",
-    title:r.title||r.purpose||"",
-    amount:Number(r.amount)||0, urgency:r.urgency||"Normal",
-    date_needed:r.dateNeeded||null, status:r.status||"Pending",
-    approved_by:r.approvedBy||"", submitted_by:r.requestedBy||r.submittedBy||"",
-    category:r.category||"", notes:r.notes||"",
-    released_by:r.releasedBy||"", released_at:r.releasedAt||null,
     status_changed_at:r.statusChangedAt||null,
   });};
   const toSbAddendum = r=>({
@@ -5799,7 +5776,6 @@ export default function App(){
     job_orders:["Manager","ProjectMover"],
     purchase_requests:["Manager","Procurement","ProcurementManager","QS"], // orders: Procurement + QS (migrations 20261111100000, 20261130020000)
     material_requests:["Manager","Sales","Procurement","SalesOpsAdmin"],
-    budget_requests:["Manager","Sales","Procurement","SalesOpsAdmin"],
     subcon_work_orders:["Manager","Procurement"],
     addenda:["Manager","ProjectMover","Procurement","Design"],
     swatches:["Manager","Procurement","Design"],
@@ -6066,7 +6042,6 @@ export default function App(){
     await syncAll("purchase_requests",prs,toSbPR);
     await syncAll("subcon_work_orders",swos,swoToSb);
     await syncAll("material_requests",mreqs,toSbMR);
-    await syncAll("budget_requests",breqs,toSbBR);
     await syncAll("addenda",addenda,toSbAddendum);
     await syncAll("swatches",swatches,toSbSwatch);
     await syncAll("checklists",checklist,toSbChecklist);
@@ -6078,7 +6053,7 @@ export default function App(){
     // fill in budgets missing on the server — an upsert is refused for it outright.
     if(budgets&&roleCanInsert("project_budgets")){const canEdit=roleCan(role,"update","project_budgets");Object.entries(budgets).forEach(([dealId,b])=>{if(!isUUID(dealId)) return;(canEdit?sbUpsert("project_budgets",toSbBudget(dealId,b),"deal_id"):sbInsertIfMissing("project_budgets",toSbBudget(dealId,b))).catch(()=>{});});}
     setTimeout(()=>toastEmit("Done! All data pushed to Supabase. Refresh Safari to see it.","success",6000),1200);
-  },[hasValidUUIDs,deals,jos,exps,prs,mreqs,breqs,addenda,swatches,checklist,actLog,billings,budgets,cashPositions,infs]);
+  },[hasValidUUIDs,deals,jos,exps,prs,mreqs,addenda,swatches,checklist,actLog,billings,budgets,cashPositions,infs]);
   const upInventory =useCallback(fn=>setInventory(p=>{const n=fn(p);persist(KEYS.inventory,n);return n;}),[persist]);
   const upStocklog  =useCallback(fn=>setStocklog(p=>{const n=fn(p);persist(KEYS.stocklog,n);return n;}),[persist]);
   const upTools     =useCallback(fn=>setTools(p=>{const n=fn(p);persist(KEYS.tools,n);return n;}),[persist]);
@@ -6678,7 +6653,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       activity_log:["Manager","Sales","Finance","QS","Procurement","Operations","Design","ProjectMover"],
       job_orders:["Manager","Sales","Finance","QS","Procurement","Operations","Design","ProjectMover","Warehouse"],
       material_requests:["Manager","Sales","Finance","Procurement","Operations","Design","ProjectMover"],
-      budget_requests:["Manager","Sales","Finance","Procurement","Operations","Design","ProjectMover"],
       expenses:["Manager","Sales","Finance","Accounting","QS","Procurement","Operations","Design","ProjectMover"],
       subcon_work_orders:["Manager","Sales","Finance","Accounting","Procurement","Operations","Design","ProjectMover","QS"],
       inflows:["Manager"],
@@ -6809,7 +6783,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           deliveryDate:rec.delivery_date,deliveryNote:rec.delivery_note||"",drNo:rec.dr_no,
           createdBy:rec.created_by,poNumber:rec.po_number||"",poDate:rec.po_date||"",paymentTerms:rec.payment_terms||"",termsText:rec.terms_text||"",
           requestedBy:rec.requested_by||rec.created_by||"",approvedBy:rec.approved_by||"",
-          projectName:rec.project_name||"",fromMrId:rec.from_mr_id||null,prfLineId:rec.prf_line_id||null,mbLineKey:rec.mb_line_key||null,createdAt:rec.created_at||rec.createdAt,urgency:rec.urgency||"Normal",
+          projectName:rec.project_name||"",fromMrId:rec.from_mr_id||null,prfLineId:rec.prf_line_id||null,createdAt:rec.created_at||rec.createdAt,urgency:rec.urgency||"Normal",
           approvedAt:rec.approved_at||null,
           deliveryHistory:rec.delivery_history?parseDeliveryHistory(rec.delivery_history):undefined,
           acctStatus:rec.acct_status||"",acctNotes:rec.acct_notes||"",acctCheckedBy:rec.acct_checked_by||"",
@@ -6846,18 +6820,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           return ex?ms.map(m=>m.id===rec.id?{...m,...mapped}:m):[...ms,mapped];});
       }
       if(eventType==='DELETE') setMreqs(ms=>ms.filter(m=>m.id!==oldRow.id));
-    });
-
-    // Budget Requests — Finance approves, PM notified instantly
-    const breqSub = !wantsRT('budget_requests')?null:sbSubscribe('breqs-rt', 'budget_requests', payload=>{
-      const{eventType,new:rec,old:oldRow}=payload;
-      if(eventType==='INSERT'||eventType==='UPDATE'){
-        const mapped={...rec,dealId:rec.deal_id,dateNeeded:rec.date_needed,
-          approvedBy:rec.approved_by,submittedBy:rec.submitted_by};
-        setBreqs(bs=>{const ex=bs.find(b=>b.id===rec.id);
-          return ex?bs.map(b=>b.id===rec.id?{...b,...mapped}:b):[...bs,mapped];});
-      }
-      if(eventType==='DELETE') setBreqs(bs=>bs.filter(b=>b.id!==oldRow.id));
     });
 
     // Billing payments — payment logged, Finance dashboard updates immediately
@@ -7060,7 +7022,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       prSub?.unsubscribe?.();
       ceReqSub?.unsubscribe?.();
       mreqSub?.unsubscribe?.();
-      breqSub?.unsubscribe?.();
       paymentSub?.unsubscribe?.();
       expSub?.unsubscribe?.();
       swoSub?.unsubscribe?.();
@@ -7659,16 +7620,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(role!=="Manager"&&!isProcurementRole(role)&&!isOwner) return toastEmit("Only Managers, Procurement, or the submitter can delete material requests.","error");
     upMreqs(ms=>ms.filter(m=>m.id!==id));if(isSupabaseReady()) sbDelete('material_requests',id).catch(()=>{});
   };
-  const delBR        =(id)=>{
-    const br=breqs.find(b=>b.id===id);
-    if(br&&role!=="Manager"&&br.requestedBy!==session?.name) return toastEmit("Only Managers or the submitter can delete budget requests.","error");
-    upBreqs(bs=>bs.filter(b=>b.id!==id));if(isSupabaseReady()) sbDelete('budget_requests',id).catch(()=>{});
-  };
   const delPcard     =(id)=>{upPcards(ps=>{const n={...ps};delete n[id];return n;});if(isSupabaseReady()) sbDeleteWhere('project_cards','deal_id',id);};
   const delBudget    =(id)=>{upBudgets(bs=>{const n={...bs};delete n[id];return n;});if(isSupabaseReady()) sbDeleteWhere('project_budgets','deal_id',id);};
   const delChecklist =async(id)=>{if(!await guardWrite('delete','checklists','a checklist item')) return;upChecklist(cs=>cs.filter(c=>c.id!==id));if(isSupabaseReady()) sbDelete('checklists',id).catch(()=>{});};
   const upMreqs    =useCallback(fn=>setMreqs(p=>{const n=fn(p);persist(KEYS.mreqs,n);return n;}),[persist]);
-  const upBreqs    =useCallback(fn=>setBreqs(p=>{const n=fn(p);persist(KEYS.breqs,n);return n;}),[persist]);
   const addMR=(mr)=>{
     const rec={...mr,id:uid(),createdDate:today};
     upMreqs(ms=>[rec,...ms]);
@@ -7695,38 +7650,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           if(isSupabaseReady()) sbSyncOne("purchase_requests",draftPR,toSbPR);
         }
       }
-      return n;
-    }));
-  };
-  const addBR=(br)=>{
-    const rec={...br,id:uid(),createdDate:today};
-    upBreqs(bs=>[rec,...bs]);
-    if(isSupabaseReady()) sbSyncOne("budget_requests",rec,toSbBR);
-    const deal=deals.find(d=>d.id===br.projectId);
-    sendTelegramNotification("management",`💰 <b>Budget Request Submitted</b>\n${br.title||br.purpose||"?"}\nProject: ${deal?.client||br.projectId||"?"}${botSettings.hideValueInBots?"":"\nAmount: ₱"+Number(br.amount||0).toLocaleString("en-PH",{maximumFractionDigits:0})}\nCategory: ${br.category||"—"}\nBy: ${br.requestedBy||"?"}`);
-  };
-  const updateBR=(id,ch)=>{
-    if(ch.status==="Approved"){
-      const br=breqs.find(b=>b.id===id);
-      if(br){
-        const b=budgets[br.projectId];
-        const budgetCeiling=b?((Number(b.Materials)||0)+(Number(b.Labor)||0)+(Number(b.Overhead)||0)+(Number(b.Subcon)||0)):0;
-        if(budgetCeiling>0){
-          const totalApproved=breqs.filter(x=>x.id!==id&&x.projectId===br.projectId&&x.status==="Approved").reduce((s,x)=>s+Number(x.amount||0),0)+Number(br.amount||0);
-          if(totalApproved>budgetCeiling){
-            toastEmit&&toastEmit(`⚠️ Approved BRs (₱${totalApproved.toLocaleString("en-PH",{maximumFractionDigits:0})}) exceed project budget ceiling of ₱${budgetCeiling.toLocaleString("en-PH",{maximumFractionDigits:0})}.`,"warn");
-          }
-        }
-      }
-    }
-    if(ch.status==="Approved"){
-      const br=breqs.find(b=>b.id===id);
-      if(br?.projectId) logActivity(br.projectId,"BR Approved",`Budget Request approved: ${br.title||br.purpose||"?"} — ₱${Number(br.amount||0).toLocaleString("en-PH",{maximumFractionDigits:0})}`,session?.name);
-    }
-    upBreqs(bs=>bs.map(b=>{
-      if(b.id!==id) return b;
-      const n={...b,...ch};
-      if(isSupabaseReady()) sbSyncOne("budget_requests",n,toSbBR);
       return n;
     }));
   };
@@ -8557,16 +8480,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         list.push({type:'E-5',dealId:pr.dealId||pr.projectId,client:deal?.client||'?',label:`PO overdue: ${pr.item||'Item'} (due ${pr.deliveryDate})`,severity:'high'});
       }
     });
-    // E-6: Budget requests pending >3 days
-    breqs.forEach(br=>{
-      if(br.status==='Pending' && br.createdAt){
-        const created = new Date(br.createdAt); const diff = Math.floor((new Date()-created)/(1000*60*60*24));
-        if(diff>3){
-          const deal = wonMap.get(br.dealId);
-          list.push({type:'E-6',dealId:br.dealId,client:deal?.client||br.title||'?',label:`Budget request pending ${diff}d: ${br.title||'Request'}`,severity:'low'});
-        }
-      }
-    });
     // E-7: Won projects with no billing milestones — only flag from Fabrication stage onwards
     // Kickoff & Briefing are too early to require milestones
     const BILLING_REQUIRED_STAGES=["08 · Fabrication","09 · Site & Billing","10 · Installation","11 · Punchlist","12 · Close-Out"];
@@ -8574,7 +8487,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       if(!billedDealIds.has(d.id)&&BILLING_REQUIRED_STAGES.includes(d.stage)) list.push({type:'E-7',dealId:d.id,client:d.client,label:`No billing milestone set for active project`,severity:'medium'});
     });
     return list;
-  },[billings,addenda,wonDeals,projs,drfs,prs,breqs,deals,today]);
+  },[billings,addenda,wonDeals,projs,drfs,prs,deals,today]);
   // Billing milestones are the source of truth for "collected" once a deal has a schedule —
   // deal.amountPaid can drift (legacy imports, manual edits) with nothing to catch it, which is
   // exactly how Sales Pipeline and Billing ended up showing different numbers for the same deal.
@@ -8653,7 +8566,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const activeJOCnt    =useMemo(()=>jos.filter(j=>j.status==="Active").length,[jos]);
   const pendingPRCnt   =useMemo(()=>prs.filter(p=>p.status==="Pending Approval").length,[prs]);
   const overdueInvMs   =useMemo(()=>billings.filter(m=>isBillingOverdue(m,today)).length,[billings]);
-  const breqPendingCnt =useMemo(()=>breqs.filter(b=>b.status==="Pending").length,[breqs]);
   const openPOCnt      =useMemo(()=>prs.filter(p=>["Pending Approval","Approved","PO Issued"].includes(p.status)).length,[prs]);
   const toBuyCnt       =useMemo(()=>swatches.filter(s=>s.status==="To Buy").length,[swatches]);
   const overdueProjectCnt=useMemo(()=>wonDeals.filter(d=>pcards[d.id]?.targetEndDate&&pcards[d.id].targetEndDate<today&&!DEPT_ORDER.every(dept=>pcards[d.id]?.departments?.[dept]?.done)).length,[wonDeals,pcards]);
@@ -9331,7 +9243,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       upBillings(bs=>bs.filter(b=>b.dealId!==id));
       upPrs(ps=>ps.filter(p=>(p.dealId||p.projectId)!==id));
       upMreqs(ms=>ms.filter(m=>m.dealId!==id));
-      upBreqs(bs=>bs.filter(b=>b.dealId!==id));
       upAddenda(as=>as.filter(a=>a.dealId!==id));
       upDrfs(ds=>ds.filter(d=>d.dealId!==id));
       upChecklist(cs=>cs.filter(c=>(c.projectId||c.dealId)!==id));
@@ -9345,7 +9256,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         // Cascade deletes (DB has ON DELETE CASCADE but clean up explicitly too)
         dealMsIds.forEach(msId=>sbDeleteWhere('billing_payments','milestone_id',msId));
         const tables=['projects','billing_milestones','job_orders','purchase_requests',
-          'material_requests','budget_requests','addenda','design_requests',
+          'material_requests','addenda','design_requests',
           'checklists','project_cards','project_budgets','swatches'];
         tables.forEach(t=>sbDeleteWhere(t,'deal_id',id));
         sbDeleteWhere('expenses','deal_id',id);
@@ -10781,7 +10692,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Work",        items:[{id:"pipeline",l:"Pipeline"},{id:"boq",l:"BOQ"},{id:"clients",l:"Clients"},{id:"sales-reports",l:"Sales Reports"},{id:"ceqs",l:"CE/QS Queue"},
                                    {id:"projects",l:"Projects"},{id:"progress",l:"Progress"},{id:"subconcert",l:"Subcon Billing"},
                                    {id:"designboard",l:"Design Board"},{id:"drf",l:"Design Requests"},
-                                   {id:"materialreq",l:"PRF"},{id:"materialbudget",l:"Material Budget"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Warehouse"},{id:"masters",l:"Suppliers"}]},
+                                   {id:"materialreq",l:"PRF"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Warehouse"},{id:"masters",l:"Suppliers"}]},
       {group:"Money",       items:[{id:"executive",l:"Overview"},...[["exectxns","txns","Transactions"],["execpl","pl","P&L"],["execloans","loans","Loans"]].filter(([,t])=>!HIDDEN_FIN_TABS.has(t)).map(([id,,l])=>({id,l})),{id:"monboard",l:"Monitoring Board"},...(OWNER_USERS.includes(session?.username)?[{id:"projectmargins",l:"Project Margins"}]:[]),{id:"costanalysis",l:"Budget & Costs"},{id:"finance-reports",l:"Reports"},
                                    {id:"billing",l:"Billing"},{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},
                                    {id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),
@@ -10802,7 +10713,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Operations",  items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"},{id:"subconcert",l:"Subcon Billing"}]},
       {group:"Design",      items:[{id:"drf",l:"Design Requests"}]},
       {group:"Procurement", items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
-      {group:"QS / Cost",   items:[{id:"ceqs",l:"CE/QS Queue"},{id:"costanalysis",l:"Cost Analysis"},{id:"materialbudget",l:"Material Budget"}]},
+      {group:"QS / Cost",   items:[{id:"ceqs",l:"CE/QS Queue"},{id:"costanalysis",l:"Cost Analysis"}]},
       {group:"Admin",       items:[{id:"audit",l:"Audit"},{id:"botsettings",l:"Bot Settings"},{id:"activity",l:"Team Activity"}]},
     ],
     Audit:[
@@ -10822,13 +10733,13 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     ],
     Procurement:[
       {group:"Overview",   items:[{id:"home",l:"Overview"}]},
-      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"materialbudget",l:"Material Budget"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"Projects",   items:[{id:"projects",l:"Projects"},{id:"clients",l:"Clients"}]},
     ],
     QS:[
       {group:"Overview", items:[{id:"home",l:"Dashboard"}]},
       {group:"Sales",    items:[{id:"pipeline",l:"Sales Pipeline"},{id:"boq",l:"BOQ"}]},
-      {group:"Cost Control", items:[{id:"materialbudget",l:"Material Budget"},{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Order Materials"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Warehouse Stock"}]},
+      {group:"Cost Control", items:[{id:"costanalysis",l:"Budget & Costs"},{id:"projectmargins",l:"Project Margins"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Order Materials"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"Subcon Work Orders"},{id:"deliveries",l:"Warehouse Stock"}]},
       {group:"Operations", items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"}]},
     ],
     Operations:[
@@ -10836,7 +10747,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Sales",     items:[{id:"pipeline",l:"Sales Pipeline"}]},
       {group:"On-Site",   items:[{id:"projects",l:"Project Cards"},{id:"progress",l:"Progress"}]},
       {group:"Design",    items:[{id:"drf",l:"Design Requests"}]},
-      {group:"Requests",  items:[{id:"materialbudget",l:"Material Budget"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"subconcert",l:"Subcon Billing"}]},
+      {group:"Requests",  items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"subconcert",l:"Subcon Billing"}]},
     ],
     Design:[
       {group:"Overview",    items:[{id:"home",l:"Projects"},{id:"designboard",l:"Design Board"},{id:"myfolder",l:"My Projects"}]},
@@ -10849,14 +10760,14 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Overview", items:[{id:"home",l:"My Projects"},{id:"calendar",l:"Calendar"}]},
       // PM Updates / Scope Changes were replaced by Progress (30/60/90/100), 2026-11-07.
       {group:"Updates",  items:[{id:"progress",l:"Progress"}]},
-      {group:"Work",     items:[{id:"projects",l:"Project Cards"},{id:"materialbudget",l:"Material Budget"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"subconcert",l:"Subcon Billing"}]},
+      {group:"Work",     items:[{id:"projects",l:"Project Cards"},{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"subconcert",l:"Subcon Billing"}]},
     ],
     // Coordinators post updates and request materials on the projects they are
     // assigned to (project_cards.coordinator) — nothing else. The database scopes
     // what they can read and write (migration 20261027150000_coordinator_role.sql).
     Coordinator:[
       {group:"Overview", items:[{id:"home",l:"My Projects"}]},
-      {group:"Work",     items:[{id:"projects",l:"Project Cards"},{id:"progress",l:"Progress"},{id:"materialbudget",l:"Material Budget"},{id:"materialreq",l:"Purchase Requests (PRF)"}]},
+      {group:"Work",     items:[{id:"projects",l:"Project Cards"},{id:"progress",l:"Progress"},{id:"materialreq",l:"Purchase Requests (PRF)"}]},
     ],
     Warehouse:[
       // Home is the Warehouse page (src/views/WarehouseHub.jsx, 2026-12-02): Incoming,
@@ -10881,7 +10792,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     // difference is authority (they approve POs), not navigation.
     ProcurementManager:[
       {group:"Overview",   items:[{id:"home",l:"Overview"}]},
-      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"materialbudget",l:"Material Budget"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"Projects",   items:[{id:"projects",l:"Projects"},{id:"clients",l:"Clients"}]},
     ],
   };
@@ -11090,7 +11001,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       home:"Home",pipeline:"Pipeline",projects:"Projects",finance:"Finance",executive:"Executive",expmon:"Expenses",payrun:"Pay Run",bir2307:"2307",monboard:"Board",subconmon:"Subcons",
       billing:"Billing",checklist:"Checklist",joborders:"JOs",
       costanalysis:"Costs",accounting:"Daily Payables",procurement:"Orders",
-      clients:"Clients",materialreq:"PRF",budgetreq:"Budget",
+      clients:"Clients",materialreq:"PRF",
       swatchboard:"Swatches",drf:"Design",deliveries:"Delivery",
       stockmove:"Stock",reports:"Reports",suppliers:"Suppliers",
       subcontractors:"Subcon",calendar:"Calendar",inventory:"Inventory",
@@ -11100,13 +11011,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     // Notification badge counts per tab
     const openBlockersAll=(blockers||[]).filter(b=>b.status==="Open").length;
     const pendingMRs=(mreqs||[]).filter(m=>m.status==="Submitted"||m.status==="Reviewed").length;
-    const pendingBRs=(breqs||[]).filter(b=>b.status==="Submitted"||b.status==="Under Review").length;
     const pendingDRFs=(drfs||[]).filter(d=>d.status==="New"||d.status==="In Progress").length;
     const BADGE_MAP={
       projects:openBlockersAll||0,
       materialreq:pendingMRs||0,
-      budgetreq:pendingBRs||0,
-      requests:(pendingMRs||0)+(pendingBRs||0),
+      requests:pendingMRs||0,
       drf:pendingDRFs||0,
     };
     const BadgeDot=({count})=>count>0?(
@@ -12261,15 +12170,13 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         const pendingPRs=prs.filter(p=>["Pending Approval","Approved","PO Issued"].includes(p.status));
         const needsApproval=prs.filter(p=>p.status==="Pending Approval");
         const pendingMRs=mreqs.filter(m=>m.status==="Submitted"||m.status==="Approved");
-        const pendingBRs=breqs.filter(b=>b.status==="Pending"||b.status==="Approved");
         const deliveredToday=prs.filter(p=>p.deliveryDate===today&&p.status==="Delivered");
         return(
           <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(5,1fr)",gap:12,marginBottom:24}}>
             {[
               {l:"Open Purchase Orders",      v:pendingPRs.length,     c:"#06b6d4", icon:"📦", click:()=>setPage("procurement")},
               {l:"Awaiting Mgr Approval",     v:needsApproval.length,  c:needsApproval.length>0?"#ef4444":"#94a3b8", icon:"⏳", click:()=>setPage("procurement")},
-              ...(pageOn("requests")?[{l:"Material Requests",         v:pendingMRs.length,     c:"#f97316", icon:"🔧", click:()=>setPage("requests")},
-              {l:"Budget Requests",           v:pendingBRs.length,     c:"#8b5cf6", icon:"💳", click:()=>setPage("requests")}]:[]),
+              ...(pageOn("requests")?[{l:"Material Requests",         v:pendingMRs.length,     c:"#f97316", icon:"🔧", click:()=>setPage("requests")}]:[]),
               {l:"Arriving Today",            v:deliveredToday.length, c:"#059669", icon:"🚚", click:()=>setPage("procurement")},
             ].map(({l,v,c,icon,click})=>(
               <div key={l} onClick={click} style={{background:"#fff",borderRadius:12,padding:"16px",border:`1.5px solid ${c}33`,textAlign:"center",cursor:click?"pointer":"default"}}>
@@ -12580,16 +12487,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               })}
             </div>
 
-            {/* Pending requests — kept as a slim reachable strip (MRs/BRs) */}
-            {(mreqs.filter(m=>m.status==="Submitted").length>0||breqs.filter(b=>b.status==="Pending").length>0)&&(
-              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            {/* Pending material requests — slim reachable strip */}
+            {mreqs.filter(m=>m.status==="Submitted").length>0&&(
+              <div style={{display:"grid",gridTemplateColumns:"1fr",gap:10}}>
                 <div onClick={pageOn("requests")?()=>setPage("requests"):undefined} style={{background:"#fff",borderRadius:10,padding:"12px 14px",border:"1.5px solid #f9731622",cursor:"pointer",display:"flex",alignItems:"center",gap:10}}>
                   <span style={{fontSize:"1.2rem"}}>🔧</span>
                   <div><div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.2rem",color:"#f97316"}}>{mreqs.filter(m=>m.status==="Submitted").length}</div><div style={{fontSize:".62rem",textTransform:"uppercase",letterSpacing:"1px",color:"#94a3b8"}}>Pending Material Requests</div></div>
-                </div>
-                <div onClick={pageOn("requests")?()=>setPage("requests"):undefined} style={{background:"#fff",borderRadius:10,padding:"12px 14px",border:"1.5px solid #8b5cf622",cursor:"pointer",display:"flex",alignItems:"center",gap:10}}>
-                  <span style={{fontSize:"1.2rem"}}>💳</span>
-                  <div><div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.2rem",color:"#8b5cf6"}}>{breqs.filter(b=>b.status==="Pending").length}</div><div style={{fontSize:".62rem",textTransform:"uppercase",letterSpacing:"1px",color:"#94a3b8"}}>Pending Budget Requests</div></div>
                 </div>
               </div>
             )}
@@ -13774,13 +13677,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       <PrfView session={session} role={role} deals={deals} pcards={pcards} prs={prs}
         sendTelegramNotification={sendTelegramNotification} isMobile={isMobile}
         initialDeal={jumpDeal} clearJump={()=>setJumpDeal(null)}/>
-    </Wrap>
-  );
-  // ── MATERIAL BUDGET — QS breaks the BOQ into materials, PM confirms, QS locks;
-  // Procurement orders from the locked revision (migration 20261122040000).
-  if(page==="materialbudget") return(
-    <Wrap>
-      <MaterialBudget session={session} role={role} deals={deals} pcards={pcards} isMobile={isMobile}/>
     </Wrap>
   );
   // ── SUBCON BILLING — PM / Operations certify work done (no cert, no payment).
@@ -17258,8 +17154,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(page==="subconwo") return(<Wrap><SubconWOView jos={jos} woDraft={woDraft} clearWoDraft={()=>setWoDraft(null)} deals={deals} onWaiveDp={waiveDp} onCreditTerms={setClientCreditTerms} swos={swos} addSWO={addSWO} addSWOBatch={addSWOBatch} updateSWO={updateSWO} deleteSWO={deleteSWO} wonDeals={wonDeals} subcons={subcons} session={session} role={role} toastEmit={toastEmit} sendTelegramNotification={sendTelegramNotification} chartOfAccounts={chartOfAccounts}/></Wrap>);
     if(page==="budget") return(<Wrap><BudgetView wonDeals={wonDeals} budgets={budgets} saveBudget={saveBudget} prs={prs} exps={exps} role={role}/></Wrap>);
     if(page==="costing") return(<Wrap><CostingStudy wonDeals={wonDeals} budgets={budgets} prs={prs} exps={exps} projs={projs} role={role}/></Wrap>);
-    if(page==="budgetreq") return(<Wrap><BudgetRequestView sendTelegramNotification={sendTelegramNotification} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR} wonDeals={wonDeals} session={session} role={role} toastEmit={toastEmit}/></Wrap>);
-    if(page==="requests") return(<Wrap><RequestsView sendTelegramNotification={sendTelegramNotification} mreqs={mreqs} addMR={addMR} updateMR={updateMR} prs={prs} addPR={addPR} wonDeals={wonDeals} session={session} role={role} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR} toastEmit={toastEmit} suppliers={suppliers}/></Wrap>);
     if(page==="suppliers") return(<Wrap><SupplierMasterView suppliers={suppliers} addSupplier={addSupplier} updateSupplier={updateSupplier} deleteSupplier={deleteSupplier} session={session} role={role}/></Wrap>);
     if(page==="subcontractors") return(<Wrap><SubconMasterView subcons={subcons} addSubcon={addSubcon} updateSubcon={updateSubcon} deleteSubcon={deleteSubcon} session={session} role={role}/></Wrap>);
     if(page==="ceqs") return(<Wrap><CEQSView ceReqs={ceReqs} addCEReq={addCEReq} updateCEReq={updateCEReq} session={session} role={role} toastEmit={toastEmit} deals={deals}/></Wrap>);
@@ -17429,8 +17323,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             {/* KPI tiles */}
             <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr 1fr":"repeat(5,1fr)",gap:12,marginBottom:20}}>
               {[
-                ...(pageOn("requests")?[{l:"Pending Material Requests",v:mreqs.filter(m=>m.status==="Submitted").length,c:"#f59e0b",action:()=>setPage("requests")},
-                {l:"Pending Budget Requests",  v:breqs.filter(b=>b.status==="Submitted").length,c:"#ef4444",action:()=>setPage("requests")}]:[]),
+                ...(pageOn("requests")?[{l:"Pending Material Requests",v:mreqs.filter(m=>m.status==="Submitted").length,c:"#f59e0b",action:()=>setPage("requests")}]:[]),
                 {l:"Active POs",              v:prs.filter(p=>p.status==="PO Issued").length,   c:"#3b82f6",action:()=>setPage("procurement")},
                 ...(pageOn("inventory")?[{l:"Low Stock — Need PR",     v:needsPR.length,c:needsPR.length>0?"#f97316":"#94a3b8",action:()=>setPage("inventory")}]:[]),
                 ...(pageOn("inventory")?[{l:"Inventory Value",         v:"₱"+Math.round(invVal).toLocaleString("en-PH"),c:"#059669",action:()=>setPage("inventory")}]:[]),
@@ -17470,11 +17363,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     );
     if(page==="home") return(
       <Wrap>
-        {/* Finance: pending MR/BR approvals banner */}
+        {/* Finance: pending MR approvals banner */}
         {(()=>{
           const pendingMR=mreqs.filter(m=>m.status==="Submitted"||m.status==="Reviewed");
-          const pendingBR=breqs.filter(b=>b.status==="Submitted"||b.status==="Under Review");
-          const total=pendingMR.length+pendingBR.length;
+          const total=pendingMR.length;
           if(!total) return null;
           return(
             <div style={{background:"#fff",border:"1.5px solid #fde68a",borderRadius:12,padding:"14px 18px",marginBottom:16,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:10}}>
@@ -17482,7 +17374,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 <div style={{fontWeight:700,color:"#92400e",fontSize:".9rem"}}>⏳ {total} Pending Approval{total!==1?"s":""}</div>
                 <div style={{fontSize:".75rem",color:"#b45309",marginTop:2}}>
                   {pendingMR.length>0&&<span style={{marginRight:10}}>📋 {pendingMR.length} Material Request{pendingMR.length!==1?"s":""}</span>}
-                  {pendingBR.length>0&&<span>💳 {pendingBR.length} Budget Request{pendingBR.length!==1?"s":""}</span>}
                 </div>
               </div>
               {pageOn("requests")&&<button onClick={()=>setPage("requests")} style={{background:"#f59e0b",border:"none",borderRadius:8,padding:"7px 16px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:"#fff",cursor:"pointer",whiteSpace:"nowrap"}}>Review Now →</button>}
@@ -17608,8 +17499,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(page==="orderboard") return(<Wrap>{orderBoardPage()}</Wrap>);
     if(page==="subconwo") return(<Wrap><SubconWOView jos={jos} woDraft={woDraft} clearWoDraft={()=>setWoDraft(null)} deals={deals} onWaiveDp={waiveDp} onCreditTerms={setClientCreditTerms} swos={swos} addSWO={addSWO} addSWOBatch={addSWOBatch} updateSWO={updateSWO} deleteSWO={deleteSWO} wonDeals={wonDeals} subcons={subcons} session={session} role={role} toastEmit={toastEmit} sendTelegramNotification={sendTelegramNotification} chartOfAccounts={chartOfAccounts}/></Wrap>);
     if(page==="swatchboard") return(<Wrap><ProcurementView swatches={swatches} projList={projList} clientName={clientName} openAddSwatch={openAddSwatch} openEditSwatch={openEditSwatch} delSwatch={id=>upSwatches(ss=>ss.filter(s=>s.id!==id))} swQ={swQ} Wrap={Wrap} addMR={addMR} wonDeals={wonDeals} session={session}/></Wrap>);
-    if(page==="budgetreq") return(<Wrap><BudgetRequestView sendTelegramNotification={sendTelegramNotification} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR} wonDeals={wonDeals} session={session} role={role} toastEmit={toastEmit}/></Wrap>);
-    if(page==="requests") return(<Wrap><RequestsView sendTelegramNotification={sendTelegramNotification} mreqs={mreqs} addMR={addMR} updateMR={updateMR} prs={prs} addPR={addPR} wonDeals={wonDeals} session={session} role={role} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR} toastEmit={toastEmit} suppliers={suppliers}/></Wrap>);
     if(page==="masters") return(<Wrap><MasterListsView suppliers={suppliers} addSupplier={addSupplier} updateSupplier={updateSupplier} deleteSupplier={deleteSupplier} subcons={subcons} addSubcon={addSubcon} updateSubcon={updateSubcon} deleteSubcon={deleteSubcon} session={session} role={role} isMobile={isMobile}/></Wrap>);
     if(page==="expenses") return(
       <Wrap>
@@ -18114,8 +18003,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(page==="orderboard") return(<Wrap>{orderBoardPage()}</Wrap>);
     if(page==="subconwo") return(<Wrap><SubconWOView jos={jos} woDraft={woDraft} clearWoDraft={()=>setWoDraft(null)} deals={deals} onWaiveDp={waiveDp} onCreditTerms={setClientCreditTerms} swos={swos} addSWO={addSWO} addSWOBatch={addSWOBatch} updateSWO={updateSWO} deleteSWO={deleteSWO} wonDeals={wonDeals} subcons={subcons} session={session} role={role} toastEmit={toastEmit} sendTelegramNotification={sendTelegramNotification} chartOfAccounts={chartOfAccounts}/></Wrap>);
     if(page==="budget") return(<Wrap><BudgetView wonDeals={wonDeals} budgets={budgets} saveBudget={saveBudget} prs={prs} exps={exps} role={role}/></Wrap>);
-    if(page==="budgetreq") return(<Wrap><BudgetRequestView sendTelegramNotification={sendTelegramNotification} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR} wonDeals={wonDeals} session={session} role={role} toastEmit={toastEmit}/></Wrap>);
-    if(page==="requests") return(<Wrap><RequestsView sendTelegramNotification={sendTelegramNotification} mreqs={mreqs} addMR={addMR} updateMR={updateMR} prs={prs} addPR={addPR} wonDeals={wonDeals} session={session} role={role} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR} toastEmit={toastEmit} suppliers={suppliers}/></Wrap>);
     if(page==="calendar") return(<ConstructionCalendar wonDeals={wonDeals} completedDeals={completedDeals} deals={deals} pcards={pcards} jos={jos} prs={prs} billings={billings} drfs={drfs} ceReqs={ceReqs} setPage={setPage} setJumpDeal={setJumpDeal} today={today} Wrap={Wrap} checklists={checklist} session={session} addOpsEvent={data=>{const rec={...data,id:uid(),dept:"Operations",createdDate:today,createdBy:session?.name||role};upChecklist(cs=>[...cs,rec]);if(isSupabaseReady())sbInsert('checklists',toSbChecklist(rec)).catch(err=>{console.error("Calendar item sync:",err);toastEmit&&toastEmit("Calendar item saved locally only — tap 🔄 sync to push it to the server.","warning",8000);});const proj=wonDeals.find(d=>d.id===rec.projectId);const msg=`📅 <b>Calendar Item Added</b>\n<b>${rec.type||"Event"}</b>: ${rec.title||""}\nDate: ${rec.dueDate||"—"}${proj?`\nProject: ${proj.client}${proj.ceNo?" ("+proj.ceNo+")":""}`:""}\nBy: ${rec.createdBy||"—"}`;const _t=(rec.type||"").toLowerCase();if(["installation","backjob","turnover","site visit","repair"].some(t=>_t.includes(t))){sendTelegramNotification("ops",msg);sendTelegramNotification("sales",msg);}else if(_t.includes("drf")||_t.includes("design")){sendTelegramNotification("design",msg);}else if(_t.includes("billing")){sendTelegramNotification("finance",msg);}else{sendTelegramNotification("ops",msg);}}} updateOpsEvent={(id,ch)=>{upChecklist(cs=>cs.map(c=>c.id===id?{...c,...ch}:c));if(isSupabaseReady())sbUpdate('checklists',id,toSbChecklist({...checklist.find(c=>c.id===id),...ch})).catch(()=>{});}} deleteOpsEvent={delOpsEvent}/>);
   }
 
@@ -18314,7 +18201,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         session={session} role={role} budgets={budgets}
         blockers={blockers} addBlocker={addBlocker} resolveBlocker={resolveBlocker}
         logActivity={logActivity} actLog={actLog}
-        addenda={addenda} billings={billings} mreqs={mreqs} breqs={breqs}
+        addenda={addenda} billings={billings} mreqs={mreqs}
         prs={prs} exps={exps}
         isMobile={isMobile} createCard={createProjectCard}
         swos={swos}
@@ -18960,11 +18847,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     <Wrap>
       <DataManagement
         deals={deals} exps={exps} inflows={infs} jos={jos} prs={prs}
-        mreqs={mreqs} breqs={breqs} addenda={addenda} billings={billings}
+        mreqs={mreqs} addenda={addenda} billings={billings}
         pcards={pcards} checklist={checklist} cashPositions={cashPositions}
         actLog={actLog} budgets={budgets} payables={payables} vouchers={vouchers}
         upDeals={upDeals} upExps={upExps} upInflows={upInflows} upJos={upJos}
-        upPrs={upPrs} upMreqs={upMreqs} upBreqs={upBreqs} upAddenda={upAddenda}
+        upPrs={upPrs} upMreqs={upMreqs} upAddenda={upAddenda}
         upBillings={upBillings} upPcards={upPcards} upChecklist={upChecklist}
         upCashPos={upCashPos} setActLog={setActLog} upBudgets={upBudgets}
         upPayables={upPayables} upVouchers={upVouchers}
@@ -19557,15 +19444,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     </Wrap>
   );
 
-
-  // ── BUDGET REQUESTS ───────────────────────────────────────────────────────
-  if(page==="budgetreq") return(
-    <Wrap>
-      <BudgetRequestView
-        breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={delBR}
-        wonDeals={wonDeals} session={session} role={role}/>
-    </Wrap>
-  );
 
   // ── SWATCHBOARD (Design + Cost Control + Procurement) ────────────────────
   if(page==="swatchboard") return(
@@ -24816,7 +24694,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     // Purchasing → "+ PO" sends only the supplier: keep the blank line openNewPO made.
     if(!(poDraft.lines||[]).length){clearPoDraft&&clearPoDraft();return;}
     setPoItems(poDraft.lines.map(l=>({...emptyPoItem(),projectId:l.dealId||"",projectName:(()=>{const d=activeDeals.find(x=>x.id===l.dealId)||(allDeals||[]).find(x=>x.id===l.dealId);return d?projDisplayName(d):"";})(),itemName:l.itemName,category:l.category||"Materials",budgetCategory:"Materials",
-      qty:Number(l.qty)||1,unit:l.unit||"pcs",estUnitCost:Number(l.estUnitCost)||0,_prfId:l.prfId,_prfLineId:l.lineId,_prfNo:l.prfNo,_mbLineKey:l.mbLineKey||null})));
+      qty:Number(l.qty)||1,unit:l.unit||"pcs",estUnitCost:Number(l.estUnitCost)||0,_prfId:l.prfId,_prfLineId:l.lineId,_prfNo:l.prfNo})));
     prfDraftRef.current=true;
     clearPoDraft&&clearPoDraft();
   },[poDraft]);
@@ -24838,7 +24716,6 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
       _id:Math.random().toString(36).slice(2),
       _existingId:pr.id,
       _prfLineId:pr.prfLineId||null,
-      _mbLineKey:pr.mbLineKey||null,
       createdAt:pr.createdAt||null,
       projectId:pr.projectId||"",
       projectName:pr.projectName||"",
@@ -24974,7 +24851,6 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
         accountCode:poAccountCode,paymentTerms:poTerms,termsText:poTermsText,
         projectId:item.projectId,projectName:(deal?projDisplayName(deal):"")||item.projectName||"",
         prfLineId:item._prfLineId||null,
-        mbLineKey:item._mbLineKey||item.mbLineKey||null,
         supplier:poSupplier,poNumber:poNo,poDate:poDate,
         status:effStatus,deliveryDate:poExpectedDelivery||"",
         ...(poDpReason?{dpOverrideReason:poDpReason}:{})};
@@ -26025,301 +25901,6 @@ function CostingStudy({wonDeals,budgets,prs,exps,projs,role}){
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-// ─── BUDGET REQUEST VIEW ──────────────────────────────────────────────────────
-function BudgetRequestView({sendTelegramNotification,breqs,addBR,updateBR,deleteBR,wonDeals,session,role,toastEmit}){
-  const[showForm,setShowForm]=useState(false);
-  const[form,setForm]=useState({projectId:"",purpose:"Installation",amount:"",urgency:"Normal",description:"",requestedBy:session?.name||"",dateNeeded:"",notes:""});
-  const f=(k,v)=>setForm(p=>({...p,[k]:v}));
-  const n=v=>Number(String(v).replace(/,/g,""))||0;
-  const fmt=v=>"₱"+n(v).toLocaleString("en-PH",{minimumFractionDigits:0});
-  const STATUS_CLR={"Submitted":"#f59e0b","Under Review":"#3b82f6","Approved":"#10b981","Released":"#059669","Rejected":"#ef4444"};
-  const canApprove=role==="Cost Control"||role==="Manager";
-
-  const submit=()=>{
-    if(!form.amount||!form.projectId||!form.purpose) return;
-    if(!(n(form.amount)>0)){toastEmit&&toastEmit("Amount must be a positive number.","error");return;}
-    addBR({...form,status:"Submitted"});
-    setForm({projectId:"",purpose:"Installation",amount:"",urgency:"Normal",description:"",requestedBy:session?.name||"",dateNeeded:"",notes:""});
-    setShowForm(false);
-  };
-
-  const printBR = (br) => {
-    const deal = wonDeals.find(d=>d.id===br.projectId);
-    const projName = deal?.contact||deal?.client||"—";
-    const fmtP = v=>"₱"+Number(String(v).replace(/,/g,"")).toLocaleString("en-PH",{minimumFractionDigits:2});
-    const printDate = new Date().toLocaleDateString("en-PH",{year:"numeric",month:"long",day:"numeric"});
-    const win = window.open("","_blank","width=860,height=980");
-    if(!win){alert("Please allow pop-ups.");return;}
-    win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-<title>Budget Request — ${projName}</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0;}
-  body{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;color:#1a1a1a;background:#fff;line-height:1.5;}
-  .page{max-width:760px;margin:0 auto;padding:36px 48px;}
-  .letterhead{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:14px;border-bottom:3px solid #f97316;margin-bottom:20px;}
-  .co-name{font-weight:900;font-size:13px;color:#1a1a1a;letter-spacing:.3px;}
-  .co-info{font-size:10px;color:#666;line-height:1.7;margin-top:3px;}
-  .doc-title{font-size:20px;font-weight:900;color:#f97316;letter-spacing:.5px;margin-bottom:3px;}
-  .doc-no{font-size:11px;color:#666;}
-  .section{margin-bottom:18px;}
-  .section-title{font-size:9.5px;font-weight:900;text-transform:uppercase;letter-spacing:1px;color:#f97316;border-bottom:1.5px solid #f97316;padding-bottom:3px;margin-bottom:10px;}
-  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;}
-  .info-row{font-size:11px;display:flex;gap:6px;}
-  .info-label{font-weight:700;color:#555;min-width:100px;flex-shrink:0;}
-  .info-val{color:#1a1a1a;}
-  .amount-box{background:#f0fdf4;border:2px solid #6ee7b7;border-radius:8px;padding:14px 20px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;}
-  .amount-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#059669;}
-  .amount-value{font-size:24px;font-weight:900;color:#059669;letter-spacing:.5px;}
-  .desc-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 14px;font-size:11px;color:#1a1a1a;margin-bottom:18px;white-space:pre-wrap;}
-  .desc-label{font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;}
-  .urgency-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;}
-  .urgency-Urgent{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;}
-  .urgency-High{background:#fffbeb;color:#d97706;border:1px solid #fde68a;}
-  .urgency-Normal{background:#f0fdf4;color:#059669;border:1px solid #6ee7b7;}
-  .sig-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:32px;}
-  .sig-box{border-top:1.5px solid #1a1a1a;padding-top:8px;}
-  .sig-role{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#666;margin-bottom:4px;}
-  .sig-name{font-size:11.5px;font-weight:700;color:#1a1a1a;min-height:18px;}
-  .sig-date{font-size:10px;color:#666;margin-top:2px;min-height:14px;}
-  .sig-line{height:28px;border-bottom:1px solid #ccc;margin-bottom:4px;}
-  .no-print{margin-top:24px;text-align:center;}
-  @media print{.no-print{display:none;}}
-</style></head><body><div class="page">
-
-  <div class="letterhead">
-    <div style="display:flex;align-items:center;gap:12px">${docLogo(44)}<div>
-      <div class="co-name">GMD Productions Inc.</div>
-      <div class="co-info">Interior Design &amp; Fabrication<br>Marikina City, Metro Manila<br>gmdproductionsinc@gmail.com</div>
-    </div></div>
-    <div style="text-align:right">
-      <div class="doc-title">BUDGET REQUEST</div>
-      <div class="doc-no">Date: ${printDate}</div>
-      <div class="doc-no">Status: <strong>${br.status||"Submitted"}</strong></div>
-    </div>
-  </div>
-
-  <div class="amount-box">
-    <div>
-      <div class="amount-label">Amount Requested</div>
-      <div style="font-size:11px;color:#059669;margin-top:2px;">${br.purpose||"—"}</div>
-    </div>
-    <div class="amount-value">${fmtP(br.amount||0)}</div>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Project Information</div>
-    <div class="info-grid">
-      <div class="info-row"><span class="info-label">Project:</span><span class="info-val">${projName}</span></div>
-      <div class="info-row"><span class="info-label">CE No.:</span><span class="info-val">${deal?.ceNo||"—"}</span></div>
-      <div class="info-row"><span class="info-label">Location:</span><span class="info-val">${deal?.location||"—"}</span></div>
-      <div class="info-row"><span class="info-label">Date Submitted:</span><span class="info-val">${br.createdDate||"—"}</span></div>
-      <div class="info-row"><span class="info-label">Date Needed By:</span><span class="info-val">${br.dateNeeded||"—"}</span></div>
-      <div class="info-row"><span class="info-label">Urgency:</span><span class="info-val"><span class="urgency-badge urgency-${br.urgency||"Normal"}">${br.urgency||"Normal"}</span></span></div>
-    </div>
-  </div>
-
-  ${br.description?`
-  <div class="section">
-    <div class="section-title">Description / Justification</div>
-    <div class="desc-box">${br.description}</div>
-  </div>`:""}
-
-  ${br.notes?`
-  <div class="section">
-    <div class="section-title">Additional Notes</div>
-    <div class="desc-box">${br.notes}</div>
-  </div>`:""}
-
-  ${(br.status==="Approved"||br.status==="Released")?`
-  <div class="section">
-    <div class="section-title">Approval Details</div>
-    <div class="info-grid">
-      ${br.approvedBy?`<div class="info-row"><span class="info-label">Approved by:</span><span class="info-val">${br.approvedBy}</span></div>`:""}
-      ${br.approvedDate?`<div class="info-row"><span class="info-label">Approval Date:</span><span class="info-val">${br.approvedDate}</span></div>`:""}
-      ${br.releasedBy?`<div class="info-row"><span class="info-label">Released by:</span><span class="info-val">${br.releasedBy}</span></div>`:""}
-      ${br.releasedDate?`<div class="info-row"><span class="info-label">Release Date:</span><span class="info-val">${br.releasedDate}</span></div>`:""}
-    </div>
-  </div>`:""}
-
-  <div class="sig-grid">
-    <div class="sig-box">
-      <div class="sig-role">Requested By</div>
-      <div class="sig-name">${br.requestedBy||"_______________"}</div>
-      <div class="sig-date">${br.createdDate||"_______________"}</div>
-    </div>
-    <div class="sig-box">
-      <div class="sig-role">Checked By</div>
-      <div class="sig-line"></div>
-      <div class="sig-date">Date: _______________</div>
-    </div>
-    <div class="sig-box">
-      <div class="sig-role">Approved By</div>
-      ${(br.status==="Approved"||br.status==="Released")&&br.approvedBy?`<div class="sig-name">${br.approvedBy}</div><div class="sig-date">${br.approvedDate||"_______________"}</div>`:`<div class="sig-line"></div><div class="sig-date">Date: _______________</div>`}
-    </div>
-  </div>
-
-  <div style="margin-top:40px;font-size:9.5px;color:#aaa;text-align:center;border-top:1px solid #e5e5e5;padding-top:10px;">
-    GMD Productions Inc. · Budget Request · Internal Document · Generated ${printDate}
-  </div>
-
-  <div class="no-print">
-    <button onclick="window.print()" style="background:#f97316;color:#fff;border:none;border-radius:8px;padding:11px 28px;font-size:13px;font-weight:700;cursor:pointer;font-family:Arial,sans-serif;">🖨️ Print / Save as PDF</button>
-    <p style="margin-top:8px;font-size:11px;color:#999;">Select <strong>Save as PDF</strong> in the print dialog</p>
-  </div>
-
-</div></body></html>`);
-    win.document.close();addPrintClose(win); win.focus();
-  };
-
-  const pending=breqs.filter(b=>b.status==="Submitted"||b.status==="Under Review");
-
-  return(
-    <div>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20,flexWrap:"wrap",gap:12}}>
-        <div>
-          <h2 style={{margin:0,fontWeight:800,color:"#0f172a",fontSize:"1.15rem"}}>Budget Requests</h2>
-          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Operations requests cash for installation, mobilization, permits · Cost Control approves and releases</div>
-        </div>
-        <button onClick={()=>setShowForm(s=>!s)} style={{background:"#1e293b",border:"none",borderRadius:10,padding:"9px 18px",fontFamily:"inherit",fontWeight:700,fontSize:".84rem",color:"#fff",cursor:"pointer"}}>
-          + Request Budget
-        </button>
-      </div>
-
-      {/* KPIs */}
-      <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr 1fr":"repeat(4,1fr)",gap:10,marginBottom:16}}>
-        {[
-          {l:"Total Requests", v:breqs.length,                                        c:"#0f172a"},
-          {l:"Pending",        v:pending.length,                                      c:"#f59e0b"},
-          {l:"Approved",       v:breqs.filter(b=>b.status==="Approved").length,       c:"#10b981"},
-          {l:"Total Released", v:fmt(breqs.filter(b=>b.status==="Released").reduce((s,b)=>s+n(b.amount),0)), c:"#059669"},
-        ].map(({l,v,c})=>(
-          <div key={l} style={{background:"#fff",borderRadius:12,padding:"14px 16px",border:"1.5px solid #e2e8f0"}}>
-            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.3rem",color:c}}>{v}</div>
-            <div style={{fontSize:".63rem",textTransform:"uppercase",letterSpacing:"1px",color:"#94a3b8",marginTop:5}}>{l}</div>
-          </div>
-        ))}
-      </div>
-
-      {canApprove&&pending.length>0&&(
-        <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:10,padding:"10px 16px",marginBottom:14,fontSize:".82rem",color:"#92400e"}}>
-          ⚠️ <strong>{pending.length} budget request{pending.length>1?"s":""} need your action</strong>
-        </div>
-      )}
-
-      {/* Form */}
-      {showForm&&(
-        <div style={{background:"#fff",borderRadius:14,border:"1.5px solid #e2e8f0",padding:20,marginBottom:18}}>
-          <div style={{fontWeight:800,color:"#0f172a",marginBottom:16}}>New Budget Request</div>
-          <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr":"1fr 1fr",gap:14}}>
-            <Fld label="Project" required>
-              <ProjectSelect value={form.projectId} onChange={e=>f("projectId",e.target.value)}>
-                <option value="">— Select Project —</option>
-                {wonDeals.map(d=><option key={d.id} value={d.id}>{d.client}{d.contact?` — ${d.contact}`:""}</option>)}
-              </ProjectSelect>
-            </Fld>
-            <Fld label="Purpose" required>
-              <Sel value={form.purpose} onChange={e=>f("purpose",e.target.value)}>
-                {BR_PURPOSES.map(p=><option key={p}>{p}</option>)}
-              </Sel>
-            </Fld>
-            <Fld label="Amount Needed (₱)" required>
-              <Inp type="number" value={form.amount} onChange={e=>f("amount",e.target.value)} placeholder="0.00"/>
-            </Fld>
-            <Fld label="Date Needed By">
-              <Inp type="date" value={form.dateNeeded} onChange={e=>f("dateNeeded",e.target.value)}/>
-            </Fld>
-            <Fld label="Urgency">
-              <Sel value={form.urgency} onChange={e=>f("urgency",e.target.value)}>
-                {["Normal","High","Urgent"].map(u=><option key={u}>{u}</option>)}
-              </Sel>
-            </Fld>
-            <Fld label="Requested By">
-              <Inp value={form.requestedBy} onChange={e=>f("requestedBy",e.target.value)} placeholder={session?.name||""}/>
-            </Fld>
-            <div style={{gridColumn:"1/-1"}}>
-              <Fld label="Description — what is this budget for?">
-                <Inp rows={3} value={form.description} onChange={e=>f("description",e.target.value)} placeholder="e.g. Mobilization for SM Megamall installation starting May 20 — truck rental, labor allowance, permits"/>
-              </Fld>
-            </div>
-            <div style={{gridColumn:"1/-1"}}>
-              <Fld label="Notes">
-                <Inp rows={2} value={form.notes} onChange={e=>f("notes",e.target.value)} placeholder="Any supporting details…"/>
-              </Fld>
-            </div>
-          </div>
-          <div style={{display:"flex",gap:10,marginTop:14}}>
-            <button onClick={submit} disabled={!form.amount||!form.projectId}
-              style={{background:form.amount&&form.projectId?"#1e293b":"#e2e8f0",border:"none",borderRadius:10,padding:"10px 22px",fontFamily:"inherit",fontWeight:700,fontSize:".87rem",color:form.amount&&form.projectId?"#fff":"#94a3b8",cursor:form.amount&&form.projectId?"pointer":"not-allowed"}}>
-              Submit Request
-            </button>
-            <button onClick={()=>setShowForm(false)} style={{background:"transparent",border:"1.5px solid #e2e8f0",borderRadius:10,padding:"10px 18px",fontFamily:"inherit",fontWeight:600,fontSize:".84rem",color:"#64748b",cursor:"pointer"}}>Cancel</button>
-          </div>
-        </div>
-      )}
-
-      {/* BR List */}
-      {breqs.length===0&&<div style={{textAlign:"center",padding:"32px 0",color:"#94a3b8",fontSize:".84rem"}}>No budget requests yet.</div>}
-      <div style={{display:"flex",flexDirection:"column",gap:8}}>
-        {breqs.map(br=>{
-          const deal=wonDeals.find(d=>d.id===br.projectId);
-          return(
-            <div key={br.id} style={{background:"#fff",borderRadius:12,border:`1.5px solid ${br.urgency==="Urgent"?"#fecaca":br.status==="Released"?"#6ee7b7":"#e2e8f0"}`,padding:"14px 18px"}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap"}}>
-                <div style={{flex:1}}>
-                  <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:4}}>
-                    <span style={{fontWeight:700,color:"#0f172a",fontSize:".9rem"}}>{br.purpose}</span>
-                    <span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1rem",color:br.status==="Released"?"#059669":"#0f172a"}}>₱{n(br.amount).toLocaleString("en-PH")}</span>
-                    <span style={{fontSize:".68rem",background:STATUS_CLR[br.status]+"22",color:STATUS_CLR[br.status],border:`1px solid ${STATUS_CLR[br.status]}44`,borderRadius:20,padding:"1px 9px",fontWeight:700}}>{br.status}</span>
-                    {br.urgency!=="Normal"&&<span style={{fontSize:".68rem",color:br.urgency==="Urgent"?"#ef4444":"#f59e0b",background:br.urgency==="Urgent"?"#fef2f2":"#fffbeb",border:`1px solid ${br.urgency==="Urgent"?"#fecaca":"#fde68a"}`,borderRadius:20,padding:"1px 9px",fontWeight:600}}>{br.urgency}</span>}
-                  </div>
-                  <div style={{fontSize:".75rem",color:"#64748b",display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}>
-                    {deal&&<span>📁 {deal.client}{deal.contact?` — ${deal.contact}`:""}</span>}
-                    {br.dateNeeded&&<span>📅 Needed by {br.dateNeeded}</span>}
-                    <span>By: {br.requestedBy||"—"}</span>
-                    <span>{br.createdDate}</span>
-                    {br.statusChangedAt&&br.status!=="Submitted"&&(()=>{const d=Math.ceil((new Date()-new Date(br.statusChangedAt))/86400000);const clr={Approved:"#059669",Released:"#1d4ed8",Rejected:"#ef4444"}[br.status]||"#64748b";return<span style={{color:clr,fontWeight:600}}>{br.status==="Approved"?"✓ ":br.status==="Released"?"💵 ":"❌ "}{d===0?"Today":d+"d ago"}</span>})()}
-                  </div>
-                  {br.description&&<div style={{fontSize:".75rem",color:"#475569",marginTop:5,fontStyle:"italic"}}>"{br.description}"</div>}
-                </div>
-                <div style={{display:"flex",gap:7,flexShrink:0,flexWrap:"wrap",alignItems:"flex-start"}}>
-                  <button onClick={()=>printBR(br)} style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:7,padding:"5px 10px",fontSize:".72rem",color:"#475569",cursor:"pointer",fontFamily:"inherit"}}>🖨️</button>
-                  {canApprove&&(br.status==="Submitted"||br.status==="Under Review")&&(<>
-                    <button onClick={()=>{
-                      if(br.requestedBy===session?.name){toastEmit&&toastEmit("You cannot approve your own budget request.","error");return;}
-                      updateBR(br.id,{status:"Approved",approvedBy:session?.name,approvedDate:today,statusChangedAt:today});
-                      const deal=wonDeals.find(d=>d.id===br.projectId);
-                      sendTelegramNotification("operations",`✅ <b>Budget Request Approved</b>\n${br.purpose}\n₱${n(br.amount).toLocaleString("en-PH",{maximumFractionDigits:0})}\nProject: ${deal?.client||"?"}${deal?.contact?" — "+deal.contact:""}\nApproved by: ${session?.name}`);
-                    }} style={{background:"#f0fdf4",border:"1.5px solid #6ee7b7",borderRadius:8,padding:"6px 12px",fontWeight:700,fontSize:".76rem",color:"#059669",cursor:"pointer",fontFamily:"inherit"}}>
-                      ✓ Approve
-                    </button>
-                    <button onClick={()=>{
-                      updateBR(br.id,{status:"Rejected",statusChangedAt:today});
-                      const deal=wonDeals.find(d=>d.id===br.projectId);
-                      sendTelegramNotification("operations",`❌ <b>Budget Request Rejected</b>\n${br.purpose}\n₱${n(br.amount).toLocaleString("en-PH",{maximumFractionDigits:0})}\nProject: ${deal?.client||"?"}${deal?.contact?" — "+deal.contact:""}\nRejected by: ${session?.name}`);
-                    }} style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:8,padding:"6px 12px",fontWeight:700,fontSize:".76rem",color:"#dc2626",cursor:"pointer",fontFamily:"inherit"}}>
-                      ✕ Reject
-                    </button>
-                    {role==="Manager"&&<button onClick={async ()=>{if((await uiConfirm("Delete this budget request?")))deleteBR(br.id);}} style={{background:"#fee2e2",border:"1.5px solid #fecaca",borderRadius:8,padding:"6px 10px",fontWeight:700,fontSize:".73rem",color:"#991b1b",cursor:"pointer",fontFamily:"inherit"}}>🗑</button>}
-                  </>)}
-                  {br.status==="Approved"&&canApprove&&(
-                    <button onClick={()=>{
-                      updateBR(br.id,{status:"Released",releasedBy:session?.name,releasedDate:today,statusChangedAt:today});
-                      const deal=wonDeals.find(d=>d.id===br.projectId);
-                      const relMsg=`💵 <b>Budget Released</b>\n${br.purpose}\n₱${n(br.amount).toLocaleString("en-PH",{maximumFractionDigits:0})}\nProject: ${deal?.client||"?"}${deal?.contact?" — "+deal.contact:""}\nReleased by: ${session?.name}`;sendTelegramNotification("ops",relMsg);sendTelegramNotification("financialcontrol",relMsg);
-                    }} style={{background:"#eff6ff",border:"1.5px solid #93c5fd",borderRadius:8,padding:"6px 12px",fontWeight:700,fontSize:".76rem",color:"#1d4ed8",cursor:"pointer",fontFamily:"inherit"}}>
-                      💵 Mark Released
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -28940,7 +28521,7 @@ function TATSetter({deal,card,onSet,refTable,ceType}){
 }
 
 // ─── INVENTORY VIEW ───────────────────────────────────────────────────────────
-function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,breqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
+function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
   // Manila calendar date, fresh each render (the shared `today` is fixed at
   // app load, and toISOString() is UTC: before 8 AM it was yesterday).
   const todayStr=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
@@ -29108,9 +28689,8 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
     // Margin uses the same committed cost as Project Margins (costSummary, VAT-ex).
     const projCost=costByDeal.get(selDeal)||0;
     const pendingMRs=(mreqs||[]).filter(m=>m.projectId===selDeal&&(m.status==="Submitted"||m.status==="Reviewed")).length;
-    const pendingBRs=(breqs||[]).filter(b=>(b.projectId===selDeal||b.dealId===selDeal)&&(b.status==="Pending"||b.status==="Under Review")).length;
-    return{projBlockers,openProjB,projUpdates,projAddenda,projBillings,totalBilled,totalColl,totalOutstanding,projCommitted,projActual,projCost,pendingMRs,pendingBRs};
-  },[selDeal,blockers,actLog,addenda,billings,prs,exps,mreqs,breqs,deals,costByDeal]);
+    return{projBlockers,openProjB,projUpdates,projAddenda,projBillings,totalBilled,totalColl,totalOutstanding,projCommitted,projActual,projCost,pendingMRs};
+  },[selDeal,blockers,actLog,addenda,billings,prs,exps,mreqs,deals,costByDeal]);
 
   const card=selDeal?pcards[selDeal]:null;
   const jo=dealJo(jos,selDeal);
@@ -29896,7 +29476,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
           const dLeft=dLeftOf(card?.targetEndDate);
           const hInfo=healthOf(deal,card);
           const isOver=dLeft!==null&&dLeft<0;
-          const {projBlockers,openProjB,projUpdates,projAddenda,projBillings,totalBilled,totalColl,totalOutstanding,projCost,pendingMRs,pendingBRs}=projStats;
+          const {projBlockers,openProjB,projUpdates,projAddenda,projBillings,totalBilled,totalColl,totalOutstanding,projCost,pendingMRs}=projStats;
           const contractVal=Number(deal?.value||0);
           const projProfit=contractVal-projCost;
           const profitMargin=contractVal>0?Math.round(projProfit/contractVal*100):null;
@@ -30595,10 +30175,9 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
                     </div>
                   ))}
                 </div>}
-                {(pendingMRs>0||pendingBRs>0)&&(
+                {pendingMRs>0&&(
                   <div style={{marginTop:10,display:"flex",gap:6,flexWrap:"wrap"}}>
                     {pendingMRs>0&&<span style={{fontSize:".72rem",background:"#fff3ed",color:"#f97316",border:"1px solid #fed7aa",borderRadius:6,padding:"3px 10px",fontWeight:700}}>🔧 {pendingMRs} MR{pendingMRs>1?"s":""} pending</span>}
-                    {pendingBRs>0&&<span style={{fontSize:".72rem",background:"#f5f3ff",color:"#8b5cf6",border:"1px solid #ddd6fe",borderRadius:6,padding:"3px 10px",fontWeight:700}}>💳 {pendingBRs} BR{pendingBRs>1?"s":""} pending</span>}
                   </div>
                 )}
               </div>
@@ -30765,7 +30344,6 @@ function BotSettingsView({botSettings,saveBotSettings,role,Wrap}){
             {icon:"✅",label:"PO approved (status → PO Issued)",ch:"Procurement"},
             {icon:"✅",label:"Swatch client-approved",ch:"Procurement + Sales"},
             {icon:"⚠️",label:"Scope change / addendum logged",ch:"Sales + Management"},
-            {icon:"💰",label:"Budget request submitted",ch:"Management"},
           ].map((t,i)=>(
             <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderBottom:i<4?"1px solid #e2e8f0":""}}>
               <span style={{fontSize:".9rem"}}>{t.icon}</span>
@@ -30803,9 +30381,9 @@ function BotSettingsView({botSettings,saveBotSettings,role,Wrap}){
 
 // ─── DATA MANAGEMENT (Manager Only) ──────────────────────────────────────────
 function DataManagement({
-  deals,exps,inflows,jos,prs,mreqs,breqs,addenda,billings,pcards,checklist,
+  deals,exps,inflows,jos,prs,mreqs,addenda,billings,pcards,checklist,
   cashPositions,actLog,budgets,payables,vouchers,
-  upDeals,upExps,upInflows,upJos,upPrs,upMreqs,upBreqs,upAddenda,
+  upDeals,upExps,upInflows,upJos,upPrs,upMreqs,upAddenda,
   upBillings,upPcards,upChecklist,upCashPos,setActLog,upBudgets,
   upPayables,upVouchers,persist
 }){
@@ -30823,7 +30401,6 @@ function DataManagement({
     "Job Orders":          jos.length,
     "Purchase Requests":   prs.length,
     "Material Requests":   mreqs.length,
-    "Budget Requests":     breqs.length,
     "Addenda":             addenda.length,
     "Billing Milestones":  billings.length,
     "Project Cards":       Object.keys(pcards).length,
@@ -30845,15 +30422,15 @@ function DataManagement({
       color:"#dc2626",
       bgColor:"#fef2f2",
       borderColor:"#fecaca",
-      items:["Deals / Pipeline","Expenses","Inflows","Job Orders","Purchase Requests","Material Requests","Budget Requests","Addenda","Billing Milestones","Project Cards","Checklist Items","Cash Position Days","Activity Log","Payables","Check Vouchers"],
+      items:["Deals / Pipeline","Expenses","Inflows","Job Orders","Purchase Requests","Material Requests","Addenda","Billing Milestones","Project Cards","Checklist Items","Cash Position Days","Activity Log","Payables","Check Vouchers"],
       action:()=>{
         upDeals(()=>[]);upExps(()=>[]);upInflows(()=>[]);upJos(()=>[]);
-        upPrs(()=>[]);upMreqs(()=>[]);upBreqs(()=>[]);upAddenda(()=>[]);
+        upPrs(()=>[]);upMreqs(()=>[]);upAddenda(()=>[]);
         upBillings(()=>[]);upPcards(()=>({}));upChecklist(()=>[]);
         upCashPos(()=>({}));upBudgets(()=>({}));upPayables(()=>[]);upVouchers(()=>[]);
         setActLog([]);persist("gmdv5:actlog",[]);
         if(isSupabaseReady()){
-          ["deals","expenses","inflows","job_orders","purchase_requests","material_requests","budget_requests","addenda","billing_payments","billing_milestones","project_card_dept_tasks","project_card_dept_status","project_cards","checklists","activity_log","payables","check_vouchers"].forEach(t=>sbClear(t).catch(()=>{}));
+          ["deals","expenses","inflows","job_orders","purchase_requests","material_requests","addenda","billing_payments","billing_milestones","project_card_dept_tasks","project_card_dept_status","project_cards","checklists","activity_log","payables","check_vouchers"].forEach(t=>sbClear(t).catch(()=>{}));
           sbDeleteWhere('cash_positions','date','1900-01-01','gte');
           sbDeleteWhere('project_budgets','deal_id',null,'not_null');
           sbDeleteWhere('projects','deal_id',null,'not_null');
@@ -30899,14 +30476,14 @@ function DataManagement({
     {
       key:"procurement_only",
       label:"🗑 Clear Procurement Only",
-      desc:"Removes all PRs, MRs, and Budget Requests. Deals and billing untouched.",
+      desc:"Removes all PRs and MRs. Deals and billing untouched.",
       color:"#06b6d4",
       bgColor:"#ecfeff",
       borderColor:"#a5f3fc",
-      items:["Purchase Requests","Material Requests","Budget Requests"],
+      items:["Purchase Requests","Material Requests"],
       action:()=>{
-        upPrs(()=>[]);upMreqs(()=>[]);upBreqs(()=>[]);
-        if(isSupabaseReady()) ["purchase_requests","material_requests","budget_requests"].forEach(t=>sbClear(t).catch(()=>{}));
+        upPrs(()=>[]);upMreqs(()=>[]);
+        if(isSupabaseReady()) ["purchase_requests","material_requests"].forEach(t=>sbClear(t).catch(()=>{}));
         return "Procurement data cleared.";
       }
     },
@@ -31501,21 +31078,6 @@ function SubconMasterView({subcons,addSubcon,updateSubcon,deleteSubcon,session,r
           );
         })}
       </div>
-    </div>
-  );
-}
-
-function RequestsView({sendTelegramNotification,mreqs,addMR,updateMR,prs,addPR,wonDeals,session,role,breqs,addBR,updateBR,deleteBR,toastEmit,suppliers}){
-  const[tab,setTab]=useState("Budget Request");
-  const tabStyle=(active)=>({padding:"10px 24px",border:"none",borderBottom:`3px solid ${active?"#f59e0b":"transparent"}`,background:"transparent",color:active?"#f59e0b":"#64748b",fontWeight:active?700:400,cursor:"pointer",fontFamily:"inherit",fontSize:".9rem",transition:"all .15s",whiteSpace:"nowrap"});
-  return(
-    <div>
-      <div style={{display:"flex",gap:0,borderBottom:"2px solid #e2e8f0",marginBottom:24,overflowX:"auto"}}>
-        {["Budget Request"].map(t=>(
-          <button key={t} onClick={()=>setTab(t)} style={tabStyle(tab===t)}>{t}</button>
-        ))}
-      </div>
-      {tab==="Budget Request"&&<BudgetRequestView sendTelegramNotification={sendTelegramNotification} breqs={breqs} addBR={addBR} updateBR={updateBR} deleteBR={deleteBR} wonDeals={wonDeals} session={session} role={role} toastEmit={toastEmit}/>}
     </div>
   );
 }
