@@ -1,6 +1,4 @@
 // Cash Out — the one modal for money leaving GMD (Paulo, 2026-11-11).
-// Since 2026-12-08 it also starts the chain (Request a special item: PRF) and
-// follows it to the end (Track a payment: PaymentFlow.jsx, PRF → paid).
 //
 // Every way FabHub commits or pays out money starts here: a Purchase Order, a
 // Subcon Work Order, a supplier bill (AP), a subcon progress billing, a payment
@@ -22,7 +20,7 @@ const emit = () => subs.forEach(f => f());
 const subscribe = f => { subs.add(f); return () => subs.delete(f); };
 const snap = () => store;
 
-// kind: null (show the picker) | "flow" | "prf" | "po" | "wo" | "bill" | "subcon" | "prv" | "liq" | "pay"
+// kind: null (show the picker) | "po" | "wo" | "bill" | "subcon" | "prv" | "liq" | "pay"
 // A kind with go() instead of render() closes the modal and opens its page (liq).
 // payload: {form, id} to open the bill form pre-filled or to edit a bill
 // (id set = editing; the picker is hidden). Optional: back = the kind whose
@@ -63,8 +61,6 @@ const requestSwitch = async kind => { if (await confirmLeave()) switchKind(kind)
 const markDirty = e => { if (!(e.target && e.target.closest && e.target.closest("[data-co-nodirty]"))) coDirty = true; };
 
 const GROUPS = [
-  { id: "track", l: "Follow it through" },
-  { id: "request", l: "Request (before an order)" },
   { id: "order", l: "Order (commit money)" },
   { id: "bill", l: "Bill (money owed)" },
   { id: "pay", l: "Pay (money out)" },

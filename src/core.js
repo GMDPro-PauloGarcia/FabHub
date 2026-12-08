@@ -571,9 +571,6 @@ export const boqPdfClean = r => BOQ_CLEAN_PDF_ROLES.includes(canonRole(r));
 // True for anyone on the procurement desk (buyer or the approving manager).
 // Use this for every UI/ability gate that should cover both; keep === checks
 // only where the manager and the buyer must be told apart (i.e. PO approval).
-// Who writes a PRF (special item). Mirrors save_prf (migration 20261204010000):
-// QS write them too since 2026-12-04. Used by PrfView and Cash Out.
-export const PRF_CREATOR_ROLES = ["Manager","ProjectMover","Operations","Coordinator","QS"];
 export const isProcurementRole = r => r === "Procurement" || r === "ProcurementManager";
 // Who raises (creates) POs and subcon WOs: Procurement, the Procurement Manager and
 // Managers. Finance pays, so it never raises an order (Paulo, 2026-11-11). The
