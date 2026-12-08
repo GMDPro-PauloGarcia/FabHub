@@ -25,7 +25,7 @@ const PHC={ink:"#0f172a",muted:"#475569",faint:"#64748b",line:"#e2e8f0",navy:"#0
 const PH_WAIT={approve:"Cost Control / a Manager",approveBill:"a bill approver",warehouse:"Warehouse",pm:"the PM",finance:"Finance",subcon:"the subcontractor",supplier:"the supplier"};
 // What each FabHub role acts on. Approving / issuing a PO or WO: a Manager or the
 // Procurement Manager. Approving a bill: a Manager or Finance (not Mark).
-const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["procurement"],Procurement:["procurement"],
+export const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["procurement"],Procurement:["procurement"],
   Finance:["approveBill","finance"],FinanceAssistant:["finance"],Accounting:["finance"],Warehouse:["warehouse"],ProjectMover:["pm"],Operations:["pm"]};
 const PH_CUTOVER=/^Closed at AP cutover/i;
 const phLineVal=l=>num(l.actUnitCost)||num(l.estUnitCost);

@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useMemo,useCallback} from "react";
 import {supabase,isSupabaseReady,sbListAll} from "../supabaseClient";
 import {Modal,Fld,Inp,Sel,toastEmit,uiConfirm,uiPrompt,addPrintClose,docLogo,today,ProjectSelect} from "../shared";
-import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
+import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName,PRF_CREATOR_ROLES} from "../core";
 
 // ─── PRF — Purchase Request Form ──────────────────────────────────────────────
 // Coordinator / PM writes the PRF for a special item → PM of the project
@@ -23,7 +23,7 @@ const PRF_STAGES=WON_STAGES.filter(s=>s!=="14 · Completed");
 // straight to Procurement, and neither can approve the PO that fills their own PRF.
 // They also approve / reject at "For PM Approval" (never their own PRF): prf_step_block.
 // (save_prf / submit_prf / po_require_approver, migration 20261204010000).
-const PRF_CREATOR_ROLES=["Manager","ProjectMover","Operations","Coordinator","QS"];
+// PRF_CREATOR_ROLES lives in core.js (Cash Out's "Request a special item" uses it too).
 const PRF_STEP_ROLES={"For Warehouse":["Warehouse"],"For Cost Control":["QS"],"For Procurement":["Procurement","ProcurementManager","Manager"]};
 const PRF_OPEN=["Draft","For PM Approval","For Warehouse","For Cost Control","For Procurement","Rejected"];
 export const PRF_STATUS_CLR={"Draft":"#94a3b8","For PM Approval":"#8b5cf6","For Warehouse":"#0ea5e9","For Cost Control":"#f59e0b",
@@ -38,7 +38,12 @@ const prfBuyQty=l=>Math.max(0,prfNum(l.qty)-prfNum(l.stock_qty));
 const prfEmptyLine=()=>({category:"",description:"",spec:"",brand:"",qty:"",unit:"pcs",est_unit_cost:"",remarks:""});
 const prfErr=e=>(e?.message||String(e||"")).replace(/^.*?:\s*(?=[A-Z])/,"");
 
-export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTelegramNotification,initialDeal,clearJump,isMobile}){
+// Cash Out (Request a special item / Track a payment) opens this page with
+// newSeq (each new value opens one blank PRF form) or openPrf (that PRF's
+// detail). Kept outside the component so remounting the page doesn't reopen it.
+let lastNewSeq=0, lastOpenPrf=null;
+
+export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTelegramNotification,initialDeal,clearJump,isMobile,newSeq=0,openPrf=null}){
   const me=(session?.username||"").toLowerCase();
   const myName=session?.name||"";
   const[prfs,setPrfs]=useState([]);
@@ -149,6 +154,9 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
       setOpenId(newId);
     } else setOpenId(newId);
   };
+
+  useEffect(()=>{if(newSeq>lastNewSeq){lastNewSeq=newSeq;if(canCreate) startNew();}},[newSeq]);
+  useEffect(()=>{if(openPrf&&openPrf.seq!==lastOpenPrf){lastOpenPrf=openPrf.seq;setTab("all");setOpenId(openPrf.id);}},[openPrf]);
 
   const open=prfs.find(p=>p.id===openId)||null;
 
