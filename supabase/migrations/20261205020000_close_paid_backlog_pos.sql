@@ -1,5 +1,5 @@
 -- ── Close paid backlog POs whose receipt was never recorded (2026-12-05) ──────
--- NOT applied yet. For the weekend release with the Warehouse page
+-- Applied 2026-12-08 (weekday exception by Paulo). Written for the weekend release with the Warehouse page
 -- (20261202010000), which lists every open PO under Incoming.
 --
 -- On 2026-12-04, 1,001 POs were open (PO Issued / Partially Delivered); 611 were
