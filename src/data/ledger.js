@@ -350,7 +350,7 @@ export const reconcileLedger=({movements=[],payables=[],payPays=[],billings=[],c
 //    (rowAccountCode), dated the sheet day. Cheques counted once (cashMovements).
 //  • loan interest (loan payments' interest part) on 6950, by payment date.
 //  • liquidation receipts once Checked / Approved / Paid, by receipt date, on the
-//    line's account (acct_code) or Uncoded.
+//    line's account (account_code) or Uncoded.
 // Rows that paid money out with no expense document yet are returned in `gaps`
 // (a supplier payment with no bill linked, a rent / utility / gov't payment with
 // no PRV, a payment with no Type), never counted, so nothing is counted twice.
@@ -398,7 +398,7 @@ export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liqui
   }));
   (liquidations||[]).forEach(q=>{
     if(!LIQ_EXPENSE_STATUSES.includes(q.status)) return;
-    (q.items||[]).forEach((it,i)=>push({src:"liq",id:`${q.id}#${i}`,date:it.date||q.created_at,code:it.acct_code||"",projectId:q.project_id||null,
+    (q.items||[]).forEach((it,i)=>push({src:"liq",id:`${q.id}#${i}`,date:it.date||q.created_at,code:it.account_code||it.acct_code||"",projectId:q.project_id||null,
       supplier:String(it.supplier||q.payee||"").trim(),amount:num(it.amount),ref:q.liq_no||"Liquidation",note:String(it.description||q.purpose||"")}));
   });
   rows.forEach(r=>{ const d=r.projectId&&nameOf.get(r.projectId); r.isCostCenter=!!(d&&d.isCostCenter); });
