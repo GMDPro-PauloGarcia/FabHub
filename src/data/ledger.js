@@ -185,7 +185,7 @@ export const cashPayPrefill=(cashPositions,billIds=[],payPays=[])=>{
 // Payroll is split by stream so the Cash-Flow Forecast (payrollForecast,
 // PAYROLL_STREAMS in core.js) can learn each one from the tag, whatever the
 // particulars say. "Payroll" stays for site / other payroll and older rows.
-export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Mobilization / site labour","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
+export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Mobilization / site labour","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Credit card payment","Tax / government","Owner / officer","Other (no bill)"];
 export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 
 // ── Accounting link, phase 2 (Paulo, 2026-12-04) ──
@@ -240,8 +240,16 @@ export const PROJECT_KINDS=["Payroll – project-based",MOBILIZATION_KIND];
 export const isProjectKind=k=>PROJECT_KINDS.includes(String(k||""));
 // Not an expense: the money moves on the balance sheet (loan interest is coded
 // through "Which loan?", 6950).
-export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation"];
-export const PETTY_KINDS=["Petty cash / liquidation"];
+// Credit card payment (Paulo, 2026-12-09: "credit card is used for GMD
+// expenses"): paying the card balance isn't the expense; each charge is, entered
+// with its receipt as a Liquidation (account code + project / cost center,
+// checked by Finance). Like a petty-cash refill, it is compared with
+// liquidation receipts in total (Expense Reports › To fix). Personal charges
+// go on "Owner / officer", never on the liquidation.
+export const CARD_KIND="Credit card payment";
+export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation",CARD_KIND];
+// Spent on receipts: the expense is the liquidation, not the cash row.
+export const PETTY_KINDS=["Petty cash / liquidation",CARD_KIND];
 export const isNonExpenseKind=k=>NON_EXPENSE_KINDS.includes(String(k||""));
 // No document: the code lives on the row (default from KIND_ACCOUNT, editable).
 export const rowCodedKind=k=>!!k&&NO_BILL_KINDS.includes(String(k))&&!isPrvKind(k)&&!isNonExpenseKind(k);
@@ -429,7 +437,7 @@ export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liqui
     // A petty-cash refill isn't an expense itself; its liquidation receipts are.
     // Refills are compared with receipts per period (ExpenseReports), since one
     // refill covers many receipts and the two aren't linked row by row.
-    if(PETTY_KINDS.includes(kind)){ pettyCash.push(base); return; }
+    if(PETTY_KINDS.includes(kind)){ pettyCash.push({...base,kind}); return; }
     if(isNonExpenseKind(kind)) return;
     if(!rowCodedKind(kind)) return;
     push({src:"cash",id:m.key,date:m.date,code:rowAccountCode({...raw,noBill:kind,acctCode:raw.acctCode}),projectId:raw.projectId||null,

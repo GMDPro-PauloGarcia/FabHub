@@ -2,7 +2,7 @@ import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
 import {ProjectSelect,AccountSelect,today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,toastEmit,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked,cashLinkPatch} from "../shared";
 import {arSummary,projDisplayName} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
-import {NO_BILL_KINDS,KIND_ACCOUNT_CHOICES,isProjectKind,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
+import {NO_BILL_KINDS,KIND_ACCOUNT_CHOICES,isProjectKind,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,CARD_KIND,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
 
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
@@ -19,7 +19,7 @@ const TYPE_WORDS={
   "Utilities – electricity":"meralco power electric light 6100","Utilities – water":"maynilad manila water 6100",
   "Utilities – phone / internet":"globe pldt converge smart internet wifi phone telephone 6100",
   "Bank transfer (GMD to GMD)":"transfer fund inter-bank interbank","Loan / financing":"loan amortization amortisation interest bank financing",
-  "Petty cash / liquidation":"petty cash replenish refill liquidation revolving fund","Tax / government":"bir tax vat ewt permit 6300",
+  "Petty cash / liquidation":"petty cash replenish refill liquidation revolving fund","Credit card payment":"credit card cc metrobank bpi bdo card statement visa mastercard","Tax / government":"bir tax vat ewt permit 6300",
   "Owner / officer":"owner officer director drawing advance","Other (no bill)":"other misc miscellaneous",
 };
 // A row of this Type names its loan (🏦, CashRowLoanModal): principal lowers the
@@ -413,6 +413,7 @@ function DailyCashPosition({
     const k=typeOf(row);
     if(!k) return null;
     const small={fontSize:".64rem",marginTop:3,lineHeight:1.3};
+    if(k===CARD_KIND) return <div style={{...small,color:"#94a3b8"}} title="Paying the card isn't the expense: each charge is, with its receipt, on a Liquidation (Liquidations › Check & code). Personal charges: Owner / officer.">Expense = the card charges, on a liquidation</div>;
     if(PETTY_KINDS.includes(k)) return <div style={{...small,color:"#94a3b8"}} title="A refill isn't the expense: each receipt is, on its liquidation (Liquidations › Check & code)">Expense = its liquidation receipts</div>;
     if(isNonExpenseKind(k)) return <div style={{...small,color:"#94a3b8"}} title="Moves money on the balance sheet; no expense account">Not an expense</div>;
     if(rowCodedKind(k)) return <div style={{marginTop:3}}>
