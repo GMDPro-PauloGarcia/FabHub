@@ -116,7 +116,7 @@ export default function ExpenseReports({payables=[],exps=[],cashPositions={},loa
         {gaps.length>0&&<div style={{marginTop:10,fontSize:".72rem",color:ER_C.bad,cursor:"pointer"}} onClick={()=>setTab("fix")}>
           ⚠ {erPeso(erSum(gaps))} paid out in this period has no bill / PRV yet, so it isn't in these figures ({gaps.length} payment{gaps.length===1?"":"s"}). See To fix.</div>}
         {pettyGap>0&&<div style={{marginTop:4,fontSize:".72rem",color:ER_C.bad,cursor:"pointer"}} onClick={()=>setTab("fix")}>
-          ⚠ {erPeso(pettyGap)} of petty cash refilled in this period has no liquidation receipts, so it isn't in these figures. See To fix.</div>}
+          ⚠ {erPeso(pettyGap)} of petty cash and credit-card payments in this period has no liquidation receipts, so it isn't in these figures. See To fix.</div>}
         <div style={{marginTop:8,fontSize:".68rem",color:ER_C.faint}}>Revenue = billing milestones sent (not Draft / Cancelled), VAT-ex, by invoice date. Expenses = bills and PRVs by bill date, payroll and other no-bill payments from the cash sheet, loan interest, checked liquidations. Tap a line to see its entries.</div>
       </div>}
 
@@ -180,10 +180,10 @@ export default function ExpenseReports({payables=[],exps=[],cashPositions={},loa
               <tr><td style={{...erTd,fontWeight:800}} colSpan={4}>Total</td><td style={{...erTdR,fontWeight:800}}>{erPeso(erSum(gaps))}</td></tr></tbody></table></div>}
         </div>
         <div style={erCard}>
-          <div style={{fontWeight:800,color:ER_C.navy}}>Petty cash without receipts · {periodLabel}</div>
-          <div style={{fontSize:".72rem",color:ER_C.muted,margin:"2px 0 8px"}}>Petty-cash refills on the cash sheet compared with liquidation receipts checked in FabHub. A refill is spent on many receipts, so they're compared in total. The difference is spending nobody has liquidated.</div>
-          <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".8rem",borderTop:"1px solid #f1f5f9",cursor:petty.length?"pointer":"default"}} onClick={()=>petty.length&&setDrill({title:"Petty-cash refills",rows:petty.map(g=>({src:"cash",id:g.key,date:g.date,ref:"Cash sheet",supplier:g.payee,note:g.particulars,amount:g.amount,code:"",projectId:null}))})}>
-            <span>Refilled from the cash sheet <span style={{color:ER_C.faint}}>· {petty.length}</span></span><b style={{fontVariantNumeric:"tabular-nums"}}>{erPeso(pettyT)}</b></div>
+          <div style={{fontWeight:800,color:ER_C.navy}}>Petty cash and credit card without receipts · {periodLabel}</div>
+          <div style={{fontSize:".72rem",color:ER_C.muted,margin:"2px 0 8px"}}>Petty-cash refills and credit-card payments on the cash sheet, compared with liquidation receipts checked in FabHub. Each is spent on many receipts, so they're compared in total. The difference is spending nobody has liquidated (card charges go in as a Liquidation, one per project or cost center).</div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".8rem",borderTop:"1px solid #f1f5f9",cursor:petty.length?"pointer":"default"}} onClick={()=>petty.length&&setDrill({title:"Petty-cash refills and card payments",rows:petty.map(g=>({src:"cash",id:g.key,date:g.date,ref:g.kind||"Cash sheet",supplier:g.payee,note:g.particulars,amount:g.amount,code:"",projectId:null}))})}>
+            <span>Paid from the cash sheet (refills, card) <span style={{color:ER_C.faint}}>· {petty.length}</span></span><b style={{fontVariantNumeric:"tabular-nums"}}>{erPeso(pettyT)}</b></div>
           <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".8rem",borderTop:"1px solid #f1f5f9"}}>
             <span>Liquidation receipts checked</span><b style={{fontVariantNumeric:"tabular-nums"}}>{erPeso(liqT)}</b></div>
           <div style={{display:"flex",justifyContent:"space-between",padding:"5px 0",fontSize:".82rem",borderTop:`2px solid ${ER_C.line}`,color:pettyGap>0?ER_C.bad:ER_C.ok,fontWeight:800}}>
