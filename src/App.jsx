@@ -10001,6 +10001,16 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         :`Subcontractor payables of ${lim} or more need a Work Order, so Operations can confirm the work before it's paid. Create the Work Order first, then log each subcontractor billing against it.`,"error",12000);
       return;
     }
+    // Subcontractor work under the WO limit with no Work Order (PRV-2026-0001,
+    // 2026-12-09): it saves, but can't be approved until the PM / Operations
+    // certifies it on Subcon Billing with the accomplishment report (and the
+    // signed COC for 100%) — payables_subcon_cert_guard. Say so before saving.
+    if(!editPayId&&isSubconPayable(data)&&!String(data.poNumber||"").trim()){
+      const dl=deals.find(d=>d.id===data.projectId);
+      if(!(await uiConfirm({title:"Subcontractor work with no Work Order",tone:"warning",
+        message:`Account ${data.accountCode} is a subcontractor account, so this bill can't be approved or paid until the project PM, Operations or a Manager certifies the work on Projects › Subcon Billing, with the subcontractor's accomplishment report attached (and the signed Certificate of Completion for 100%).${dl&&!dl.isCostCenter?`\n\nIt's charged to a client project (${dl.ceNo||dl.name||"project"}): site work by a subcontractor should go on a Work Order, so it has a contract, retention and the Cost Control signature.`:""}`,
+        confirmLabel:"Save anyway"}))) return;
+    }
     // Duplicate guard (new payables only) — the AP ledger has no unique key, so the
     // same supplier invoice can be entered twice and double-paid. Warn before saving
     // a likely repeat: same vendor + same amount, matched on invoice number when both
@@ -10227,7 +10237,18 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const approvePayable=async(id)=>{
     const p=payables.find(x=>x.id===id); if(!p) return;
     const why=payableApproveBlock(p);
-    if(why){toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}`,"error",9000);return;}
+    if(why){
+      // Uncertified subcon bill: send the approver to where it gets certified
+      // instead of a dead-end toast (PRV-2026-0001, 2026-12-09).
+      if(payIsSubcon(p)&&!subconCertified(p)&&canApprovePayables&&!enteredByMe(p)&&!payApproved(p)&&pageOn("subconcert")){
+        const ok=await uiConfirm({title:"Certify the work first",tone:"warning",
+          message:`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}\n\nThe project PM, Operations or a Manager certifies it on Projects › Subcon Billing: enter the % done and what was inspected, attach the subcontractor's accomplishment report, and the signed Certificate of Completion for 100%. Then approve it here.`,
+          confirmLabel:"Open Subcon Billing"});
+        if(ok) setPage("subconcert");
+        return;
+      }
+      toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}`,"error",9000);return;
+    }
     if(!(await uiConfirm(`Approve ${p.vendor||"this payable"}${p.apNumber?` (${p.apNumber})`:""} for ₱${Number(p.amount||0).toLocaleString("en-PH",{minimumFractionDigits:2})}? This clears it for payment.`))) return;
     if(!(await setPayableDecision(p,"Approved"))) return;
     toastEmit(`✅ Approved — ${p.vendor||"payable"} is now cleared for payment.`,"success");
