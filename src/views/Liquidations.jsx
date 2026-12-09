@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useCallback,useMemo} from "react";
-import {today as TODAY,Modal,Fld,Inp,ProjectSelect,AccountSelect,uiAlert,uiPrompt,useIsMobile} from "../shared";
+import {today as TODAY,Modal,Fld,Inp,ProjectSelect,AccountSelect,uiAlert,uiPrompt,uiConfirm,useIsMobile} from "../shared";
 import {projDisplayName} from "../core";
 import {supabase,isSupabaseReady,sbUploadFile,sbGetPublicUrl} from "../supabaseClient";
 import {num,r2,php2,vendorKey} from "../data/ledger";
@@ -39,6 +39,58 @@ const FIN_ROLES=["Manager","Finance","FinanceAssistant"];
 const btnS=(clr,ghost)=>({background:ghost?"#fff":clr,color:ghost?clr:"#fff",border:`1px solid ${clr}`,borderRadius:8,padding:"7px 12px",fontSize:".76rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"});
 export const liqFromSb=r=>({...r,items:Array.isArray(r.items)?r.items:[],amount:num(r.amount)});
 const blankLine=()=>({date:TODAY,supplier:"",description:"",amount:"",account_code:"",receipt_path:"",no_receipt:""});
+const lineEmpty=it=>!num(it.amount)&&!String(it.description||"").trim()&&!String(it.supplier||"").trim()&&!it.receipt_path;
+
+// ── Paste a list (Paulo, 2026-12-09: "can I just upload a list and not enter it
+// one by one?") ── Rows copied from Excel (tab-separated) or a CSV: Date, Store,
+// What, Amount, Account code, Project. A header row names the columns in any
+// order; without one they are read in that order. Nothing is saved until
+// Submit, so every line still passes the form's checks and liquidations_guard.
+// Credit card charges (Paulo: "I give the receipts to the team as VAT filers"):
+// a line with no attached receipt says so (CARD_NO_RECEIPT), which the database
+// already accepts as the reason. Finance still checks every line.
+export const CARD_NO_RECEIPT="Credit card charge: official receipt is with the VAT filer";
+const pad2=n=>String(n).padStart(2,"0");
+export const pasteDate=v=>{
+  const s=String(v||"").trim();let m;
+  if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  if((m=s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/))) return `${m[3].length===2?"20"+m[3]:m[3]}-${pad2(m[1])}-${pad2(m[2])}`;
+  const d=new Date(s);
+  return s&&!isNaN(d)?`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`:"";
+};
+const splitRow=(line,tab)=>{
+  if(tab) return line.split("\t").map(c=>c.trim());
+  const out=[];let cur="",q=false;
+  for(const ch of line){ if(ch==='"'){q=!q;continue;} if(ch===","&&!q){out.push(cur.trim());cur="";continue;} cur+=ch; }
+  out.push(cur.trim());return out;
+};
+const PASTE_COLS={date:/date|petsa/i,supplier:/shop|stor[e]|supplier|merchant|vendor|payee/i,description:/what|desc|item|particular|detail|purpose/i,
+  amount:/amount|amt|total|php|₱/i,account_code:/account|code|coa/i,project:/project|charge|cost ?cent|ce ?no|jo/i};
+const pasteAmount=v=>{const t=String(v||"").replace(/[₱,\s]/g,"").replace(/^\((.*)\)$/,"-$1");return Number(t)||0;};
+// → {lines:[{date,supplier,description,amount,account_code,projectText}], skipped:[{row,why}]}
+export const parsePastedList=text=>{
+  const raw=String(text||"").split(/\r?\n/).filter(l=>l.trim());
+  if(!raw.length) return {lines:[],skipped:[]};
+  const tab=raw.some(l=>l.includes("\t"));
+  let rows=raw.map(l=>splitRow(l,tab));
+  let idx={date:0,supplier:1,description:2,amount:3,account_code:4,project:5};
+  const head=rows[0];
+  if(!head.some(c=>pasteAmount(c)>0&&!pasteDate(c))||head.some(c=>PASTE_COLS.amount.test(c)&&!pasteAmount(c))){
+    const found={};
+    head.forEach((c,i)=>{for(const k of Object.keys(PASTE_COLS)) if(found[k]==null&&PASTE_COLS[k].test(c)){found[k]=i;break;}});
+    if(found.amount!=null){idx={date:-1,supplier:-1,description:-1,amount:-1,account_code:-1,project:-1,...found};rows=rows.slice(1);}
+  }
+  const cell=(r,k)=>idx[k]>=0?String(r[idx[k]]??"").trim():"";
+  const lines=[],skipped=[];
+  rows.forEach((r,i)=>{
+    const amount=pasteAmount(cell(r,"amount"));
+    const description=cell(r,"description")||cell(r,"supplier");
+    if(!(amount>0)){skipped.push({row:i+1,why:amount<0?"a credit / refund (negative)":"no amount"});return;}
+    lines.push({date:pasteDate(cell(r,"date")),supplier:cell(r,"supplier"),description,amount:String(Math.round(amount*100)/100),
+      account_code:(cell(r,"account_code").match(/\b\d{4}\b/)||[""])[0],projectText:cell(r,"project")});
+  });
+  return {lines,skipped};
+};
 
 // Cash Out › Liquidation bumps newSeq; each new value opens one blank form,
 // whether the page was already open or mounts now. Module-level so a later
@@ -61,6 +113,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   const[form,setForm]=useState(null);   // {id?, payee, purpose, project_id, charge_to, items[]}
   const[open,setOpen]=useState(null);
   const[q,setQ]=useState("");
+  const[paste,setPaste]=useState(null); // text of the "Paste a list" box, or null when closed
 
   const load=useCallback(async()=>{
     if(!isSupabaseReady()){setErr("No server connection.");setLoading(false);return;}
@@ -75,6 +128,16 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   const dealById=useMemo(()=>new Map([...deals,...costCenters].filter(d=>d&&d.id).map(d=>[d.id,d])),[deals,costCenters]);
   const projOpts=useMemo(()=>deals.filter(d=>d&&d.id&&!d.isCostCenter).map(d=>({value:d.id,label:projDisplayName(d)})).sort((a,b)=>a.label.localeCompare(b.label)),[deals]);
   const ccOpts=useMemo(()=>costCenters.filter(d=>d&&d.id).map(d=>({value:d.id,label:d.contact||d.client||"Cost center"})),[costCenters]);
+  // A pasted Project cell → the one project / cost center whose name, CE no. or
+  // JO no. contains it; anything else is left for the form's "Charged to".
+  const allOpts=useMemo(()=>[...ccOpts.map(o=>({...o,cc:true})),...projOpts],[ccOpts,projOpts]);
+  const optLabel=id=>{const o=allOpts.find(x=>x.value===id);return o?(o.cc?"🏷 ":"")+o.label:"";};
+  const findProject=t=>{
+    const s=String(t||"").trim().toLowerCase();if(s.length<3) return "";
+    const exact=allOpts.filter(o=>o.label.toLowerCase()===s);if(exact.length===1) return exact[0].value;
+    const hit=allOpts.filter(o=>{const d=dealById.get(o.value)||{};return [o.label,d.ceNo,d.client,d.contact].some(x=>String(x||"").toLowerCase().includes(s));});
+    return hit.length===1?hit[0].value:"";
+  };
   const chargeLabel=r=>{if(!r.project_id) return r.charge_to||"—";const d=dealById.get(r.project_id);return d?(d.isCostCenter?"🏷 "+(d.contact||d.client):projDisplayName(d)):"Project";};
   const mineRow=r=>r.requested_by===me;
   const ownForCheck=r=>mineRow(r)||String(r.payee||"").trim().toLowerCase()===myName.trim().toLowerCase();
@@ -111,6 +174,27 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     const id=await onCreateCostCenter(String(name).trim());
     if(id&&typeof id==="string") setF("project_id",id);
   };
+  const applyPaste=async()=>{
+    const{lines,skipped}=parsePastedList(paste);
+    if(!lines.length){await uiAlert("No lines found. Copy the rows from Excel (Date, Store, What, Amount, Account code, Project) and paste them here.");return;}
+    const codes=new Set(accounts.map(a=>String(a.code)));
+    let badCode=0,badProj=0,noDate=0;
+    const add=lines.map(l=>{
+      const code=codes.has(l.account_code)?l.account_code:"";if(l.account_code&&!code) badCode++;
+      const pid=l.projectText?findProject(l.projectText):"";if(l.projectText&&!pid) badProj++;
+      if(!l.date) noDate++;
+      return {...blankLine(),date:l.date||today,supplier:l.supplier,description:l.description,amount:l.amount,account_code:code,
+        ...(pid?{project_id:pid}:{}),...(l.projectText&&!pid?{project_text:l.projectText}:{})};
+    });
+    setForm(f=>({...f,items:[...f.items.filter(it=>!lineEmpty(it)),...add]}));
+    setPaste(null);
+    const notes=[`${add.length} line${add.length===1?"":"s"} added (${php2(add.reduce((s2,l)=>s2+num(l.amount),0))}).`];
+    if(skipped.length) notes.push(`${skipped.length} row${skipped.length===1?"":"s"} skipped: ${skipped.slice(0,6).map(x=>`row ${x.row} (${x.why})`).join(", ")}${skipped.length>6?"…":""}. A card credit or refund isn't a receipt line: leave it out.`);
+    if(badCode) notes.push(`${badCode} account code${badCode===1?"":"s"} not on the Chart of Accounts: pick them on the lines.`);
+    if(badProj) notes.push(`${badProj} project${badProj===1?"":"s"} not recognised: those lines use "Charged to" above, or fix the name and paste again.`);
+    if(noDate) notes.push(`${noDate} line${noDate===1?"":"s"} had no readable date and got today's: check them.`);
+    if(notes.length>1) await uiAlert({title:"List pasted",message:notes.join("\n\n")});
+  };
   const setLine=(i,k,v)=>setForm(f=>({...f,items:f.items.map((it,j)=>j===i?{...it,[k]:v}:it)}));
   const formTotal=form?r2(form.items.reduce((s,it)=>s+num(it.amount),0)):0;
 
@@ -127,10 +211,12 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     const f=form;
     const items=f.items.filter(it=>num(it.amount)>0||String(it.description||"").trim()).map(it=>({
       date:it.date||today,supplier:String(it.supplier||"").trim(),description:String(it.description||"").trim(),
-      amount:r2(it.amount),account_code:String(it.account_code||"").trim(),receipt_path:it.receipt_path||"",no_receipt:it.receipt_path?"":String(it.no_receipt||"").trim()}));
+      amount:r2(it.amount),account_code:String(it.account_code||"").trim(),receipt_path:it.receipt_path||"",
+      no_receipt:it.receipt_path?"":(String(it.no_receipt||"").trim()||(f.card?CARD_NO_RECEIPT:"")),
+      _project:it.project_id||""}));
     // Same checks as liquidations_guard, so the person sees them before saving.
     if(String(f.purpose||"").trim().length<3){await uiAlert("Say what the money was for.");return;}
-    if(!f.project_id){await uiAlert("Pick the project or cost center this is charged to.");return;}
+    if(!f.project_id&&items.some(it=>!it._project)){await uiAlert("Pick the project or cost center this is charged to (lines without their own project use it).");return;}
     if(!items.length){await uiAlert("Add at least one receipt line.");return;}
     for(let i=0;i<items.length;i++){
       const it=items[i];
@@ -139,17 +225,35 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
       if(accounts.length&&!it.account_code){await uiAlert(`Line ${i+1}: pick the account code (what kind of expense it is). Finance checks it.`);return;}
       if(!it.receipt_path&&it.no_receipt.length<3){await uiAlert(`Line ${i+1}: attach the receipt, or say why there is none.`);return;}
     }
-    const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:f.project_id||null,charge_to:"",items};
+    // One liquidation per project / cost center: a pasted list can cover several.
+    const groups=new Map();
+    items.forEach(({_project,...it})=>{const pid=_project||f.project_id;if(!groups.has(pid)) groups.set(pid,[]);groups.get(pid).push(it);});
+    const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:f.project_id||null,charge_to:"",items:groups.get(f.project_id)||[]};
     if(f.id){
+      if(groups.size>1||!groups.has(f.project_id)){await uiAlert("Some lines are charged to another project. An existing liquidation keeps one project: remove those lines and submit them as a new liquidation.");return;}
       const ok=await patch(f.id,{...body,...(f.status==="Returned"?{status:"Submitted"}:{})});
       if(ok) setForm(null);
       return;
     }
+    if(groups.size>1){
+      const list=[...groups.entries()].map(([pid,its])=>`• ${optLabel(pid)||"Project"}: ${its.length} line${its.length===1?"":"s"}, ${php2(its.reduce((s2,it)=>s2+num(it.amount),0))}`).join("\n");
+      if(!(await uiConfirm({title:`Submit ${groups.size} liquidations?`,message:`This list covers ${groups.size} projects / cost centers, so it goes in as one liquidation each:\n\n${list}`}))) return;
+    }
     setBusy(true);
-    const{data,error}=await supabase.from("liquidations").insert(body).select("*").maybeSingle();
+    const made=[],failed=[];
+    for(const [pid,its] of groups){
+      const{data,error}=await supabase.from("liquidations").insert({...body,project_id:pid,items:its}).select("*").maybeSingle();
+      if(error||!data) failed.push({pid,its,error}); else made.push(liqFromSb(data));
+    }
     setBusy(false);
-    if(error||!data){await fail("Not submitted",error);return;}
-    setRows(rs=>[liqFromSb(data),...rs]);
+    if(made.length) setRows(rs=>[...made,...rs]);
+    if(failed.length){
+      // Keep only what didn't go in, so a retry can't submit a line twice.
+      const keep=new Set(failed.map(x=>x.pid));
+      setForm(fx=>({...fx,items:fx.items.filter(it=>keep.has(it.project_id||fx.project_id))}));
+      await fail(made.length?`${made.length} submitted, ${failed.length} not`:"Not submitted",failed[0].error||"Try again.");
+      return;
+    }
     setForm(null);
     setTab("mine");
   };
@@ -298,6 +402,10 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               </Fld>
             </div>
           </div>
+          {!form.id&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:10,fontSize:".76rem",color:C.ink,cursor:"pointer"}}>
+            <input type="checkbox" checked={!!form.card} onChange={e=>setF("card",e.target.checked)} style={{marginTop:2}}/>
+            <span><b>Credit card charges</b>: the official receipts go to the VAT filer, not attached here. Lines without a receipt say so; Finance still checks each line. Personal charges don't go on a liquidation.</span>
+          </label>}
           <div style={{fontWeight:700,fontSize:".8rem",margin:"12px 0 6px",color:C.ink}}>Receipts</div>
           {form.items.map((it,i)=>(
             <div key={i} style={{border:`1px solid ${C.line}`,borderRadius:10,padding:"8px 10px",marginBottom:8,display:"grid",gridTemplateColumns:mob?"1fr 1fr":"110px 1fr 1.4fr 1.3fr 110px auto",gap:8,alignItems:"end"}}>
@@ -315,15 +423,30 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
                   :<>
                     <label style={{...btnS(C.blue,true),display:"inline-block"}}>📷 Attach receipt<input type="file" accept="image/*,application/pdf" capture="environment" style={{display:"none"}} onChange={e=>upload(i,e.target.files?.[0])}/></label>
                     <span style={{color:C.faint}}>or</span>
-                    <input value={it.no_receipt} onChange={e=>setLine(i,"no_receipt",e.target.value)} placeholder="No receipt because… (e.g. jeepney fare)" style={{flex:"1 1 200px",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"6px 9px",fontFamily:"inherit",fontSize:".76rem"}}/>
+                    <input value={it.no_receipt} onChange={e=>setLine(i,"no_receipt",e.target.value)} placeholder={form.card?"Receipt with the VAT filer (card charge)":"No receipt because… (e.g. jeepney fare)"} style={{flex:"1 1 200px",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"6px 9px",fontFamily:"inherit",fontSize:".76rem"}}/>
                   </>}
+                {(it.project_id||it.project_text)&&<span style={{marginLeft:"auto",color:it.project_id?C.navy:C.bad,fontWeight:600}}>
+                  {it.project_id?`Charged to ${optLabel(it.project_id)}`:`"${it.project_text}" not found: uses Charged to above`}
+                  {" "}<button style={{...linkBtn,color:C.muted}} title="Use Charged to above" onClick={()=>setForm(f=>({...f,items:f.items.map((x,j)=>{if(j!==i) return x;const{project_id,project_text,...rest}=x;return rest;})}))}>✕</button></span>}
               </div>
             </div>
           ))}
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:4}}>
-            <button onClick={()=>setForm(f=>({...f,items:[...f.items,blankLine()]}))} style={btnS(C.navy,true)}>+ Add receipt line</button>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              <button onClick={()=>setForm(f=>({...f,items:[...f.items,blankLine()]}))} style={btnS(C.navy,true)}>+ Add receipt line</button>
+              <button onClick={()=>setPaste(p=>p==null?"":null)} style={btnS(C.blue,true)}>📋 Paste a list</button>
+            </div>
             <div style={{fontSize:".9rem",fontWeight:800,color:C.ink}}>Total {php2(formTotal)}</div>
           </div>
+          {paste!=null&&<div style={{border:`1px dashed ${C.blue}`,borderRadius:10,padding:10,marginTop:10}}>
+            <div style={{fontSize:".74rem",color:C.muted,marginBottom:6}}>Copy the rows from Excel (or a CSV) and paste them here. Columns: <b>Date, Store, What, Amount, Account code, Project</b>. A header row can name them in any order; Account code and Project are optional (Project: name, CE no. or JO no.). Lines are added to the form; nothing is saved until Submit.</div>
+            <textarea value={paste} onChange={e=>setPaste(e.target.value)} rows={7} autoFocus placeholder={"11/03/2026\tShell\tDiesel, site visit\t2,450.00\t5180\tGMD OPEX"}
+              style={{width:"100%",boxSizing:"border-box",border:"1.5px solid #e2e8f0",borderRadius:8,padding:8,fontFamily:"ui-monospace,monospace",fontSize:".74rem"}}/>
+            <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:6}}>
+              <button onClick={()=>setPaste(null)} style={btnS(C.muted,true)}>Cancel</button>
+              <button onClick={applyPaste} disabled={!String(paste).trim()} style={btnS(C.blue)}>Add these lines</button>
+            </div>
+          </div>}
           <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:14}}>
             <button disabled={busy} onClick={()=>setForm(null)} style={btnS(C.muted,true)}>Close</button>
             <button disabled={busy} onClick={saveForm} style={btnS(C.ok)}>{busy?"Saving…":form.id?(form.status==="Returned"?"Resubmit":"Save"):"Submit"}</button>
