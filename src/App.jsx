@@ -9970,6 +9970,19 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         const{data,error}=await supabase.from("purchase_requests").select("status").eq("po_number",poNo);
         if(error) continue;
         if((data||[]).some(r=>["PO Issued","Partially Delivered","Delivered"].includes(r.status))){
+          // The server raises the PO's bill when the PO is issued, whoever issues
+          // it (po_raise_bill, migration 20261213020000): QS can't insert bills, so
+          // a bill raised from a Cost Control approver's device never saved (160 POs,
+          // Nov–Dec 2026). Ask the server, then show its bill; insert our own copy
+          // only if the function isn't there yet.
+          const{data:billId,error:rpcErr}=await supabase.rpc("po_raise_bill",{p_po:poNo});
+          if(!rpcErr){
+            if(billId){
+              const{data:row}=await supabase.from("payables").select("*").eq("id",billId).maybeSingle();
+              if(row){const b=payableFromSb(row);upPayables(ps=>ps.some(p=>p.id===b.id)?ps.map(p=>p.id===b.id?b:p):[b,...ps]);}
+            }
+            return;
+          }
           upPayables(ps=>ps.some(p=>p.poId===poNo&&liveBill(p))?ps:[rec,...ps]);
           sbUpsert("payables",payableToSb(rec),"id").catch(()=>{});
           return;
