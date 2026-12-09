@@ -12,14 +12,24 @@ import {bankOf,bankLabel} from "../data/ledger";
 // by amount, and shows any difference between the bank and Billing (e.g. EWT
 // recorded as cash: Omnivores CE-2026-1069, ₱186,200 in the bank vs ₱190,000
 // recorded). Payments are recorded in Billing first; this only points at them.
+// On a locked day the preparer's link saves at once (savesNow: the sheet calls
+// set_cash_row_link); onApply returns false when nothing was saved, and the
+// modal then stays open.
 
 export const NOT_BILLING_KINDS=["Loan proceeds","Bank transfer (GMD to GMD)","Refund / reimbursement","Owner / capital","Other (not a client payment)"];
 const r2=v=>Math.round((Number(v)||0)*100)/100;
 const f2=v=>`₱${r2(v).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const depKey=x=>`${String(x.p.refNo||"").replace(/\s+/g,"").toUpperCase()}|${x.date}|${bankOf(x.bank)?.id||x.bank}`;
 
-export default function CollectionLinkModal({m,billings=[],deals=[],linkedElsewhere=new Map(),onApply,onClose}){
+export default function CollectionLinkModal({m,billings=[],deals=[],linkedElsewhere=new Map(),onApply,onClose,savesNow=false}){
   const[sel,setSel]=useState(()=>new Set(m.billingPaymentIds||[]));
+  const[busy,setBusy]=useState(false);
+  const apply=async(ids,kind)=>{
+    if(busy) return;
+    setBusy(true);
+    try{ if((await onApply(ids,kind))!==false) onClose(); }
+    finally{ setBusy(false); }
+  };
   const[notBilling,setNotBilling]=useState(m.notBilling||"");
   const[q,setQ]=useState("");
   const dealById=useMemo(()=>new Map(deals.map(d=>[d.id,d])),[deals]);
@@ -94,11 +104,11 @@ export default function CollectionLinkModal({m,billings=[],deals=[],linkedElsewh
         </select>
       </div>
       <div style={{display:"flex",gap:8,marginTop:14,justifyContent:"flex-end"}}>
-        {(m.billingPaymentIds?.length||m.notBilling)&&<button onClick={()=>{onApply([],"");onClose();}} style={{marginRight:"auto",background:"#fff",border:"1.5px solid #fecaca",borderRadius:7,padding:"7px 12px",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",color:"#dc2626",cursor:"pointer"}}>Remove link</button>}
+        {(m.billingPaymentIds?.length||m.notBilling)&&<button disabled={busy} onClick={()=>apply([],"")} style={{marginRight:"auto",background:"#fff",border:"1.5px solid #fecaca",borderRadius:7,padding:"7px 12px",fontFamily:"inherit",fontWeight:700,fontSize:".78rem",color:"#dc2626",cursor:"pointer"}}>Remove link</button>}
         <button onClick={onClose} style={{background:"#fff",border:"1.5px solid #cbd5e1",borderRadius:7,padding:"7px 14px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:"#475569",cursor:"pointer"}}>Cancel</button>
-        <button disabled={!canLink} onClick={()=>{if(!canLink) return;onApply(picked.map(x=>x.id),notBilling);onClose();}}
-          style={{background:canLink?"#1d4ed8":"#e2e8f0",border:"none",borderRadius:7,padding:"7px 16px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:canLink?"#fff":"#94a3b8",cursor:canLink?"pointer":"not-allowed"}}>
-          Link (save the sheet after)
+        <button disabled={!canLink||busy} onClick={()=>{if(!canLink) return;apply(picked.map(x=>x.id),notBilling);}}
+          style={{background:canLink?"#1d4ed8":"#e2e8f0",border:"none",borderRadius:7,padding:"7px 16px",fontFamily:"inherit",fontWeight:700,fontSize:".8rem",color:canLink?"#fff":"#94a3b8",cursor:canLink?"pointer":"not-allowed",opacity:busy?.6:1}}>
+          {busy?"Saving…":savesNow?"Link (saves now)":"Link (save the sheet after)"}
         </button>
       </div>
     </Modal>

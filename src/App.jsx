@@ -11,7 +11,7 @@ import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
 import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
-import {buildOrders,payIsOpen,payBalance} from "./data/ledger";
+import {buildOrders,payIsOpen,payBalance,cashPayPrefill} from "./data/ledger";
 import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
@@ -7805,6 +7805,50 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(!(a===b)) return {ok:false,why:`The ${date} cash sheet was saved on another device after this one loaded it. Tap 🔄 sync (or reload), then link again so nothing on that sheet is overwritten.`};
     return {ok:true};
   };
+  // The preparer links one row on a locked day (Paulo, 2026-12-05): only its
+  // link tags, through set_cash_row_link (migration 20261205040000), which
+  // checks who, which keys and that every id exists, and appends the Audit Trail
+  // entry. The day is then re-read from the server, so this device holds exactly
+  // the server's copy (and its updated_at for the "saved elsewhere" checks).
+  // Returns the RPC result, or null when nothing was saved (toast says why).
+  const setCashRowLink=async(date,list,rowId,patch,label)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection. A link on a locked day saves straight to the server, so try again when you're back online.","error",9000);return null;}
+    let res;
+    try{ res=await _rpcWithTimeout(supabase.rpc('set_cash_row_link',{p_date:date,p_list:list,p_row_id:rowId,p_link:patch,p_label:label||null})); }
+    catch(e){ toastEmit(`Link not saved: ${e?.message||"no answer from the server"}. Try again.`,"error",10000); return null; }
+    const{data,error}=res||{};
+    if(error){toastEmit(`Link not saved: ${error.message}`,"error",10000);return null;}
+    if(!data) return null;
+    const{data:row,error:rerr}=await supabase.from('cash_positions').select('*').eq('date',date).maybeSingle();
+    if(!rerr&&row){
+      const fresh=convertSbCashPos({[date]:row})[date];
+      upCashPos(cp=>({...cp,[date]:fresh}));
+    } else if(data.changed){
+      // Saved, but the re-read failed: patch the row here and leave savedAt as it
+      // was, so a full-day save from this device is refused as out of date.
+      const swap=rows=>(rows||[]).map(r=>r.id===rowId?data.row:r);
+      upCashPos(cp=>{
+        const day=cp[date]; if(!day) return cp;
+        const next={...day,audit:[...(Array.isArray(day.audit)?day.audit:[]),data.auditEntry]};
+        if(list==="collections") next.collections={...day.collections,manualCollections:swap(day.collections?.manualCollections)};
+        else if(list==="checks") next.floatingChecks=swap(day.floatingChecks);
+        else next.disbursements={...day.disbursements,manual:swap(day.disbursements?.manual)};
+        return {...cp,[date]:next};
+      });
+    }
+    return data;
+  };
+  // Audit Trail length of a day on the server (0 if the day isn't there; null
+  // if it couldn't be read). Before a Manager re-saves a locked day.
+  const cashDayAuditLen=async(date)=>{
+    if(!isSupabaseReady()) return null;
+    const{data,error}=await supabase.from('cash_positions').select('audit').eq('date',date).maybeSingle();
+    if(error) return null;
+    if(!data) return 0;
+    let a=data.audit;
+    if(typeof a==="string"){try{a=JSON.parse(a||"[]");}catch(_){a=[];}}
+    return Array.isArray(a)?a.length:0;
+  };
   const saveDayPos=(date,pos)=>{
     // One timestamp for the local copy AND the server row, so the sheet's
     // "updated elsewhere" check compares like with like after a refresh.
@@ -8604,6 +8648,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const[payPayMethod,setPayPayMethod]=useState("Online Transfer"); // Online Transfer | Cash | Check
   const[payPayRef,   setPayPayRef]   =useState("");
   const[payPayDate,  setPayPayDate]  =useState("");   // date the payment actually went out (required)
+  const[payPayCs,    setPayPayCs]    =useState(null); // the cash-sheet row that names this bill (cashPayPrefill), for the date hint
   const[payPayDP,    setPayPayDP]    =useState(false); // subcontractor downpayment: no retention withheld
   const[payPayKind,  setPayPayKind]  =useState("Payment"); // "Payment" | "Retention release"
   const[multiPay,    setMultiPay]    =useState(null);  // one check / transfer paying several bills: {vendor, sel:{id:amount}, date, method, bank, ref}
@@ -10065,7 +10110,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     const ewtRate=Number(data.ewtRate)||0;
     const ewtAmount=ewtRate>0?Math.round(netAmount*ewtRate/100*100)/100:0;
     // Approval gate: a new payable enters as Pending and cannot be paid until a
-    // Manager or Finance Manager approves it. Editing preserves the existing
+    // bill approver (Paolo Gomez, Mar or Paulo: isBillApprover) approves it. Editing preserves the existing
     // decision — UNLESS the amount changed after approval, which resets it to
     // Pending so a larger amount can't ride an old approval.
     let approvalStatus="Pending",approvedBy="",approvedAt=null;
@@ -10101,6 +10146,16 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         if(res.duplicate){await uiAlert({title:"Not saved",message:dupText(res.message)});return;}
       }
       if(!res.ok) toastEmit("⚠️ Payable saved locally but NOT synced to server — do not close this tab!","warning",9000);
+      // The server issues the AP / PRV number on insert (payables_assign_number).
+      // Read it back so the new bill shows its number now, not after a refresh
+      // (Mark has to quote it on the cash sheet). A failed read leaves it blank
+      // until the next load; the number itself is already safe on the server.
+      else if(!editPayId&&!rec.apNumber&&supabase){
+        try{
+          const{data:row}=await supabase.from("payables").select("ap_number").eq("id",rec.id).maybeSingle();
+          if(row?.ap_number){rec.apNumber=row.ap_number;toastEmit(`Saved as ${row.ap_number}.`,"success");}
+        }catch(e){/* shown after the next refresh */}
+      }
     } else {
       toastEmit("⚠️ Payable saved locally only — no server connection. Do not close this tab!","warning",9000);
     }
@@ -10127,8 +10182,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     toastEmit("Warehouse receipt verified — now payable.","success");
   };
   // ── Expense/payable approval gate ────────────────────────────────────────
-  // Only a Manager or the Finance Manager (Finance role) may approve a payable
-  // for payment. Approval is separate from receiving-verification: verification
+  // Only a bill approver (Paolo Gomez, Mar or Paulo: BILL_APPROVERS /
+  // bill_approver(), 2026-11-30) may approve a payable for payment. Approval is separate from receiving-verification: verification
   // confirms goods/work arrived; approval authorizes the spend. A payable must
   // be Approved before it can be paid or routed to a check voucher.
   // Named individuals granted payable-approval WITHOUT holding the Finance role,
@@ -10222,7 +10277,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   };
   const rejectPayable=async(id)=>{
     const p=payables.find(x=>x.id===id); if(!p) return;
-    if(!canApprovePayables){toastEmit("Only a Manager or the Finance Manager can reject a payable.","error");return;}
+    if(!canApprovePayables){toastEmit("Only Paolo Gomez, Mar or Paulo can reject a bill.","error");return;}
     const reason=await uiPrompt("Reason for rejecting this payable (kept on record):","");
     if(reason==null) return;
     if(!(await setPayableDecision(p,"Rejected",(p.notes?p.notes+" · ":"")+"REJECTED: "+(reason||"(no reason given)")))) return;
@@ -10390,8 +10445,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     setPayPayId(p.id);
     setPayPayMode("amount");setPayPayPct("");
     setPayPayAmt(String(balance||""));
-    setPayPayBank(p.payBank||"");setPayPayMethod(p.payMethod||"Online Transfer");setPayPayRef("");
-    setPayPayDate(today);setPayPayDP(false);setPayPayKind("Payment");
+    // A cash-sheet row or cheque that names this bill gives the real day, bank and cheque.
+    const cs=cashPayPrefill(cashPositions,[p.id],payPays);setPayPayCs(cs);
+    setPayPayBank(cs?.bank||p.payBank||"");setPayPayMethod(cs?.checkNo?"Check":(p.payMethod||"Online Transfer"));setPayPayRef(cs?.checkNo||"");
+    setPayPayDate(cs?.date||today);setPayPayDP(false);setPayPayKind("Payment");
     // Subcontractor bills pay by gross progress claim; start from what's left to claim.
     if(payIsSubcon(p)) setPayPayAmt(String(Math.max(0,Math.round(((Number(p.amount)||0)-payableClaimed(p))*100)/100)||""));
   };
@@ -10463,7 +10520,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       onPaySupplier={roleCanInsert("payable_payments")?bills=>{
         const sup=bills.filter(b=>!payIsSubcon(b));
         setPage("finance");setFinTab(billsTab);
-        if(sup.length) setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(sup.filter(b=>(b.vendor||"")===(sup[0].vendor||"")).map(b=>[b.id,String(Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:today,method:"Check",bank:"",ref:""});
+        if(sup.length){
+          const mine=sup.filter(b=>(b.vendor||"")===(sup[0].vendor||""));
+          const cs=cashPayPrefill(cashPositions,mine.map(b=>b.id),payPays);
+          setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(mine.map(b=>[b.id,String(Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:cs?.date||today,method:"Check",bank:cs?.bank||"",ref:cs?.checkNo||"",cs});
+        }
         else openPayModal(bills[0]);
       }:null}
       onNewBilling={roleCanInsert("payables")?r=>{
@@ -10481,7 +10542,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const openRetentionRelease=(p)=>{
     if(!p) return;
     setPayPayId(p.id);setPayPayKind("Retention release");setPayPayMode("amount");setPayPayPct("");
-    setPayPayAmt(String(Number(p.retentionHeld)||0));setPayPayDate(today);setPayPayDP(false);
+    setPayPayAmt(String(Number(p.retentionHeld)||0));setPayPayDate(today);setPayPayDP(false);setPayPayCs(null);
     setPayPayBank(p.payBank||"");setPayPayMethod(p.payMethod||"Online Transfer");setPayPayRef("");
   };
   // Route a floated payable into Check Payables: create a linked Draft check voucher.
@@ -11146,7 +11207,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       render:(_,close)=><PayableForm {...billFormProps} onCancel={close} initial={canBillPo?{...emptyPayForm(),docType:"PRV"}:opexBillForm("PRV")} opexOnly={!canBillPo}/>},
     coCan("payable_payments")&&role!=="Accounting"&&{id:"pay",group:"pay",icon:"💸",label:"Pay bills",wide:true,doneButton:true,
       desc:"Approve and pay bills that are due, one at a time or several in one check or transfer.",
-      render:()=><CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
+      render:()=><CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} cashPositions={cashPositions} today={today}
             canApprove={canApprovePayables} enteredByMe={enteredByMe} canPay={roleCanInsert("payable_payments")}
             onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}/>},
   ].filter(Boolean);
@@ -16447,7 +16508,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} chartOfAccounts={chartOfAccounts} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} chartOfAccounts={chartOfAccounts} onLinkRow={setCashRowLink} fetchDayAuditLen={cashDayAuditLen} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -16462,7 +16523,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             marks PO / WO bills paid here (its own nav item, kept off Cash Position),
             so Running Payables on the Daily Cash Position stays true. */}
         {finTab==="bills"&&AP_HIDDEN&&role!=="Accounting"&&(
-          <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
+          <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} cashPositions={cashPositions} today={today}
             canApprove={canApprovePayables} enteredByMe={enteredByMe} canPay={roleCanInsert("payable_payments")}
             onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}/>
         )}
@@ -16477,7 +16538,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             cash-position disbursement tied to the bill it paid. */}
         {finTab==="expmon"&&(
           <ExpenseMonitoring cashPositions={cashPositions} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent} payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
-            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash}
+            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash} onLockedLink={setCashRowLink}
             onNewPayable={roleCanInsert("payables")?()=>openBillForm({...emptyPayForm(),docType:"AP"}):null}
             onEditPayable={roleCanInsert("payables")?p=>openBillForm({...p},p.id):null}/>
         )}
@@ -16600,7 +16661,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   flagged, and the supplier's payment history one click away. The
                   per-bill AP Log was removed 2026-11-15 (Paulo: "we don't use it"); its edit,
                   delete and release-retention buttons moved onto these rows. */}
-              <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
+              <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} cashPositions={cashPositions} today={today}
                 canApprove={canApprovePayables} enteredByMe={enteredByMe} canPay={roleCanInsert("payable_payments")}
                 onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}
                 onEdit={p=>openBillForm({...p},p.id)} onDelete={canonRole(role)==="Manager"?p=>delPayable(p.id):null}
@@ -16635,7 +16696,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 const invalid=!(cash>0)||overLimit||!payPayBank||!payPayDate||noRef||releaseBlocked||(release&&!(held>0));
                 const pctPaidSoFar=contract>0?Math.round(paid/contract*100):0;
                 const history=paysOf(p.id).slice().sort((a,b)=>String(b.payDate).localeCompare(String(a.payDate)));
-                const close=()=>{setPayPayId(null);setPayPayAmt("");setPayPayMode("amount");setPayPayPct("");setPayPayBank("");setPayPayMethod("Online Transfer");setPayPayRef("");setPayPayDate("");setPayPayDP(false);setPayPayKind("Payment");};
+                const close=()=>{setPayPayId(null);setPayPayAmt("");setPayPayMode("amount");setPayPayPct("");setPayPayBank("");setPayPayMethod("Online Transfer");setPayPayRef("");setPayPayDate("");setPayPayDP(false);setPayPayKind("Payment");setPayPayCs(null);};
                 const base=sub?contract:contract; // % is always of the full contract
                 const setFromPct=(v)=>{setPayPayPct(v);const q=Number(v)||0;setPayPayAmt(q>0?String(Math.round(base*q/100*100)/100):"");};
                 const chip={border:"1px solid #bfdbfe",background:"#eff6ff",color:"#1d4ed8",borderRadius:6,padding:"4px 10px",fontSize:".72rem",cursor:"pointer",fontWeight:700,fontFamily:"inherit"};
@@ -16704,7 +16765,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                     <div style={{borderTop:`1px solid ${ERP.line}`,marginTop:12,paddingTop:12}}>
                       <div style={{fontSize:".7rem",fontWeight:800,color:ERP.navy,textTransform:"uppercase",letterSpacing:".5px",marginBottom:8}}>Payment Details</div>
                       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                        <Fld label="Payment date" required><Inp type="date" value={payPayDate} onChange={e=>setPayPayDate(e.target.value)}/></Fld>
+                        <Fld label="Payment date" required hint={payPayCs?(payPayDate===payPayCs.date?`From the cash sheet ${payPayCs.date}.`:`The cash sheet has it on ${payPayCs.date}.`):undefined}><Inp type="date" value={payPayDate} onChange={e=>setPayPayDate(e.target.value)}/></Fld>
                         <Fld label="Paid from (Bank / Account)" required>
                           <Sel value={payPayBank} onChange={e=>setPayPayBank(e.target.value)}>
                             <option value="">— Select —</option>
@@ -16769,7 +16830,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   <Modal open onClose={()=>setMultiPay(null)} title="Pay several bills at once">
                     <div style={{fontSize:".8rem",color:"#475569",marginBottom:10}}>One check or transfer that covers several bills of the same supplier. Each bill gets its own line in its payment history, linked to this one payment. Subcontractor bills are paid one at a time because of retention.</div>
                     <Fld label="Supplier" required>
-                      <Sel value={multiPay.vendor||""} onChange={e=>set({vendor:e.target.value,sel:{}})}>
+                      <Sel value={multiPay.vendor||""} onChange={e=>set({vendor:e.target.value,sel:{},cs:null})}>
                         <option value="">— Select supplier —</option>
                         {vendors.map(v=><option key={v} value={v}>{v}</option>)}
                       </Sel>
@@ -16791,7 +16852,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                       </div>
                     )}
                     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      <Fld label="Payment date" required><Inp type="date" value={multiPay.date||""} onChange={e=>set({date:e.target.value})}/></Fld>
+                      <Fld label="Payment date" required hint={multiPay.cs?(multiPay.date===multiPay.cs.date?`From the cash sheet ${multiPay.cs.date}.`:`The cash sheet has it on ${multiPay.cs.date}.`):undefined}><Inp type="date" value={multiPay.date||""} onChange={e=>set({date:e.target.value})}/></Fld>
                       <Fld label="Paid from (Bank / Account)" required>
                         <Sel value={multiPay.bank||""} onChange={e=>set({bank:e.target.value})}>
                           <option value="">— Select —</option>
