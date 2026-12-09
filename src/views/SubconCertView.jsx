@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useCallback} from "react";
-import {supabase,isSupabaseReady} from "../supabaseClient";
+import {supabase,isSupabaseReady,sbUploadFile,sbGetPublicUrl} from "../supabaseClient";
 import {toastEmit,uiPrompt} from "../shared";
 import {projDisplayName} from "../core";
 
@@ -14,6 +14,10 @@ import {projDisplayName} from "../core";
 // 20261105160000_subcon_billing_per_progress_claim.sql). Only a PM
 // named on the project card, Operations or a Manager can certify — the list
 // comes from list_subcon_billings(), which already filters to those projects.
+// Documents (Paulo 2026-12-04, migration 20261205060000): raising the % needs the
+// subcon's accomplishment report on the billing; 100% also needs the signed COC.
+// The PM can attach them here (fabhub-files/subcon-docs/…); Finance attaches the
+// billing statement on the bill form. list_subcon_billing_docs() gives the paths.
 
 const scNum=v=>Number(v)||0;
 const scPeso=v=>"₱"+scNum(v).toLocaleString("en-PH",{minimumFractionDigits:0,maximumFractionDigits:0});
@@ -25,12 +29,16 @@ export default function SubconCertView({session,deals=[],sendTelegramNotificatio
   const[showAll,setShowAll]=useState(false);
   const[form,setForm]=useState({}); // payable id → {pct, note}
   const[busy,setBusy]=useState(false);
+  const[docs,setDocs]=useState({}); // payable id → {invoice_doc_path, report_doc_path, coc_doc_path}
+  const[files,setFiles]=useState({}); // group key → {report: File, coc: File}
 
   const load=useCallback(async()=>{
     if(!isSupabaseReady()){setLoading(false);return;}
     const{data,error}=await supabase.rpc("list_subcon_billings");
     if(error) toastEmit("⚠ "+scErr(error),"error");
     setRows(data||[]);
+    const{data:dd}=await supabase.rpc("list_subcon_billing_docs");
+    setDocs(Object.fromEntries((dd||[]).map(d=>[d.id,d])));
     setLoading(false);
   },[]);
   useEffect(()=>{load();},[load]);
@@ -60,18 +68,28 @@ export default function SubconCertView({session,deals=[],sendTelegramNotificatio
     ["financialcontrol","procurement"].forEach(ch=>sendTelegramNotification(ch,msg));
   };
 
+  const docOf=(r,col)=>docs[r.id]?.[col]||"";
+  const cocOnWo=r=>r.bills.some(b=>docs[b.id]?.coc_doc_path);
   const certify=async r=>{
     const f=form[r.id]||{};
     const pct=Number(f.pct);
     if(!(pct>0&&pct<=100)){toastEmit("Enter the % of work done (1–100).","warning");return;}
     if(String(f.note||"").trim().length<5){toastEmit("Say what you inspected (e.g. site walk, accomplishment report).","warning");return;}
+    const fl=files[r.key]||{};
+    const raising=pct>scNum(r.verification_pct);
+    if(raising&&!docOf(r,"report_doc_path")&&!fl.report){toastEmit("Attach the subcontractor's accomplishment report for this billing first.","warning",7000);return;}
+    if(raising&&pct>=100&&!cocOnWo(r)&&!fl.coc){toastEmit("Attach the signed Certificate of Completion (COC) to certify 100%.","warning",7000);return;}
     setBusy(true);
-    const{error}=await supabase.rpc("certify_subcon_billing",{p_payable:r.id,p_pct:pct,p_note:f.note.trim()});
+    const up=async file=>file?await sbUploadFile(`subcon-docs/${r.id}`,file):"";
+    const reportPath=await up(fl.report), cocPath=await up(fl.coc);
+    if((fl.report&&!reportPath)||(fl.coc&&!cocPath)){setBusy(false);toastEmit("Upload failed — try again.","error");return;}
+    const{error}=await supabase.rpc("certify_subcon_billing",{p_payable:r.id,p_pct:pct,p_note:f.note.trim(),p_report_path:reportPath||null,p_coc_path:cocPath||null});
     setBusy(false);
     if(error){toastEmit("⚠ "+scErr(error),"error",9000);return;}
     notify(r,"✅ <b>Subcon work certified</b>",`Certified: ${pct}% of ${scPeso(r.contract)} = ${scPeso(pct/100*scNum(r.contract))} payable to date\nNote: ${f.note.trim()}`);
     toastEmit(`Certified ${pct}% — Finance can now pay up to ${scPeso(pct/100*scNum(r.contract))}.`,"success");
     setForm(x=>({...x,[r.id]:{}}));
+    setFiles(x=>({...x,[r.key]:{}}));
     load();
   };
   const dispute=async r=>{
@@ -132,6 +150,13 @@ export default function SubconCertView({session,deals=[],sendTelegramNotificatio
                   </div>
                 ))}
               </div>
+              <div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:".72rem",marginBottom:8}}>
+                {[["Billing statement",docOf(r,"invoice_doc_path"),"Finance uploads it on the billing · no payment without it"],
+                  ["Accomplishment report",docOf(r,"report_doc_path"),"needed to certify more work"],
+                  ["COC",r.bills.map(b=>docs[b.id]?.coc_doc_path).find(Boolean)||"","needed to certify 100%"]].map(([k,path,why])=>(
+                  <span key={k} style={{color:path?"#047857":"#b45309"}}>{path?"✓":"✗"} {k}{path?<> · <a href={sbGetPublicUrl(path)||"#"} target="_blank" rel="noreferrer">View</a></>:<span style={{color:"#94a3b8"}}> ({why})</span>}</span>
+                ))}
+              </div>
               {r.last_note&&<div style={{fontSize:".72rem",color:r.last_action==="Disputed"?"#b91c1c":"#475569",marginBottom:8}}>{r.last_action==="Disputed"?"⛔ Disputed":"Last note"}: {r.last_note}</div>}
               {open(r)&&(
                 <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
@@ -139,6 +164,10 @@ export default function SubconCertView({session,deals=[],sendTelegramNotificatio
                     placeholder={`% done (now ${pct}%)`} aria-label="Percent of work done" style={{...inp,width:130}}/>
                   <input value={f.note??""} onChange={e=>setForm(x=>({...x,[r.id]:{...f,note:e.target.value}}))}
                     placeholder="What did you inspect? (site walk, accomplishment report…)" aria-label="Inspection note" style={{...inp,flex:"1 1 240px"}}/>
+                  <label style={{fontSize:".72rem",color:"#475569",display:"flex",gap:4,alignItems:"center"}}>Report{docOf(r,"report_doc_path")?" (replace)":""}
+                    <input type="file" accept="image/*,application/pdf" onChange={e=>{const fl=e.target.files&&e.target.files[0];setFiles(x=>({...x,[r.key]:{...(x[r.key]||{}),report:fl||null}}));}} style={{fontSize:".7rem",maxWidth:170}} aria-label="Accomplishment report"/></label>
+                  {(Number(f.pct)>=100||pct>=100)&&<label style={{fontSize:".72rem",color:"#475569",display:"flex",gap:4,alignItems:"center"}}>COC
+                    <input type="file" accept="image/*,application/pdf" onChange={e=>{const fl=e.target.files&&e.target.files[0];setFiles(x=>({...x,[r.key]:{...(x[r.key]||{}),coc:fl||null}}));}} style={{fontSize:".7rem",maxWidth:170}} aria-label="Certificate of completion"/></label>}
                   <button disabled={busy} onClick={()=>certify(r)} style={{background:"#059669",color:"#fff",border:"none",borderRadius:8,padding:"7px 14px",fontFamily:"inherit",fontSize:".78rem",fontWeight:700,cursor:"pointer"}}>✓ Certify</button>
                   <button disabled={busy} onClick={()=>dispute(r)} style={{background:"#fef2f2",color:"#dc2626",border:"1.5px solid #fecaca",borderRadius:8,padding:"6px 12px",fontFamily:"inherit",fontSize:".78rem",fontWeight:700,cursor:"pointer"}}>Dispute</button>
                 </div>

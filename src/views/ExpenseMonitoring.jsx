@@ -1,5 +1,5 @@
 import React,{useState,useMemo} from "react";
-import {today as TODAY,Modal,Fld,Inp,Sel,uiAlert,uiPrompt,cashCanEdit,cashDayLocked,addDaysLocalISO} from "../shared";
+import {today as TODAY,Modal,Fld,Inp,Sel,uiAlert,uiPrompt,cashCanEdit,cashDayLocked,cashLinkPatch,addDaysLocalISO} from "../shared";
 import {projDisplayName} from "../core";
 import {num,r2,php2,vendorKey,bankOf,bankLabel,cashMovements,reconcileLedger,payBalance,payIsOpen,NO_BILL_KINDS,PRV_KINDS,isPrvKind,prvCategory,managerOnlyKind} from "../data/ledger";
 import {chip,linkBtn,LedgerHost} from "./Ledgers";
@@ -39,7 +39,7 @@ const Card=({title,desc,right,children})=>(
   </div>
 );
 
-export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIsCurrent,payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],today=TODAY,role="",username="",userName="",canPay=false,onPayMany,onNewPayable,onEditPayable,onNewPrv=null}){
+export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIsCurrent,payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],today=TODAY,role="",username="",userName="",canPay=false,onPayMany,onNewPayable,onEditPayable,onNewPrv=null,onLockedLink=null}){
   const[day,setDay]=useState(today);
   const[cat,setCat]=useState("All");
   const[due,setDue]=useState("open");
@@ -195,7 +195,7 @@ export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIs
       </Card>
 
       {linkFor&&<LinkModal key={linkFor.m.key} m={linkFor.m} r={linkFor.r} onClose={()=>setLinkFor(null)} payables={payables} payPays={payPays} cashPositions={cashPositions} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent}
-        role={role} username={username} userName={userName} canPay={canPay} onPayMany={onPayMany} projName={projName} onNewPrv={onNewPrv}/>}
+        role={role} username={username} userName={userName} canPay={canPay} onPayMany={onPayMany} projName={projName} onNewPrv={onNewPrv} onLockedLink={onLockedLink}/>}
       <LedgerHost open={ledger} setOpen={setLedger} prs={prs} swos={swos} payables={payables} payPays={payPays} exps={exps} deals={deals} today={today}/>
     </div>
   );
@@ -203,8 +203,11 @@ export default function ExpenseMonitoring({cashPositions={},saveDayPos,cashDayIs
 
 // Also used by the Daily Cash Position row 🔗 (onSheetLink): there the link is
 // applied as an ordinary sheet edit and saved with the sheet's own Save (day
-// lock, Manager reason, "updated elsewhere" check), so nothing is written here.
-export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPositions,saveDayPos,cashDayIsCurrent,role,username,userName,canPay,onPayMany,projName=()=>"",onSheetLink,onNewPrv=null}){
+// lock, Manager reason, "updated elsewhere" check), so nothing is written here;
+// on a locked day (sheetSavesNow) the sheet saves the link at once instead.
+// onLockedLink (2026-12-05): the preparer links a row on a locked day through
+// set_cash_row_link (link tags of that one row only, never an amount).
+export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPositions,saveDayPos,cashDayIsCurrent,role,username,userName,canPay,onPayMany,projName=()=>"",onSheetLink,onNewPrv=null,sheetSavesNow=false,onLockedLink=null}){
   const initial=m.payableIds?.length?m.payableIds:(r.status==="suggested"?r.payableIds:[]);
   const[sel,setSel]=useState(()=>new Set(initial));
   const[q,setQ]=useState("");
@@ -219,7 +222,9 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
   const vk=vendorKey(m.payee);
   const isMgr=role==="Manager";
   const locked=cashDayLocked(m.date);
-  const canSheet=onSheetLink?true:cashCanEdit(role,username)&&(!locked||isMgr);
+  const canSheet=onSheetLink?true:cashCanEdit(role,username)&&(!locked||isMgr||!!onLockedLink);
+  // The preparer on a locked day: the link goes through set_cash_row_link.
+  const viaRpc=!onSheetLink&&canSheet&&locked&&!isMgr&&!!onLockedLink;
   // Candidates: open bills, plus bills settled in the last 60 days (the payment may
   // already be recorded in Supplier Bills). Same supplier first.
   const cutoff=addDaysLocalISO(m.date,-60);
@@ -264,7 +269,7 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
     if(noBill&&!canSheet){await uiAlert("Only Managers and the cash-position preparer can tag the cash sheet, and only on an open day.");return;}
     if(!canSheet&&!willRecord){await uiAlert("You can't change this cash-position day, and there's no payment to record.");return;}
     if(willRecord&&method==="Check"&&!ref.trim()){await uiAlert("Enter the check number.");return;}
-    if(willRecord&&notApproved.length){await uiAlert(`${notApproved.map(billLabel).join(", ")} ${notApproved.length>1?"aren't":"isn't"} approved yet. A Manager or Finance Manager approves it in Payables › Bills first.`);return;}
+    if(willRecord&&notApproved.length){await uiAlert(`${notApproved.map(billLabel).join(", ")} ${notApproved.length>1?"aren't":"isn't"} approved yet, so the AP payment can't be recorded. Paolo Gomez, Mar or Paulo approves it in Payables › Bills.\n\nTo link it now, untick "Also record the AP payment" and Save; record the payment once it's approved.`);return;}
     let pastEdit=null;
     if(!onSheetLink&&canSheet&&locked&&isMgr){
       const why=await uiPrompt({title:`${m.date} is locked`,tone:"warning",confirmLabel:"Link on locked day",message:"This cash-position day has locked. As a Manager you can still link the disbursement; the reason is kept in the Audit Trail and sent to management.\n\nWhy?"});
@@ -275,16 +280,21 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
     try{
       // The cash sheet on this device must be the server's latest, or the link
       // would overwrite a newer save. Checked before any payment is recorded.
-      if(!onSheetLink&&canSheet&&cashDayIsCurrent){
+      if(!onSheetLink&&canSheet&&!viaRpc&&cashDayIsCurrent){
         const fresh=await cashDayIsCurrent(m.date);
         if(!fresh.ok){await uiAlert(fresh.why);return;}
       }
+      // Locked day, preparer: the row must be on the server with an id (checked
+      // before any payment is recorded).
+      if(viaRpc&&!m.rowId){await uiAlert("This row has no id yet, so it can't be linked on a locked day. Ask a Manager to save that day once.");return;}
       if(willRecord){
         const ok=await onPayMany(entries,{date:m.date,method,bank:bankOf(m.bank)?.id||m.bank||"",ref:ref.trim(),note:`Cash position ${m.date}: ${m.payee||""} ${php2(m.amount)}`.trim()});
         if(!ok) return;
       }
       if(onSheetLink){
-        onSheetLink(noBill&&!prvMode?[]:[...sel],noBill);
+        // false = not applied (row gone, or the locked-day save failed): stay open.
+        const applied=await onSheetLink(noBill&&!prvMode?[]:[...sel],noBill);
+        if(applied===false) return;
       } else if(canSheet){
         const dayPos=cashPositions[m.date];
         // A cheque (cash sheet item 3) is tagged on the sheet where it was issued.
@@ -302,6 +312,13 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
         md[idx]=row;
         const at=new Date().toISOString();
         const label=prvMode?`${noBill}: ${ids.length?picked.map(billLabel).join(", "):"PRV to follow"}`:noBill?`no bill (${noBill})`:ids.length?picked.map(billLabel).join(", "):"removed";
+        if(viaRpc){
+          const list=isCheck?"checks":"disbursements";
+          const patch=cashLinkPatch(list,rows[idx],row);
+          if(Object.keys(patch).length&&!(await onLockedLink(m.date,list,rows[idx].id,patch,label))) return;
+          onClose();
+          return;
+        }
         const entry={at,by:userName||"—",action:"Edited",changes:[{field:`Bill link · ${m.payee||"disbursement"} ${php2(m.amount)} → ${label}`,note:true}]};
         if(pastEdit) entry.pastEdit=pastEdit;
         saveDayPos(m.date,{...dayPos,...(isCheck?{floatingChecks:md}:{disbursements:{...dayPos.disbursements,manual:md}}),audit:[...(Array.isArray(dayPos.audit)?dayPos.audit:[]),entry],savedAt:at});
@@ -314,7 +331,8 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
     <Modal open onClose={()=>!busy&&onClose()} title={`Link disbursement · ${php2(m.amount)}`} wide>
       <div style={{fontSize:".78rem",color:"#475569",marginBottom:10}}>{m.date} · {bankLabel(m.bank)} · <b>{m.payee||"—"}</b>{m.particulars?` · ${m.particulars}`:""}</div>
       {!canSheet&&<div style={{background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:8,padding:"7px 10px",fontSize:".72rem",color:"#9a3412",marginBottom:10}}>{locked?"This day is locked: only a Manager can link it on the cash sheet.":"Only Managers and the cash-position preparer can tag the cash sheet."} You can still record the AP payment.</div>}
-      {onSheetLink&&<div style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:8,padding:"7px 10px",fontSize:".72rem",color:"#1e40af",marginBottom:10}}>The link is added to this row on the sheet. Save the cash position to keep it. A payment you record here is saved to AP right away.</div>}
+      {onSheetLink&&!sheetSavesNow&&<div style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:8,padding:"7px 10px",fontSize:".72rem",color:"#1e40af",marginBottom:10}}>The link is added to this row on the sheet. Save the cash position to keep it. A payment you record here is saved to AP right away.</div>}
+      {(sheetSavesNow&&onSheetLink||viaRpc)&&<div style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:8,padding:"7px 10px",fontSize:".72rem",color:"#1e40af",marginBottom:10}}>{m.date} is locked: only the link changes (never the amount), and it saves straight away to the cash sheet and its Audit Trail. A payment you record here is saved to AP right away.</div>}
       <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:10,fontSize:".76rem"}}>
         <span style={{fontWeight:700,color:"#475569"}}>This paid:</span>
         <select value={noBill} onChange={e=>setNoBill(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"6px 9px",fontFamily:"inherit",fontSize:".78rem",background:"#fff"}} aria-label="What this disbursement paid">
