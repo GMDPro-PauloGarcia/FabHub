@@ -1,12 +1,26 @@
 import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
-import {today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked} from "../shared";
-import {arSummary} from "../core";
+import {ProjectSelect,AccountSelect,today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,toastEmit,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked,cashLinkPatch} from "../shared";
+import {arSummary,projDisplayName} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
-import {NO_BILL_KINDS,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START} from "../data/ledger";
+import {NO_BILL_KINDS,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
 
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
 const BILL_TYPE="Supplier / subcon bill";
+const PROJECT_PAYROLL="Payroll – project-based";
+// Extra words the Type search matches (payee names and everyday words Mark types).
+const TYPE_WORDS={
+  [BILL_TYPE]:"supplier subcon subcontractor materials po wo ap invoice",
+  "Payroll – office":"salary salaries sahod office staff 6000","Payroll – production":"salary sahod production weekly saturday 5030",
+  "Payroll – project-based":"salary sahod project site labor labour installer 5230","Payroll":"salary sahod site other",
+  "Gov't – SSS":"sss contribution loan remittance 6050","Gov't – PhilHealth":"philhealth phic contribution remittance 6050",
+  "Gov't – Pag-IBIG":"pagibig pag-ibig hdmf contribution loan remittance 6050","Rent":"rental lease landlord office warehouse 5000",
+  "Utilities – electricity":"meralco power electric light 6100","Utilities – water":"maynilad manila water 6100",
+  "Utilities – phone / internet":"globe pldt converge smart internet wifi phone telephone 6100",
+  "Bank transfer (GMD to GMD)":"transfer fund inter-bank interbank","Loan / financing":"loan amortization amortisation interest bank financing",
+  "Petty cash / liquidation":"petty cash replenish refill liquidation revolving fund","Tax / government":"bir tax vat ewt permit 6300",
+  "Owner / officer":"owner officer director drawing advance","Other (no bill)":"other misc miscellaneous",
+};
 // A row of this Type names its loan (🏦, CashRowLoanModal): principal lowers the
 // loan, interest is 6950 Interest Expense (2026-12-04).
 const LOAN_TYPE="Loan / financing";
@@ -14,7 +28,7 @@ import CollectionLinkModal from "./CollectionLink";
 import {bankLoanStatus,creditLineStatus,CashRowLoanModal} from "./LoansView";
 
 // ── Currency input: shows grouped digits, edits raw ────────────────────────────
-const CurrInp=({value,onChange,placeholder="—",style:sx={}})=>{
+const CurrInp=({value,onChange,placeholder="—",style:sx={},disabled=false})=>{
   const fmt=v=>{
     const n=Number(String(v).replace(/,/g,""));
     if(!v&&v!==0) return "";
@@ -29,7 +43,7 @@ const CurrInp=({value,onChange,placeholder="—",style:sx={}})=>{
   },[value]);
   const base={textAlign:"right",border:"1px solid transparent",borderRadius:4,padding:"4px 6px",fontFamily:"inherit",fontSize:".8rem",color:"#0f172a",background:"transparent",width:"100%",boxSizing:"border-box",outline:"none",...(sx||{})};
   return(
-    <input type="text" className="dcp-inp" value={display}
+    <input type="text" className="dcp-inp" value={display} disabled={disabled}
       onChange={e=>setDisplay(e.target.value)}
       onFocus={e=>{const raw=strip(e.target.value);setDisplay(raw);e.target.select();}}
       onBlur={e=>{
@@ -44,7 +58,7 @@ const CurrInp=({value,onChange,placeholder="—",style:sx={}})=>{
 // ── Wrapping text cell: a one-row textarea that grows to fit its content ──────
 // Long particulars/payees wrap instead of being cut off. Enter is blocked so the
 // field stays single-entry; the value is passed through untouched (no trimming).
-const WrapCell=({value,onType,placeholder})=>{
+const WrapCell=({value,onType,placeholder,disabled=false})=>{
   const ref=useRef(null);
   const fit=()=>{const el=ref.current;if(!el) return;el.style.height="auto";el.style.height=el.scrollHeight+"px";};
   useLayoutEffect(fit,[value]);
@@ -57,7 +71,7 @@ const WrapCell=({value,onType,placeholder})=>{
     return()=>ro.disconnect();
   },[]);
   return(
-    <textarea ref={ref} rows={1} value={value} placeholder={placeholder}
+    <textarea ref={ref} rows={1} value={value} placeholder={placeholder} disabled={disabled}
       onChange={e=>onType(e.target.value)}
       onKeyDown={e=>{if(e.key==="Enter") e.preventDefault();}}
       style={{display:"block",width:"100%",boxSizing:"border-box",border:"1px solid transparent",borderRadius:4,padding:"5px 8px",fontFamily:"inherit",fontSize:".8rem",lineHeight:1.35,background:"transparent",color:"#0f172a",outline:"none",resize:"none",overflow:"hidden",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}/>
@@ -76,7 +90,14 @@ function DailyCashPosition({
   // it sums (App's goCollect / goBills / Loans); Checks scrolls to the table here.
   onGoCollect=null,onGoBills=null,onOpenLoans=null,onLoans=null,
   // Phase 2 (2026-12-04): opens a new PRV (payment request) prefilled from a row.
-  onNewPrv=null
+  onNewPrv=null,
+  // Link-only on a locked day (2026-12-05): onLinkRow(date, list, rowId, patch,
+  // label) saves one row's link tags through set_cash_row_link; fetchDayAuditLen
+  // (date) reads the server's Audit Trail length before a Manager re-saves a
+  // locked day, so links made since this device loaded it aren't overwritten.
+  onLinkRow=null,fetchDayAuditLen=null,
+  // One expense, one account (2026-12-08): the chart the account search reads.
+  chartOfAccounts=[]
 }){
   const floatRef=useRef(null);
   const[selDate,setSelDate]=useState(today);
@@ -89,6 +110,18 @@ function DailyCashPosition({
   const readOnly=!canWrite||(dayLocked&&!isMgr);
   const readOnlyRef=useRef(false);
   readOnlyRef.current=readOnly;
+  // Link-only (Paulo, 2026-12-05: "Mark can link past collections etc"): on a
+  // locked, saved day the preparer can still say what each row is (Type, bill /
+  // PRV, Billing payment, loan). Each link saves at once through onLinkRow
+  // (set_cash_row_link); amounts, banks, payees, cheque status and notes stay
+  // locked (readOnly is still true, so f() and the Save paths stay off).
+  const linkOnly=readOnly&&canWrite&&dayLocked&&!isMgr&&!!onLinkRow&&!!cashPositions[selDate];
+  const canLinkRows=!readOnly||linkOnly;
+  const[linkBusy,setLinkBusy]=useState(false);
+  // A Manager's change to a locked day goes only through Save Position (reason,
+  // Telegram, server check above). The silent auto-saves skip it.
+  const lockedMgrRef=useRef(false);
+  lockedMgrRef.current=dayLocked&&isMgr;
   const[saved,setSaved]    =useState(false);
   const[dirty,setDirty]    =useState(false);   // unsaved local edits on the current day
   const[histOpen,setHistOpen]=useState(false);
@@ -183,7 +216,10 @@ function DailyCashPosition({
   // in-memory day would be lost). So on unmount, if the current day still has unsaved
   // edits, auto-save them — same save-by-default policy used when switching dates.
   const brokenRef=useRef(false);                // day has missing carried checks → never auto-save it
-  useEffect(()=>()=>{ if(dirtyRef.current&&!cashStaleRef.current&&!brokenRef.current&&!readOnlyRef.current){ try{ saveRef.current(); }catch(_){} } },[]);
+  useEffect(()=>()=>{
+    if(dirtyRef.current&&lockedMgrRef.current){ toastEmit("Your unsaved changes to a locked cash-position day were NOT saved: a locked day is changed only with Save Position, which asks for the reason.","error",10000); return; }
+    if(dirtyRef.current&&!cashStaleRef.current&&!brokenRef.current&&!readOnlyRef.current){ try{ saveRef.current(); }catch(_){} }
+  },[]);
 
   const switchDate=async (d)=>{
     if(!d||d===selDate) return;
@@ -216,6 +252,12 @@ function DailyCashPosition({
         if(!keep) return;
         setSelDate(d);loadDay(d);return;
       }
+      if(dayLocked&&isMgr){
+        const discard=await uiConfirm({title:`${fmtDate(selDate)} is locked`,tone:"warning",confirmLabel:`Discard and open ${fmtDate(d)}`,
+          message:`You have unsaved changes for ${fmtDate(selDate)}, a locked day. A locked day is changed only with Save Position, which asks for the reason.\n\n• OK = Discard these changes and open ${fmtDate(d)}\n• Cancel = Stay here and use Save Position`});
+        if(!discard) return;
+        setSelDate(d);loadDay(d);return;
+      }
       const save=(await uiConfirm(
         `You have unsaved changes for ${fmtDate(selDate)}.\n\n`+
         `• OK = Save them, then open ${fmtDate(d)}\n`+
@@ -246,6 +288,18 @@ function DailyCashPosition({
       if(parts.length===3) return {...p,[parts[0]]:{...p[parts[0]],[parts[1]]:{...p[parts[0]][parts[1]],[parts[2]]:val}}};
       return p;
     });
+  };
+
+  // Link-only save of one row's link tags (see linkOnly). Sends only the keys
+  // that change; the server checks who, which keys and that every id exists,
+  // and appends the Audit Trail entry. The day then reloads from the server.
+  const saveLink=async(list,oldRow,newRow,label=null)=>{
+    if(!oldRow?.id){await uiAlert("This row has no id yet, so it can't be linked on a locked day. Ask a Manager to save the day once.");return false;}
+    const patch=cashLinkPatch(list,oldRow,newRow);
+    if(!Object.keys(patch).length) return true;
+    setLinkBusy(true);
+    try{ return !!(await onLinkRow(selDate,list,oldRow.id,patch,label)); }
+    finally{ setLinkBusy(false); }
   };
 
   const n=(v)=>Number(String(v).replace(/,/g,""))||0;
@@ -297,6 +351,9 @@ function DailyCashPosition({
     }
     if(v===BILL_TYPE){o.billPending=!((Array.isArray(o.payableIds)&&o.payableIds.length)||o.payableId);delete o.noBill;}
     else{delete o.billPending;delete o.payableId;o.payableIds=[];if(v) o.noBill=v; else delete o.noBill;}
+    // A new Type takes its own default account; a code picked for another Type
+    // doesn't carry over.
+    if(String(r?.noBill||"")!==String(o.noBill||"")){delete o.acctCode;if(o.noBill!==PROJECT_PAYROLL) delete o.projectId;}
     return o;
   };
   const typeRequired=selDate>=CASH_TYPE_START;
@@ -307,25 +364,68 @@ function DailyCashPosition({
   const prvPending=r=>isPrvKind(r?.noBill)&&n(r.amount)>0&&!(Array.isArray(r.payableIds)&&r.payableIds.length);
   const prvPendingDisb=manualDisb.filter(prvPending).length;
   const prvPendingChecks=floatChecks.filter(c=>!c.cleared&&prvPending(c)).length;
+  // Type is a search box (2026-12-08): type "meralco", "sahod", "sss" or a code.
+  // The label carries the account the Type books to.
+  const kindLabel=k=>KIND_ACCOUNT[k]?`${k} · ${KIND_ACCOUNT[k]}`:k;
+  const cellBox=bad=>({fontSize:".72rem",padding:"4px 22px 4px 6px",borderRadius:5,border:`1px solid ${bad?"#dc2626":"#cbd5e1"}`});
   const typeSelect=(row,onPick)=>(
-    <select value={typeOf(row)} disabled={readOnly} onChange={e=>onPick(e.target.value)}
-      title={typeOf(row)?typeOf(row):"What is this payment? Pick a Type."}
-      style={{width:"100%",fontFamily:"inherit",fontSize:".72rem",padding:"4px 4px",borderRadius:5,background:"#fff",
-        border:`1px solid ${needsType(row)&&typeRequired?"#dc2626":"#cbd5e1"}`,color:typeOf(row)?"#0f172a":"#94a3b8"}}>
+    <ProjectSelect value={typeOf(row)} disabled={!canLinkRows||linkBusy} onChange={e=>onPick(e.target.value)} fixedMenu
+      placeholder="Search type…" noMatch="No type matches" title={typeOf(row)?typeOf(row):"What is this payment? Search or pick a Type."}
+      style={cellBox(needsType(row)&&typeRequired)}>
       <option value="">— Type —</option>
-      <option value={BILL_TYPE}>{BILL_TYPE}</option>
+      <option value={BILL_TYPE} data-search={TYPE_WORDS[BILL_TYPE]}>{BILL_TYPE}</option>
       <optgroup label="Needs a payment request (PRV)">
-        {NO_BILL_KINDS.filter(isPrvKind).map(k=><option key={k} value={k}>{k}</option>)}
+        {NO_BILL_KINDS.filter(isPrvKind).map(k=><option key={k} value={k} data-search={TYPE_WORDS[k]||""}>{kindLabel(k)}</option>)}
       </optgroup>
       <optgroup label="No bill">
         {NO_BILL_KINDS.filter(k=>!isPrvKind(k)).map(k=>{
           // From PRV_RULE_START only a Manager picks "Other" / "Owner / officer".
           const off=!isMgr&&managerOnlyKind(k,selDate)&&typeOf(row)!==k;
-          return <option key={k} value={k} disabled={off}>{k}{MANAGER_ONLY_KINDS.includes(k)&&selDate>=PRV_RULE_START?" (Manager only)":""}</option>;
+          return <option key={k} value={k} disabled={off} data-search={TYPE_WORDS[k]||""}>{kindLabel(k)}{MANAGER_ONLY_KINDS.includes(k)&&selDate>=PRV_RULE_START?" (Manager only)":""}</option>;
         })}
       </optgroup>
-    </select>
+    </ProjectSelect>
   );
+  // ── One expense, one account (Paulo, 2026-12-08) ──
+  // Under the Type: the account this payment's expense is on. A bill or PRV
+  // carries its own code (shown, not edited here: change it on the bill). A row
+  // with no document (payroll, Other, Owner) carries acctCode, picked by search.
+  // Transfers, loan principal and petty-cash refills aren't expenses.
+  const billCodes=row=>{const ids=Array.isArray(row?.payableIds)?row.payableIds:(row?.payableId?[row.payableId]:[]);
+    return [...new Set(ids.map(id=>(payables||[]).find(p=>p.id===id)).filter(Boolean).map(b=>String(b.accountCode||"")).filter(Boolean))];};
+  const needsAcct=r=>n(r.amount)>0&&rowCodedKind(typeOf(r))&&!rowAccountCode(r);
+  // Project payroll is charged to its project (CLAUDE.md, phase 4): pick it on the row.
+  const needsProject=r=>n(r.amount)>0&&typeOf(r)===PROJECT_PAYROLL&&!r.projectId;
+  const untypedProjDisb=manualDisb.filter(needsProject).length;
+  const projOpts=useMemo(()=>{const seen=new Set();return [...(wonDeals||[]),...(deals||[]).filter(d=>d&&d.isCostCenter)].filter(d=>d&&d.id&&!seen.has(d.id)&&seen.add(d.id))
+    .sort((a,b)=>projDisplayName(a).localeCompare(projDisplayName(b)));},[wonDeals,deals]);
+  const untypedAcctDisb=manualDisb.filter(needsAcct).length;
+  const acctLine=(row,onPick)=>{
+    const k=typeOf(row);
+    if(!k) return null;
+    const small={fontSize:".64rem",marginTop:3,lineHeight:1.3};
+    if(PETTY_KINDS.includes(k)) return <div style={{...small,color:"#94a3b8"}} title="A refill isn't the expense: each receipt is, on its liquidation (Liquidations › Check & code)">Expense = its liquidation receipts</div>;
+    if(isNonExpenseKind(k)) return <div style={{...small,color:"#94a3b8"}} title="Moves money on the balance sheet; no expense account">Not an expense</div>;
+    if(rowCodedKind(k)) return <div style={{marginTop:3}}>
+      <AccountSelect value={rowAccountCode(row)} coa={chartOfAccounts} types={["COGS","Expense"]} disabled={readOnly} fixedMenu noneLabel="— Account? —"
+        title="The expense account for this payment (it has no bill)" onChange={c=>onPick({acctCode:c})}
+        style={{...cellBox(needsAcct(row)),fontSize:".66rem",padding:"3px 20px 3px 6px",color:"#475569"}}/>
+      {k===PROJECT_PAYROLL&&<div style={{marginTop:3}}><ProjectSelect value={row.projectId||""} disabled={readOnly} fixedMenu placeholder="— Which project? —"
+        title="Project payroll is charged to its project (5230)" onChange={e=>onPick({projectId:e.target.value||null})}
+        style={{...cellBox(needsProject(row)),fontSize:".66rem",padding:"3px 20px 3px 6px",color:"#475569"}}>
+        <option value="">— Which project? —</option>
+        {projOpts.map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}</option>)}
+      </ProjectSelect></div>}</div>;
+    const codes=billCodes(row);
+    if(codes.length) return <div style={{...small,color:"#475569"}} title="From the bill / PRV this pays. Change it on the bill.">→ {codes.map(c=>acctLabel(c,chartOfAccounts)).join(", ")}</div>;
+    // Paulo 2026-12-09: "disbursements has to have the type of account it pays for".
+    // A bill / PRV row has no account of its own (that would count the expense twice);
+    // until it names its bill it says so in red, with the PRV kind's default as a hint.
+    const hint=isPrvKind(k)&&KIND_ACCOUNT[k]?` (usually ${acctLabel(KIND_ACCOUNT[k],chartOfAccounts)})`:"";
+    return <div style={{...small,color:n(row.amount)>0?"#dc2626":"#94a3b8",fontWeight:n(row.amount)>0?600:400}}
+      title="The account is on the bill / PRV this row pays. Link it with 🔗 / 🧾 and its account shows here.">
+      Account: link the {isPrvKind(k)?"PRV":"bill"}{hint}</div>;
+  };
 
   // ── Loan rows (2026-12-04): which loan entry each "Loan / financing" row is ──
   const loanByKey=useMemo(()=>{const mp=new Map();
@@ -340,10 +440,12 @@ function DailyCashPosition({
     const hit=loanOf(row,ri);
     if(hit){
       const p=Number(hit.entry.principal)||0,i=Number(hit.entry.interest)||0;
-      await uiAlert(`Recorded on ${hit.loan.lender} · ${hit.loan.name||"loan"}: principal ₱${p.toLocaleString("en-PH")}, interest ₱${i.toLocaleString("en-PH")}.${Math.abs(p+i-n(row.amount))>0.009?`\n\n⚠ That is not this row's amount (₱${n(row.amount).toLocaleString("en-PH")}).`:""}\n\nTo change it, open Executive › Loans.`);
+      // (no template inside a template: scripts/check-imports.js can't read one)
+      const warn=Math.abs(p+i-n(row.amount))>0.009?"\n\n⚠ That is not this row's amount (₱"+n(row.amount).toLocaleString("en-PH")+").":"";
+      await uiAlert(`Recorded on ${hit.loan.lender} · ${hit.loan.name||"loan"}: principal ₱${p.toLocaleString("en-PH")}, interest ₱${i.toLocaleString("en-PH")}.${warn}\n\nTo change it, open Executive › Loans.`);
       return;
     }
-    if(readOnly){await uiAlert("Only a Manager or the cash-position preparer can record which loan this paid.");return;}
+    if(readOnly&&!linkOnly){await uiAlert("Only a Manager or the cash-position preparer can record which loan this paid.");return;}
     if(dirty||!row.id){await uiAlert("Save Position first, then pick the loan. The loan entry points at the saved row, so it has to be on the server.");return;}
     const savedRow=(cashPositions[selDate]?.disbursements?.manual||[]).find(r=>r.id===row.id);
     if(!savedRow||Math.abs(n(savedRow.amount)-n(row.amount))>0.009){await uiAlert("This row isn't saved yet with this amount. Save Position first, then pick the loan.");return;}
@@ -670,11 +772,33 @@ function DailyCashPosition({
     // in the Audit Trail and sent to management on Telegram.
     let pastEdit=null;
     if(dayLocked&&isMgr){
+      // The preparer links rows on a locked day straight on the server
+      // (set_cash_row_link), and other devices don't hear about it. A full
+      // re-save from a copy loaded before that would undo those links, so check
+      // the server's Audit Trail (it only grows) against the one loaded here.
+      // Checked before the reason prompt and again after it: the preparer can
+      // link a row while the Manager is typing the reason.
+      const serverIsNewer=async()=>{
+        if(!fetchDayAuditLen) return false;
+        const server=await fetchDayAuditLen(selDate);
+        const mine=Array.isArray(pos.audit)?pos.audit.length:0;
+        if(server==null){
+          await uiAlert(`Couldn't check ${fmtDate(selDate)} on the server, so nothing was saved. Check your connection and try again.`);
+          return true;
+        }
+        if(server>mine){
+          await uiAlert(`${fmtDate(selDate)} changed on the server after this device loaded it (${server-mine} newer Audit Trail entr${server-mine===1?"y":"ies"}, e.g. links the preparer made). Saving now would undo them.\n\nReload FabHub (or tap 🔄 sync), reopen ${fmtDate(selDate)} and make your change again. Nothing was saved.`);
+          return true;
+        }
+        return false;
+      };
+      if(await serverIsNewer()) return;
       const why=await uiPrompt({
         title:`${fmtDate(selDate)} is locked`,tone:"warning",confirmLabel:"Save change to locked day",
         message:`This day locked at 12:01 AM on ${fmtDate(addDaysLocalISO(selDate,1))}. As a Manager you can still change it, but the reason is recorded in the Audit Trail and sent to management.\n\nWhy is this past day being changed?`
       });
       if(!why||!String(why).trim()) return;
+      if(await serverIsNewer()) return;
       pastEdit={reason:String(why).trim()};
     }
     persistDay(override,pastEdit);
@@ -738,7 +862,7 @@ function DailyCashPosition({
 
   const editCell=(id,key)=>(
     <td style={{...td,padding:2,background:"#fff"}}>
-      <CurrInp value={bankRow(id)[key]||""} onChange={e=>f(`banks.${id}.${key}`,e.target.value)} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
+      <CurrInp disabled={readOnly} value={bankRow(id)[key]||""} onChange={e=>f(`banks.${id}.${key}`,e.target.value)} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
     </td>
   );
   // Read-only computed cell (Collections / Disbursement / Float) — driven by the manual tables below
@@ -757,12 +881,14 @@ function DailyCashPosition({
   ];
 
   const bankSelect=(val,onPick)=>(
-    <select value={val||""} onChange={e=>onPick(e.target.value)} style={{width:"100%",border:"1px solid transparent",borderRadius:4,padding:"5px 6px",fontFamily:"inherit",fontSize:".8rem",background:"transparent",color:"#0f172a",outline:"none"}}>
+    <select value={val||""} disabled={readOnly} onChange={e=>onPick(e.target.value)} style={{width:"100%",border:"1px solid transparent",borderRadius:4,padding:"5px 6px",fontFamily:"inherit",fontSize:".8rem",background:"transparent",color:"#0f172a",outline:"none"}}>
       <option value="">Select bank…</option>
       {BANKS.map(b=><option key={b.id} value={b.id}>{b.name.toUpperCase()}</option>)}
     </select>
   );
-  const textCell=(val,onType,ph)=><WrapCell value={val} onType={onType} placeholder={ph}/>;
+  // Data controls carry their own disabled: in link-only mode the sheet's
+  // fieldset is enabled (so the link controls work) and these stay locked.
+  const textCell=(val,onType,ph)=><WrapCell value={val} onType={onType} placeholder={ph} disabled={readOnly}/>;
   // Bill(s) a disbursement row is tagged to (set from Expense Monitoring; kept
   // on the row through every edit here). Display only.
   // 🔗 Tie a disbursement row to the bill it paid (or tag it as paying no bill).
@@ -772,17 +898,27 @@ function DailyCashPosition({
   const openLink=(row,ri,list="out")=>setLinkRow({ri,list,m:{key:`${selDate}#${list==="check"?"chk":"out"}#${row.id||ri}`,date:selDate,rowId:row.id||null,rowIndex:ri,bank:row.bank||"",list,
     payee:payeeOf(row),particulars:particularsOf(row),amount:Math.round(n(row.amount)*100)/100,
     payableIds:Array.isArray(row.payableIds)?row.payableIds:(row.payableId?[row.payableId]:[]),noBill:String(row.noBill||"")}});
+  // Audit Trail wording for a link-only save (the server words it if null).
+  const linkLabel=(ids,noBill)=>{
+    const bills=(ids||[]).map(id=>{const b=(payables||[]).find(p=>p.id===id);return b?(b.apNumber||b.poId||"bill"):"bill";});
+    if(isPrvKind(noBill)) return `${noBill}: ${bills.length?bills.join(", "):"PRV to follow"}`;
+    if(noBill) return `no bill (${noBill})`;
+    return bills.length?bills.join(", "):null;
+  };
+  // Returns false when nothing was applied (the link modal then stays open);
+  // in link-only mode it returns the save's promise.
   const applyLink=(ids,noBill)=>{
     const {ri,m,list}=linkRow||{};
     const rows=list==="check"?floatChecks:manualDisb;
     const idx=m?.rowId?rows.findIndex(x=>x.id===m.rowId):ri;
-    if(idx==null||idx<0||!rows[idx]) return;
+    if(idx==null||idx<0||!rows[idx]){uiAlert("That row is no longer on this sheet. Close this and open the row again.");return false;}
     const md=[...rows];
     const row={...md[idx],payableIds:ids};
     delete row.payableId;
     if(noBill) row.noBill=noBill; else delete row.noBill;
     if(isPrvKind(noBill)) row.billPending=!ids.length;
     else if(ids.length||noBill) delete row.billPending;
+    if(linkOnly) return saveLink(list==="check"?"checks":"disbursements",rows[idx],row,linkLabel(ids,noBill));
     md[idx]=row;
     f(list==="check"?"floatingChecks":"disbursements.manual",md);
   };
@@ -809,11 +945,15 @@ function DailyCashPosition({
   const applyCollLink=(ids,kind)=>{
     const {ri,rowId}=collLink||{};
     const idx=rowId?manualColl.findIndex(x=>x.id===rowId):ri;
-    if(idx==null||idx<0||!manualColl[idx]) return;
+    if(idx==null||idx<0||!manualColl[idx]){uiAlert("That row is no longer on this sheet. Close this and open the row again.");return false;}
     const mc=[...manualColl];
     const row={...mc[idx]};
     if(ids.length) row.billingPaymentIds=ids; else delete row.billingPaymentIds;
     if(kind) row.notBilling=kind; else delete row.notBilling;
+    if(linkOnly){
+      const inv=ids.map(id=>{const x=billingById.get(id);return x?(x.ms.invoiceNo||x.ms.name||"payment"):"payment";});
+      return saveLink("collections",manualColl[idx],row,ids.length?inv.join(", "):kind?`not billing (${kind})`:null);
+    }
     mc[idx]=row;
     f("collections.manualCollections",mc);
   };
@@ -833,7 +973,7 @@ function DailyCashPosition({
     </span>;
   };
   const delBtn=(onClick)=>(
-    <button onClick={onClick} style={{background:"#fef2f2",border:"1px solid #fecaca",borderRadius:4,padding:"2px 7px",cursor:"pointer",color:"#dc2626",fontWeight:700,fontSize:".72rem",fontFamily:"inherit"}}>✕</button>
+    <button onClick={onClick} disabled={readOnly} style={{background:"#fef2f2",border:"1px solid #fecaca",borderRadius:4,padding:"2px 7px",cursor:"pointer",color:"#dc2626",fontWeight:700,fontSize:".72rem",fontFamily:"inherit"}}>✕</button>
   );
 
   return(
@@ -847,7 +987,7 @@ function DailyCashPosition({
       {/* ── Toolbar ── */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,flexWrap:"wrap",gap:10}}>
         <div style={{fontSize:".78rem",color:"#64748b",display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-          <span>Daily Cash Position — Owners' Review report</span>
+          <span>Daily Cash Position — Owners’ Review report</span>
         </div>
         <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
           {cashStale&&<span title="The latest cash positions couldn't be loaded from the server — you're viewing a locally-cached copy. Reconnect and tap the 🔄 sync button." style={{fontSize:".72rem",fontWeight:800,color:"#b91c1c",background:"#fef2f2",border:"1px solid #fecaca",borderRadius:6,padding:"3px 9px",display:"inline-flex",alignItems:"center",gap:4}}>⚠ Offline copy — not synced</span>}
@@ -856,7 +996,7 @@ function DailyCashPosition({
           <input type="date" value={selDate} max={maxDate} onChange={e=>switchDate(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"8px 12px",fontFamily:"inherit",fontSize:".84rem",color:"#0f172a",cursor:"pointer"}}/>
           <button onClick={()=>setHistOpen(h=>!h)} style={{background:"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"8px 12px",fontFamily:"inherit",fontSize:".78rem",color:"#64748b",cursor:"pointer",fontWeight:600}}>📅 History ({histDates.length})</button>
           {readOnly
-            ?<span title={!canWrite?"Only Managers and the assigned preparer can edit the cash position.":`Locked at 12:01 AM on ${fmtDate(addDaysLocalISO(selDate,1))}. Only a Manager can change it.`} style={{border:"1.5px solid #cbd5e1",borderRadius:8,padding:"8px 14px",fontSize:".8rem",color:"#475569",fontWeight:700,background:"#f8fafc"}}>🔒 {!canWrite?"View only":"Locked"}</span>
+            ?<span title={!canWrite?"Only Managers and the assigned preparer can edit the cash position.":linkOnly?`Locked at 12:01 AM on ${fmtDate(addDaysLocalISO(selDate,1))}. Amounts can't change; you can still link rows, and each link saves at once.`:`Locked at 12:01 AM on ${fmtDate(addDaysLocalISO(selDate,1))}. Only a Manager can change it.`} style={{border:"1.5px solid #cbd5e1",borderRadius:8,padding:"8px 14px",fontSize:".8rem",color:"#475569",fontWeight:700,background:"#f8fafc"}}>🔒 {!canWrite?"View only":linkOnly?(linkBusy?"Saving link…":"Locked · links only"):"Locked"}</span>
             :<button onClick={handleSave} style={{background:(saved&&!dirty)?"#f0fdf4":C.navy,border:`1.5px solid ${(saved&&!dirty)?"#6ee7b7":C.navy}`,borderRadius:8,padding:"8px 18px",fontFamily:"inherit",fontSize:".82rem",color:(saved&&!dirty)?"#059669":"#fff",cursor:"pointer",fontWeight:700}}>{(saved&&!dirty)?"✓ Saved":"Save Position"}</button>}
         </div>
       </div>
@@ -914,13 +1054,16 @@ function DailyCashPosition({
           🔒 {!canWrite
             ?<>View only. Only Managers and the assigned preparer can change the cash position.</>
             :!isMgr
-              ?<><b>{fmtDate(selDate)} is locked</b> (since 12:01 AM, {fmtDate(addDaysLocalISO(selDate,1))}). Ask a Manager to make any change to a past day.</>
+              ?linkOnly
+                ?<><b>{fmtDate(selDate)} is locked</b> (since 12:01 AM, {fmtDate(addDaysLocalISO(selDate,1))}): amounts, banks, payees, cheque status and notes change only through a Manager. You can still <b>link rows</b>: Type, 🔗 bill / 🧾 PRV, 🔗 Billing payment and 🏦 loan. Each link saves straight away and goes into the Audit Trail.</>
+                :<><b>{fmtDate(selDate)} is locked</b> (since 12:01 AM, {fmtDate(addDaysLocalISO(selDate,1))}). Ask a Manager to make any change to a past day.</>
               :<><b>{fmtDate(selDate)} is locked</b> for staff. You can still change it as a Manager; saving asks for a reason, which is logged and sent to management.</>}
         </div>
       )}
 
-      {/* ── Report sheet ── (disabled as a whole when view-only / locked) */}
-      <fieldset disabled={readOnly} style={{border:0,padding:0,margin:0,minWidth:0}}>
+      {/* ── Report sheet ── (disabled as a whole when view-only / locked; in
+          link-only mode it stays enabled and each data control disables itself) */}
+      <fieldset disabled={readOnly&&!linkOnly} style={{border:0,padding:0,margin:0,minWidth:0}}>
       <div style={{background:"#fff",border:`1px solid ${C.grid}`,borderRadius:10,overflow:"hidden",boxShadow:"0 1px 6px rgba(0,0,0,.05)"}}>
         <div style={{textAlign:"center",padding:"14px 16px 10px",borderBottom:`1px solid ${C.grid}`}}>
           <div style={{fontWeight:900,fontSize:"1.15rem",color:C.navy,letterSpacing:".5px"}}>DAILY CASH POSITION SUMMARY</div>
@@ -1199,12 +1342,12 @@ function DailyCashPosition({
                   <td style={{...td,padding:2}}>{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{bankSelect(row.bank,v=>{const mc=[...manualColl];mc[ri]={...mc[ri],bank:v};f("collections.manualCollections",mc);})}</td>
                   <td style={{...td,padding:2}}>{textCell(row.particulars??row.note??"",v=>{const mc=[...manualColl];mc[ri]={...mc[ri],particulars:v};f("collections.manualCollections",mc);},"e.g. LOAN — STELLA G.")}</td>
                   <td style={{...td,padding:2}}>
-                    <CurrInp value={row.amount||""} onChange={e=>{const mc=[...manualColl];mc[ri]={...mc[ri],amount:e.target.value};f("collections.manualCollections",mc);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
+                    <CurrInp disabled={readOnly} value={row.amount||""} onChange={e=>{const mc=[...manualColl];mc[ri]={...mc[ri],amount:e.target.value};f("collections.manualCollections",mc);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                   </td>
                   <td style={{...td,fontSize:".7rem",color:"#475569"}}>
-                    {readOnly||!(n(row.amount)>0)
+                    {!canLinkRows||!(n(row.amount)>0)
                       ?collLinkLabel(row)
-                      :<button onClick={()=>setCollLink({ri,rowId:row.id||null})} title="Tie this deposit to the client payment(s) recorded in Billing" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
+                      :<button disabled={linkBusy} onClick={()=>setCollLink({ri,rowId:row.id||null})} title="Tie this deposit to the client payment(s) recorded in Billing" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
                         {(collIds(row).length||row.notBilling)?collLinkLabel(row):"🔗 Link payment"}
                       </button>}
                   </td>
@@ -1219,7 +1362,7 @@ function DailyCashPosition({
               </tr>
             </tbody>
           </table>
-          <button onClick={()=>f("collections.manualCollections",[...manualColl,{id:uid(),bank:"",particulars:"",amount:""}])} style={{marginTop:10,background:"#f8fafc",border:"1.5px dashed #cbd5e1",borderRadius:8,padding:"5px 14px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#475569",cursor:"pointer"}}>+ Add collection</button>
+          <button disabled={readOnly} onClick={()=>f("collections.manualCollections",[...manualColl,{id:uid(),bank:"",particulars:"",amount:""}])} style={{marginTop:10,background:"#f8fafc",border:"1.5px dashed #cbd5e1",borderRadius:8,padding:"5px 14px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#475569",cursor:"pointer"}}>+ Add collection</button>
         </div>
 
         {/* DISBURSEMENTS DETAIL */}
@@ -1233,7 +1376,7 @@ function DailyCashPosition({
                 <th style={{...th,textAlign:"left"}}>Payee</th>
                 <th style={{...th,textAlign:"left"}}>Particulars</th>
                 <th style={{...th,width:mob?110:160}}>Amount</th>
-                <th style={{...th,width:mob?120:170}} title="What this payment is. Required on every row from 30 Nov 2026.">Type</th>
+                <th style={{...th,width:mob?150:200}} title="What this payment is (required from 30 Nov 2026), and under it the expense account it books to.">Type · Account</th>
                 <th style={{...th,width:mob?80:120}} title="The bill this disbursement paid. Tap 🔗 to link it.">Bill</th>
                 <th style={{...th,width:40,background:"#fff",border:"none"}}></th>
               </tr>
@@ -1249,13 +1392,21 @@ function DailyCashPosition({
                   <td style={{...td,padding:2}}>{textCell(payeeRaw(row),v=>{const md=[...manualDisb];md[ri]={...md[ri],payee:v,particulars:particularsRaw(md[ri])};f("disbursements.manual",md);},"Payee")}</td>
                   <td style={{...td,padding:2}}>{textCell(particularsRaw(row),v=>{const md=[...manualDisb];md[ri]={...md[ri],payee:payeeRaw(md[ri]),particulars:v};f("disbursements.manual",md);},"e.g. Office payroll Sept 20")}</td>
                   <td style={{...td,padding:2}}>
-                    <CurrInp value={row.amount||""} onChange={e=>{const md=[...manualDisb];md[ri]={...md[ri],amount:e.target.value};f("disbursements.manual",md);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
+                    <CurrInp disabled={readOnly} value={row.amount||""} onChange={e=>{const md=[...manualDisb];md[ri]={...md[ri],amount:e.target.value};f("disbursements.manual",md);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                   </td>
-                  <td style={{...td,padding:2}}>{typeSelect(row,v=>{const md=[...manualDisb];md[ri]=withType(md[ri],v);f("disbursements.manual",md);if((v===BILL_TYPE||isPrvKind(v))&&!((md[ri].payableIds||[]).length||md[ri].payableId)&&n(row.amount)>0&&!readOnly) openLink(md[ri],ri);})}</td>
+                  <td style={{...td,padding:2}}>{typeSelect(row,async v=>{
+                    const md=[...manualDisb];const nw=withType(md[ri],v);
+                    const wantsLink=(v===BILL_TYPE||isPrvKind(v))&&!((nw.payableIds||[]).length||nw.payableId)&&n(row.amount)>0;
+                    // Link-only: the Type saves first; the bill / PRV picker opens once it has.
+                    if(linkOnly){ if(await saveLink("disbursements",md[ri],nw)&&wantsLink) openLink(nw,ri); return; }
+                    md[ri]=nw;f("disbursements.manual",md);
+                    if(wantsLink&&!readOnly) openLink(md[ri],ri);
+                  })}
+                    {acctLine(row,patch=>{const md=[...manualDisb];md[ri]={...md[ri],...patch};if("acctCode" in patch&&(!patch.acctCode||patch.acctCode===KIND_ACCOUNT[String(md[ri].noBill||"")])) delete md[ri].acctCode;if("projectId" in patch&&!patch.projectId) delete md[ri].projectId;f("disbursements.manual",md);})}</td>
                   <td style={{...td,fontSize:".7rem",color:"#475569"}}>
-                    {readOnly||!(n(row.amount)>0)
+                    {!canLinkRows||!(n(row.amount)>0)
                       ?billLinkLabel(row)
-                      :<button onClick={()=>openLink(row,ri)} title="Tie this disbursement to the bill it paid" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
+                      :<button disabled={linkBusy} onClick={()=>openLink(row,ri)} title="Tie this disbursement to the bill it paid" style={{background:"none",border:"1px dashed #cbd5e1",borderRadius:5,padding:"3px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".7rem",color:"#475569",textAlign:"left",width:"100%"}}>
                         {prvPending(row)?<span style={{color:"#dc2626",fontWeight:700}}>🧾 Which PRV?</span>:(row.payableIds?.length||row.payableId||row.noBill)?billLinkLabel(row):row.billPending?<span style={{color:"#dc2626",fontWeight:700}}>🔗 Which bill?</span>:"🔗 Link bill"}
                       </button>}
                     {isLoanRow(row)&&n(row.amount)>0&&(()=>{const hit=loanOf(row,ri);const off=hit&&Math.abs((Number(hit.entry.principal)||0)+(Number(hit.entry.interest)||0)-n(row.amount))>0.009;
@@ -1268,14 +1419,14 @@ function DailyCashPosition({
               <tr style={{background:"#f1e9e2"}}>
                 <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={3}>TOTAL</td>
                 <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}</td>
-                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedDisb&&(loanUnlinked||prvPendingDisb)?" · ":""}{prvPendingDisb?<span style={{color:"#dc2626"}}>{prvPendingDisb} without its PRV (🧾){loanUnlinked?" · ":""}</span>:""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
+                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedAcctDisb?<span style={{color:"#dc2626"}}>{untypedDisb?" · ":""}{untypedAcctDisb} without an account</span>:""}{untypedProjDisb?<span style={{color:"#dc2626"}}>{untypedDisb||untypedAcctDisb?" · ":""}{untypedProjDisb} project payroll without a project</span>:""}{(untypedDisb||untypedAcctDisb)&&(loanUnlinked||prvPendingDisb)?" · ":""}{prvPendingDisb?<span style={{color:"#dc2626"}}>{prvPendingDisb} without its PRV (🧾){loanUnlinked?" · ":""}</span>:""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
               </tr>
             </tbody>
           </table>
           </div>
-          <button onClick={()=>f("disbursements.manual",[...manualDisb,{id:uid(),bank:"",payee:"",particulars:"",amount:""}])} style={{marginTop:10,background:"#f8fafc",border:"1.5px dashed #cbd5e1",borderRadius:8,padding:"5px 14px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#475569",cursor:"pointer"}}>+ Add disbursement</button>
+          <button disabled={readOnly} onClick={()=>f("disbursements.manual",[...manualDisb,{id:uid(),bank:"",payee:"",particulars:"",amount:""}])} style={{marginTop:10,background:"#f8fafc",border:"1.5px dashed #cbd5e1",borderRadius:8,padding:"5px 14px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#475569",cursor:"pointer"}}>+ Add disbursement</button>
 
           {/* Cash-movement reconciliation */}
           {tot.end!==0&&(
@@ -1309,22 +1460,23 @@ function DailyCashPosition({
                 <td style={{...td,padding:2}}>{textCell(particularsRaw(row),v=>set({payee:payeeRaw(row),particulars:v}),"e.g. Supplier payment, PO #")}</td>
                 <td style={{...td,padding:2}}>{textCell(row.checkNo??"",v=>set({checkNo:v}),"#")}</td>
                 <td style={{...td,padding:2}}>
-                  <CurrInp value={row.amount||""} onChange={e=>set({amount:e.target.value})} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
+                  <CurrInp disabled={readOnly} value={row.amount||""} onChange={e=>set({amount:e.target.value})} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                 </td>
-                <td style={{...td,padding:2}}>{typeSelect(row,v=>{const fc=[...floatChecks];fc[ri]=withType(fc[ri],v);f("floatingChecks",fc);})}
-                  {isPrvKind(row.noBill)&&n(row.amount)>0&&(readOnly
+                <td style={{...td,padding:2}}>{typeSelect(row,v=>{const fc=[...floatChecks];const nw=withType(fc[ri],v);if(linkOnly){saveLink("checks",fc[ri],nw);return;}fc[ri]=nw;f("floatingChecks",fc);})}
+                  {acctLine(row,patch=>{const fc=[...floatChecks];fc[ri]={...fc[ri],...patch};if("acctCode" in patch&&(!patch.acctCode||patch.acctCode===KIND_ACCOUNT[String(fc[ri].noBill||"")])) delete fc[ri].acctCode;if("projectId" in patch&&!patch.projectId) delete fc[ri].projectId;f("floatingChecks",fc);})}
+                  {isPrvKind(row.noBill)&&n(row.amount)>0&&(!canLinkRows
                     ?<div style={{fontSize:".66rem",marginTop:2}}>{prvPending(row)?<span style={{color:"#dc2626",fontWeight:700}}>🧾 No PRV yet</span>:billLinkLabel(row)}</div>
-                    :<button onClick={()=>openLink(row,ri,"check")} title="The payment request (PRV) this cheque pays" style={{marginTop:3,background:"none",border:`1px dashed ${prvPending(row)?"#fca5a5":"#cbd5e1"}`,borderRadius:5,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".66rem",textAlign:"left",width:"100%",color:prvPending(row)?"#dc2626":"#475569",fontWeight:prvPending(row)?700:500}}>
+                    :<button disabled={linkBusy} onClick={()=>openLink(row,ri,"check")} title="The payment request (PRV) this cheque pays" style={{marginTop:3,background:"none",border:`1px dashed ${prvPending(row)?"#fca5a5":"#cbd5e1"}`,borderRadius:5,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".66rem",textAlign:"left",width:"100%",color:prvPending(row)?"#dc2626":"#475569",fontWeight:prvPending(row)?700:500}}>
                       {prvPending(row)?"🧾 Which PRV?":billLinkLabel(row)}</button>)}</td>
                 <td style={{...td,textAlign:"center"}}>
                   {row.cleared
                     ?<span style={{display:"inline-flex",alignItems:"center",gap:5}}>
                       <span title={row.clearedDate?`Cleared ${fmtDate(row.clearedDate)}`:"Cleared"} style={{fontSize:".64rem",fontWeight:800,padding:"2px 8px",borderRadius:20,color:"#047857",background:"#dcfce7",border:"1px solid #86efac"}}>✓ Cleared{row.clearedDate?` · ${fmtDate(row.clearedDate)}`:""}</span>
-                      <button onClick={()=>set({cleared:false,clearedDate:null,reopened:selDate})} title="Mark as still floating" style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".66rem",padding:0}}>undo</button>
+                      <button disabled={readOnly} onClick={()=>set({cleared:false,clearedDate:null,reopened:selDate})} title="Mark as still floating" style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".66rem",padding:0}}>undo</button>
                     </span>
                     :<span style={{display:"inline-flex",alignItems:"center",gap:5}}>
                       <span style={{fontSize:".64rem",fontWeight:800,padding:"2px 8px",borderRadius:20,color:"#b45309",background:"#fef3c7",border:"1px solid #fde68a"}}>● Floating{row.carried?" · carried":""}</span>
-                      <button onClick={()=>set({cleared:true,clearedDate:selDate,reopened:null})} title="Mark this check cleared" style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:5,padding:"2px 7px",color:"#047857",cursor:"pointer",fontSize:".64rem",fontWeight:700,fontFamily:"inherit"}}>Mark cleared</button>
+                      <button disabled={readOnly} onClick={()=>set({cleared:true,clearedDate:selDate,reopened:null})} title="Mark this check cleared" style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:5,padding:"2px 7px",color:"#047857",cursor:"pointer",fontSize:".64rem",fontWeight:700,fontFamily:"inherit"}}>Mark cleared</button>
                     </span>}
                 </td>
                 <td style={{...td,padding:2,textAlign:"center",border:"none"}}>{delBtn(()=>f("floatingChecks",floatChecks.filter((_,j)=>j!==ri)))}</td>
@@ -1338,7 +1490,7 @@ function DailyCashPosition({
               <th style={{...th,textAlign:"left"}}>Particulars</th>
               <th style={{...th,width:mob?80:110}}>Check No.</th>
               <th style={{...th,width:mob?100:150}}>Amount</th>
-              <th style={{...th,width:mob?120:170}} title="What this cheque pays. Required on new cheques from 30 Nov 2026; Expense Monitoring links it to the bill.">Type</th>
+              <th style={{...th,width:mob?150:200}} title="What this cheque pays (required on new cheques from 30 Nov 2026), and the expense account it books to.">Type · Account</th>
               <th style={{...th,width:mob?96:150}}>Status</th>
               <th style={{...th,width:40,background:"#fff",border:"none"}}></th>
             </tr>
@@ -1369,7 +1521,7 @@ function DailyCashPosition({
                   </tr>
                 </tbody>
               </table></div>
-              <button onClick={()=>f("floatingChecks",[...floatChecks,{id:uid(),bank:"",payee:"",particulars:"",checkNo:"",amount:"",cleared:false}])} style={{marginTop:10,background:"#f8fafc",border:"1.5px dashed #cbd5e1",borderRadius:8,padding:"5px 14px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#475569",cursor:"pointer"}}>+ Add floating check</button>
+              <button disabled={readOnly} onClick={()=>f("floatingChecks",[...floatChecks,{id:uid(),bank:"",payee:"",particulars:"",checkNo:"",amount:"",cleared:false}])} style={{marginTop:10,background:"#f8fafc",border:"1.5px dashed #cbd5e1",borderRadius:8,padding:"5px 14px",fontFamily:"inherit",fontSize:".76rem",fontWeight:700,color:"#475569",cursor:"pointer"}}>+ Add floating check</button>
               <div style={{marginTop:8,fontSize:".68rem",color:"#94a3b8",fontStyle:"italic",lineHeight:1.5}}>
                 Uncleared checks feed the <b>Float Check</b> column and lower the <b>Book</b> balance. They carry into each new day automatically until you click <b>Mark cleared</b> — clearing simply drops the check from Float; adjust the affected bank's Beginning balance to reflect the cash leaving.
               </div>
@@ -1405,7 +1557,7 @@ function DailyCashPosition({
         {/* NOTES */}
         <div style={{borderTop:`1px solid ${C.grid}`,padding:"12px 14px"}}>
           <div style={{fontWeight:700,color:"#475569",fontSize:".72rem",textTransform:"uppercase",letterSpacing:".8px",marginBottom:6}}>Notes for {fmtDate(selDate)}</div>
-          <textarea value={pos.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="e.g. Loan proceeds from Stella G. deposited to BPI; pending cheque clearances…" rows={2} style={{width:"100%",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"9px 12px",fontFamily:"inherit",fontSize:".84rem",color:"#1e293b",resize:"vertical",outline:"none",boxSizing:"border-box"}}/>
+          <textarea disabled={readOnly} value={pos.notes||""} onChange={e=>f("notes",e.target.value)} placeholder="e.g. Loan proceeds from Stella G. deposited to BPI; pending cheque clearances…" rows={2} style={{width:"100%",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"9px 12px",fontFamily:"inherit",fontSize:".84rem",color:"#1e293b",resize:"vertical",outline:"none",boxSizing:"border-box"}}/>
         </div>
 
         {/* AUDIT TRAIL — dedicated save log for this day's cash position */}
@@ -1436,6 +1588,7 @@ function DailyCashPosition({
                              ))}
                            </div>
                           :<div style={{fontSize:".72rem",color:"#64748b",marginTop:2}}>Re-saved (no figure changes).</div>}
+                      {e.linkOnly&&<div style={{fontSize:".7rem",color:"#475569",marginTop:2}}>🔗 Link only, on the locked day: no amount changed.</div>}
                       {e.pastEdit&&<div style={{fontSize:".72rem",color:"#7c2d12",marginTop:3}}>🔓 Changed after the day locked — reason: <b>{e.pastEdit.reason}</b></div>}
                       {e.override&&<div style={{fontSize:".72rem",color:"#991b1b",marginTop:3}}>⛔ Saved with {e.override.missing?.length||0} check(s) from {fmtDate(e.override.vsDay)} missing — reason: <b>{e.override.reason}</b></div>}
                       {Array.isArray(e.duplicates)&&e.duplicates.length>0&&<div style={{fontSize:".7rem",color:"#b45309",marginTop:2}}>⚠ Saved with {e.duplicates.length} possible duplicate check{e.duplicates.length!==1?"s":""}: {e.duplicates.map(d=>`${d.a} ↔ ${d.b}`).join(" · ")}</div>}
@@ -1457,11 +1610,11 @@ function DailyCashPosition({
         const row=manualColl[idx];
         if(!row) return null;
         return <CollectionLinkModal key={`${selDate}#${row.id||idx}`} m={{date:selDate,bank:row.bank||"",payee:String(row.particulars??row.note??""),amount:Math.round(n(row.amount)*100)/100,billingPaymentIds:collIds(row),notBilling:row.notBilling||""}}
-          billings={billings} deals={deals||wonDeals} linkedElsewhere={linkedElsewhere} onApply={applyCollLink} onClose={()=>setCollLink(null)}/>;
+          billings={billings} deals={deals||wonDeals} linkedElsewhere={linkedElsewhere} onApply={applyCollLink} savesNow={linkOnly} onClose={()=>setCollLink(null)}/>;
       })()}
       {linkRow&&<LinkModal key={linkRow.m.key} m={linkRow.m} r={{status:linkRow.m.payableIds.length?"linked":"none"}} onClose={()=>setLinkRow(null)}
         payables={payables} payPays={payPays} role={role} username={username} userName={userName} canPay={canPay&&!!onPayMany} onPayMany={onPayMany}
-        onNewPrv={onNewPrv} onSheetLink={applyLink}/>}
+        onNewPrv={onNewPrv} onSheetLink={applyLink} sheetSavesNow={linkOnly}/>}
     </div>
   );
 }

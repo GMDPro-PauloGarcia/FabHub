@@ -2432,7 +2432,7 @@ export const chequeEvents = (cashPositions = {}) => {
       payee: String(e.last.payee ?? "").trim() || String(e.first.payee ?? "").trim(),
       particulars: String(e.last.particulars ?? "").trim() || String(e.first.particulars ?? "").trim(),
       payableIds: Array.isArray(t.payableIds) ? t.payableIds.filter(Boolean) : (t.payableId ? [t.payableId] : []),
-      noBill: String(t.noBill || ""), billPending: !!t.billPending };
+      noBill: String(t.noBill || ""), billPending: !!t.billPending, acctCode: String(t.acctCode || ""), projectId: t.projectId || null };
   });
 };
 const _allStreams = () => [...PAYROLL_STREAMS, ...OPEX_STREAMS];

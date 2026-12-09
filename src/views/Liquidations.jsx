@@ -1,8 +1,8 @@
 import React,{useState,useEffect,useCallback,useMemo} from "react";
-import {today as TODAY,Modal,Fld,Inp,ProjectSelect,uiAlert,uiConfirm,uiPrompt,useIsMobile} from "../shared";
+import {today as TODAY,Modal,Fld,Inp,ProjectSelect,AccountSelect,uiAlert,uiPrompt,useIsMobile} from "../shared";
 import {projDisplayName} from "../core";
 import {supabase,isSupabaseReady,sbUploadFile,sbGetPublicUrl} from "../supabaseClient";
-import {num,r2,php2} from "../data/ledger";
+import {num,r2,php2,vendorKey} from "../data/ledger";
 import {chip,linkBtn} from "./Ledgers";
 
 // ─── LIQUIDATIONS (refills with receipts) ──────────────────────────────────
@@ -16,6 +16,11 @@ import {chip,linkBtn} from "./Ledgers";
 // checks it at Check and returns the liquidation when it's wrong. Required
 // in the app for every new or edited liquidation; the database stores it with
 // the line (jsonb) and doesn't enforce it yet.
+// Check & code (2026-12-08): the checker sees every line's code in one window,
+// pre-filled with the requester's pick (or the supplier's last code), corrects
+// it or returns the liquidation; Checked saves only with every line coded, in
+// the same update (liquidations_guard lets Finance change lines while
+// Submitted). Expense Reports books each line on its account_code.
 
 const C={ink:"#0f172a",muted:"#64748b",faint:"#94a3b8",line:"#e2e8f0",ok:"#059669",warn:"#d97706",bad:"#dc2626",navy:"#0B2545",blue:"#2563eb"};
 export const LIQ_STATUS={
@@ -39,7 +44,7 @@ const blankLine=()=>({date:TODAY,supplier:"",description:"",amount:"",account_co
 // whether the page was already open or mounts now. Module-level so a later
 // remount with the same value doesn't reopen it.
 let lastNewSeq=0;
-export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter=null,role="",session,today=TODAY,newSeq=0,chartOfAccounts=[]}){
+export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter=null,role="",session,today=TODAY,newSeq=0,chartOfAccounts=[],payables=[]}){
   const accounts=useMemo(()=>(chartOfAccounts||[]).filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"))
     .sort((x,y)=>String(x.code).localeCompare(String(y.code))),[chartOfAccounts]);
   const acctName=c=>{const a=(chartOfAccounts||[]).find(x=>String(x.code)===String(c));return a?`${a.code} ${a.name}`:c;};
@@ -149,10 +154,23 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     setTab("mine");
   };
 
-  const check=async r=>{
-    if(!(await uiConfirm({title:`Check ${r.liq_no}`,confirmLabel:"Receipts match, checked",
-      message:`${r.payee} · ${php2(r.amount)}\n${r.items.length} line(s). Every line has its receipt (or a reason), the right project and account code, and the amounts add up.${r.items.some(it=>!it.account_code)?"\n\n⚠️ Some lines have no account code: return it so the requester picks one.":""}`}))) return;
-    await patch(r.id,{status:"Checked"});
+  // Suggested account when the requester left a line blank: the last code used
+  // for the same supplier on a checked liquidation line, else on a bill.
+  const codeHint=useMemo(()=>{
+    const m=new Map();
+    (payables||[]).filter(p=>p&&p.accountCode&&p.vendor).sort((a,b)=>String(a.invoiceDate||a.createdAt||"").localeCompare(String(b.invoiceDate||b.createdAt||""))).forEach(p=>m.set(vendorKey(p.vendor),String(p.accountCode)));
+    rows.filter(r=>["Checked","Approved","Paid"].includes(r.status)).sort((a,b)=>String(a.checked_at||"").localeCompare(String(b.checked_at||""))).forEach(r=>(r.items||[]).forEach(it=>{if(it.account_code&&it.supplier) m.set(vendorKey(it.supplier),String(it.account_code));}));
+    return k=>(k&&m.get(vendorKey(k)))||"";
+  },[payables,rows]);
+  const[coding,setCoding]=useState(null);   // {r, codes[]}
+  const check=r=>setCoding({r,codes:r.items.map(it=>String(it.account_code||codeHint(it.supplier)||""))});
+  const saveCheck=async()=>{
+    const {r,codes}=coding;
+    const miss=codes.findIndex(c=>!c);
+    if(miss>=0){await uiAlert(`Line ${miss+1}: pick its account.`);return;}
+    const items=r.items.map((it,i)=>({...it,account_code:codes[i]}));
+    const ok=await patch(r.id,{status:"Checked",items});
+    if(ok) setCoding(null);
   };
   const sendBack=async r=>{
     const why=await uiPrompt({title:`Return ${r.liq_no}`,confirmLabel:"Return",message:"What needs fixing? The requester sees this."});
@@ -217,7 +235,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               </div>
               <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
                 <b style={{fontSize:".95rem",color:C.ink,fontVariantNumeric:"tabular-nums"}}>{php2(r.amount)}</b>
-                {canCheck&&<button disabled={busy} onClick={()=>check(r)} style={btnS(C.ok)}>✓ Checked</button>}
+                {canCheck&&<button disabled={busy} onClick={()=>check(r)} style={btnS(C.ok)}>✓ Check &amp; code</button>}
                 {canReturn&&<button disabled={busy} onClick={()=>sendBack(r)} style={btnS(C.warn,true)}>Return</button>}
                 {canEdit&&<button disabled={busy} onClick={()=>startEdit(r)} style={btnS(C.navy,true)}>{r.status==="Returned"?"Fix & resubmit":"Edit"}</button>}
                 {canCancel&&<button disabled={busy} onClick={()=>cancel(r)} style={btnS(C.bad,true)}>Cancel</button>}
@@ -237,6 +255,30 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
           </div>
         );
       })}
+
+      {coding&&(()=>{const {r,codes}=coding;const setCode=(i,c)=>setCoding(x=>({...x,codes:x.codes.map((v,j)=>j===i?c:v)}));
+        return <Modal open title={`Check ${r.liq_no||""} · ${php2(r.amount)}`} onClose={()=>!busy&&setCoding(null)} wide>
+          <div style={{fontSize:".76rem",color:C.muted,marginBottom:10}}>{r.payee} · {r.purpose} · {chargeLabel(r)}<br/>Open each receipt, check it matches, and confirm every line's account (correct it, or Return the liquidation). Expense Reports books each line on this code.</div>
+          <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:10,background:"#f8fafc",border:`1px solid ${C.line}`,borderRadius:8,padding:"6px 8px"}}>
+            <span style={{fontSize:".72rem",color:C.muted,fontWeight:700}}>Same account for all lines:</span>
+            <div style={{flex:"1 1 220px"}}><AccountSelect value="" coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— apply to all —" onChange={c=>c&&setCoding(x=>({...x,codes:x.codes.map(()=>c)}))} style={{fontSize:".78rem",padding:"6px 24px 6px 9px"}}/></div>
+          </div>
+          {r.items.map((it,i)=>(
+            <div key={i} style={{borderTop:"1px solid #f1f5f9",padding:"8px 0"}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:".78rem",flexWrap:"wrap"}}>
+                <span><b>{i+1}.</b> {it.date||""} · {it.supplier?it.supplier+" · ":""}<span style={{color:C.ink}}>{it.description}</span> · {it.receipt_path?receiptLink(it.receipt_path):<span style={{color:C.warn}}>no receipt: {it.no_receipt}</span>}</span>
+                <b style={{fontVariantNumeric:"tabular-nums"}}>{php2(it.amount)}</b>
+              </div>
+              <div style={{marginTop:5}}><AccountSelect value={codes[i]} coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— Account? —" onChange={c=>setCode(i,c)}
+                style={{fontSize:".8rem",padding:"7px 26px 7px 10px",borderColor:codes[i]?C.line:C.bad}}/>
+                {it.account_code&&codes[i]!==it.account_code&&<div style={{fontSize:".66rem",color:C.warn,marginTop:2}}>Requester picked {acctName(it.account_code)}.</div>}
+                {!it.account_code&&codes[i]&&codes[i]===codeHint(it.supplier)&&<div style={{fontSize:".66rem",color:C.faint,marginTop:2}}>Requester left it blank. Suggested: last account used for {it.supplier}.</div>}</div>
+            </div>))}
+          <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:12}}>
+            <button disabled={busy} onClick={()=>setCoding(null)} style={btnS(C.muted,true)}>Cancel</button>
+            <button disabled={busy||codes.some(c=>!c)} onClick={saveCheck} style={btnS(C.ok)}>{busy?"Saving…":"Receipts match · Checked"}</button>
+          </div>
+        </Modal>;})()}
 
       {form&&(
         <Modal open title={form.id?"Edit liquidation":"New liquidation"} onClose={()=>!busy&&setForm(null)} wide>
@@ -263,10 +305,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               <Fld label="Store / supplier"><Inp value={it.supplier} onChange={e=>setLine(i,"supplier",e.target.value)}/></Fld>
               <Fld label="What" required><Inp value={it.description} onChange={e=>setLine(i,"description",e.target.value)}/></Fld>
               <Fld label="Account code" required={accounts.length>0}>
-                <select value={it.account_code||""} onChange={e=>setLine(i,"account_code",e.target.value)} style={{width:"100%",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 8px",fontFamily:"inherit",fontSize:".76rem",background:"#fff"}}>
-                  <option value="">— pick —</option>
-                  {accounts.map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}
-                </select>
+                <AccountSelect value={it.account_code||""} coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— pick —" onChange={c=>setLine(i,"account_code",c)} style={{fontSize:".76rem",padding:"7px 24px 7px 8px"}}/>
               </Fld>
               <Fld label="Amount" required><Inp value={it.amount} onChange={e=>setLine(i,"amount",e.target.value)} placeholder="0.00"/></Fld>
               <button onClick={()=>setForm(f=>({...f,items:f.items.filter((_,j)=>j!==i)}))} disabled={form.items.length<2} title="Remove line" style={{...btnS(C.bad,true),padding:"6px 9px"}}>✕</button>

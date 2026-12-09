@@ -134,6 +134,24 @@ export const CASH_EDIT_USERS = ["mark"];
 export const cashCanEdit=(role,username)=>role==="Manager"||CASH_EDIT_USERS.includes(String(username||"").toLowerCase());
 export const cashDayLockAt=(date)=>new Date(`${addDaysLocalISO(date,1)}T00:01:00`);
 export const cashDayLocked=(date,now=new Date())=>!!date&&now>=cashDayLockAt(date);
+// Link tags on a cash-sheet row (Paulo, 2026-12-05). On a locked day the
+// preparer (cashCanEdit, not a Manager) still links rows: these keys only, one
+// row at a time, saved at once through set_cash_row_link (migration
+// 20261205040000, which allows the same keys per list). Amounts never change.
+export const CASH_LINK_KEYS={
+  disbursements:["payableIds","payableId","noBill","billPending"],
+  checks:["payableIds","payableId","noBill","billPending"],
+  collections:["billingPaymentIds","notBilling"],
+};
+// The link keys that differ between a row and its edited copy; a removed key is null.
+export const cashLinkPatch=(list,oldRow,newRow)=>{
+  const out={};
+  const v=x=>x===undefined?null:x;
+  (CASH_LINK_KEYS[list]||[]).forEach(k=>{
+    if(JSON.stringify(v(oldRow?.[k]))!==JSON.stringify(v(newRow?.[k]))) out[k]=v(newRow?.[k]);
+  });
+  return out;
+};
 
 // ── Hidden modules (Oct 2026 overhaul) ─────────────────────────────────────
 // Finance (the AP / Payments ERP and its Weekly Dues board), CE/QS Queue,
@@ -231,24 +249,42 @@ const _flatOptions=(children,group="")=>{
   React.Children.toArray(children).forEach(ch=>{
     if(!ch||!ch.type) return;
     if(ch.type==="optgroup") out.push(..._flatOptions(ch.props.children,ch.props.label||""));
-    else if(ch.type==="option"){const label=_optText(ch.props.children);out.push({value:ch.props.value!==undefined?String(ch.props.value):label,label,group,disabled:!!ch.props.disabled});}
+    else if(ch.type==="option"){const label=_optText(ch.props.children);out.push({value:ch.props.value!==undefined?String(ch.props.value):label,label,group,disabled:!!ch.props.disabled,extra:String(ch.props["data-search"]||"")});}
     else if(ch.type===React.Fragment) out.push(..._flatOptions(ch.props.children,group));
   });
   return out;
 };
-export const ProjectSelect=({value,onChange,children,disabled,style:sx,placeholder="Search project, CE no., JO no. or client…",autoFocus})=>{
+// noMatch: text when nothing matches. fixedMenu: draw the list with
+// position:fixed under the box, for a box inside a sideways-scrolling table
+// (overflow would clip it). An <option data-search="…"> adds search words.
+export const ProjectSelect=({value,onChange,children,disabled,style:sx,placeholder="Search project, CE no., JO no. or client…",autoFocus,noMatch="No project matches",fixedMenu=false,title})=>{
   const opts=_flatOptions(children);
   const cur=opts.find(o=>o.value===String(value??""));
   const[q,setQ]=useState(null); // null = not typing; show the selected label
   const[open,setOpen]=useState(false);
   const[hiIdx,setHiIdx]=useState(0);
+  const boxRef=React.useRef(null);
+  const[rect,setRect]=useState(null);
   const words=String(q||"").toLowerCase().split(/\s+/).filter(Boolean);
-  const list=opts.filter(o=>!o.disabled&&(!words.length||words.every(w=>(o.label+" "+o.group+" "+(_projIdx.get(o.value)?.text||"")).toLowerCase().includes(w)))).slice(0,80);
+  const list=opts.filter(o=>!o.disabled&&(!words.length||words.every(w=>(o.label+" "+o.group+" "+o.extra+" "+(_projIdx.get(o.value)?.text||"")).toLowerCase().includes(w)))).slice(0,80);
+  // Fixed list: follow the box while the page or the table scrolls.
+  useEffect(()=>{
+    if(!fixedMenu||!open) return;
+    const place=()=>{const el=boxRef.current;if(el)setRect(el.getBoundingClientRect());};
+    place();
+    window.addEventListener("scroll",place,true);window.addEventListener("resize",place);
+    return()=>{window.removeEventListener("scroll",place,true);window.removeEventListener("resize",place);};
+  },[fixedMenu,open]);
+  const menuPos=fixedMenu&&rect
+    ?(()=>{const w=Math.max(rect.width,260),left=Math.max(8,Math.min(rect.left,window.innerWidth-w-8));
+        const below=window.innerHeight-rect.bottom-12,up=below<200&&rect.top>below;
+        return {position:"fixed",left,width:w,...(up?{bottom:window.innerHeight-rect.top+4}:{top:rect.bottom+4}),maxHeight:Math.max(160,Math.min(320,up?rect.top-12:below))};})()
+    :{position:"absolute",left:0,right:0,top:"calc(100% + 4px)",maxHeight:280};
   const pick=o=>{setQ(null);setOpen(false);if(o&&o.value!==String(value??""))onChange&&onChange({target:{value:o.value},currentTarget:{value:o.value},stopPropagation(){},preventDefault(){}});};
   const base={width:"100%",border:`1.5px solid ${T.line}`,borderRadius:T.radius.md,padding:"10px 13px",fontFamily:"inherit",fontSize:".87rem",color:T.inkStrong,background:disabled?T.line:T.surface,boxSizing:"border-box",...(sx||{})};
   return(
-    <div style={{position:"relative",width:base.width==="auto"?"auto":"100%"}}>
-      <input type="text" role="combobox" aria-expanded={open} aria-autocomplete="list" disabled={disabled} autoFocus={autoFocus}
+    <div ref={boxRef} style={{position:"relative",width:base.width==="auto"?"auto":"100%"}}>
+      <input type="text" role="combobox" title={title} aria-expanded={open} aria-autocomplete="list" disabled={disabled} autoFocus={autoFocus}
         value={q!==null?q:(cur&&cur.value!==""?cur.label:"")} placeholder={cur&&cur.value===""&&cur.label?cur.label:placeholder}
         onFocus={e=>{setOpen(true);setHiIdx(0);e.target.select();}}
         onChange={e=>{setQ(e.target.value);setOpen(true);setHiIdx(0);}}
@@ -262,8 +298,8 @@ export const ProjectSelect=({value,onChange,children,disabled,style:sx,placehold
         style={{...base,paddingRight:30,cursor:disabled?"not-allowed":"text"}}/>
       <span aria-hidden="true" style={{position:"absolute",right:11,top:"50%",transform:"translateY(-50%)",color:T.inkFaint,fontSize:".7rem",pointerEvents:"none"}}>▾</span>
       {open&&!disabled&&(
-        <div role="listbox" style={{position:"absolute",zIndex:1200,left:0,right:0,top:"calc(100% + 4px)",background:T.surface,border:`1.5px solid ${T.line}`,borderRadius:T.radius.md,boxShadow:"0 10px 28px rgba(15,23,42,.16)",maxHeight:280,overflowY:"auto",minWidth:220}}>
-          {list.length===0&&<div style={{padding:"10px 13px",fontSize:".8rem",color:T.inkFaint}}>No project matches “{q}”.</div>}
+        <div role="listbox" style={{zIndex:1200,...menuPos,background:T.surface,border:`1.5px solid ${T.line}`,borderRadius:T.radius.md,boxShadow:"0 10px 28px rgba(15,23,42,.16)",overflowY:"auto",minWidth:220}}>
+          {list.length===0&&<div style={{padding:"10px 13px",fontSize:".8rem",color:T.inkFaint}}>{noMatch} “{q}”.</div>}
           {list.map((o,i)=>(
             <div key={o.value+"|"+i} role="option" aria-selected={o.value===String(value??"")}
               onMouseDown={e=>{e.preventDefault();pick(o);}} onMouseEnter={()=>setHiIdx(i)}
@@ -275,6 +311,28 @@ export const ProjectSelect=({value,onChange,children,disabled,style:sx,placehold
         </div>
       )}
     </div>
+  );
+};
+
+// ── AccountSelect: search the Chart of Accounts by code or name (Paulo,
+// 2026-12-08: "can the drop-down be like a search bar?"). onChange gets the
+// code. Active accounts only, plus the current one if it was deactivated.
+const COA_TYPE_ORDER=["COGS","Expense","Income","Asset","Liability","Equity"];
+const COA_TYPE_LABEL={COGS:"Cost of sales (5000s)",Expense:"Operating expenses (6000s)",Income:"Income",Asset:"Assets",Liability:"Liabilities",Equity:"Equity"};
+export const AccountSelect=({value,onChange,coa=[],types=null,disabled,style:sx,placeholder="Search account: code or name…",noneLabel="— Account —",fixedMenu=false,autoFocus,title})=>{
+  const cur=String(value||"");
+  const list=(coa||[]).filter(a=>a&&a.code&&((a.active!==false&&(!types||types.includes(a.type)))||String(a.code)===cur))
+    .slice().sort((a,b)=>String(a.code).localeCompare(String(b.code)));
+  const groups=[...COA_TYPE_ORDER.filter(t=>list.some(a=>a.type===t)),...[...new Set(list.map(a=>a.type||"Other"))].filter(t=>!COA_TYPE_ORDER.includes(t))];
+  return(
+    <ProjectSelect value={cur} disabled={disabled} style={sx} placeholder={placeholder} noMatch="No account matches" fixedMenu={fixedMenu} autoFocus={autoFocus} title={title}
+      onChange={e=>onChange&&onChange(e.target.value)}>
+      <option value="">{noneLabel}</option>
+      {cur&&!list.some(a=>String(a.code)===cur)&&<option value={cur}>{cur} · (not on the chart)</option>}
+      {groups.map(t=><optgroup key={t} label={COA_TYPE_LABEL[t]||t}>
+        {list.filter(a=>(a.type||"Other")===t).map(a=><option key={a.code} value={String(a.code)}>{`${a.code} · ${a.name}${a.active===false?" (inactive)":""}`}</option>)}
+      </optgroup>)}
+    </ProjectSelect>
   );
 };
 
