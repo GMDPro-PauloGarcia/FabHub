@@ -1,12 +1,13 @@
 import React,{useState,useMemo} from "react";
 import {today as TODAY,useIsMobile} from "../shared";
 import {projDisplayName,isSubconPayable,subconDpAllowPct,dealDpClear,dealDpAwarded,canonRole,PO_TIERS_ON} from "../core";
-import {num,r2,php2,buildOrders,payBalance} from "../data/ledger";
+import {num,r2,php2,buildOrders,payBalance,payIsOpen} from "../data/ledger";
 import {LedgerHost,linkBtn} from "./Ledgers";
+import {openBillHistory} from "./BillHistory";
 
 // ─── PURCHASING (Orders › Purchasing) ──────────────────────────────────────
 // One row per supplier PO and subcon Work Order: Ordered → Received (PO, by
-// Warehouse) / Certified (WO, by the PM) → Billed → Paid → Payable now, and the
+// Warehouse) / Certified (WO, by the PM) → Billed → Paid → Owed / Ready to pay, and the
 // next step with who owns it. Agreed with Paulo 2026-11-06 (mockup "FabHub
 // Subcontractors Hub"). Procurement and Finance see the same rows; "Needs me"
 // and the buttons follow the role.
@@ -20,6 +21,13 @@ import {LedgerHost,linkBtn} from "./Ledgers";
 // supplier and project ledgers use. A PO line closed at the 5 Nov 2026 AP
 // cutover ("Closed at AP cutover…") counts as received but is labelled: its
 // receipt was never proven.
+//
+// Bills merged in (Paulo, 2026-12-09): PO and WO bills are worked here, not on
+// Payables › Bills (which keeps PRVs and no-PO bills). Owed = every open bill's
+// balance, received or not (Paulo's rule); Ready to pay = what the payment rules
+// allow today. Each supplier's panel lists its open bills with the tools the Bills
+// rows had (Pay, Release retention, History, Edit, Delete); every one calls back
+// into App, so the writes and money rules are still App's and the database's.
 
 const PHC={ink:"#0f172a",muted:"#475569",faint:"#64748b",line:"#e2e8f0",navy:"#0B2545",blue:"#1d4ed8",ok:"#047857",warn:"#b45309",bad:"#b91c1c"};
 const PH_WAIT={approve:"Cost Control / a Manager",approveBill:"a bill approver",warehouse:"Warehouse",pm:"the PM",finance:"Finance",subcon:"the subcontractor",supplier:"the supplier"};
@@ -71,7 +79,9 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[]}){
     }
     const deal=dealById.get(o.projectIds?.[0]);
     const project=deal?projDisplayName(deal):(o.projectNames?.[0]||"—");
-    const done=ordered>0&&paid>=ordered-1;
+    // Owed: balance of every open bill on the order (billed, not paid), received or not.
+    const owed=r2(bills.filter(payIsOpen).reduce((s,b)=>s+payBalance(b),0));
+    const done=ordered>0&&paid>=ordered-1&&owed<=1;
     // Next step and who owns it (first that applies).
     let next="",owner="",status="";
     if(!o.issued){
@@ -87,7 +97,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[]}){
     else if(isWO&&billed<ordered-1){next=billed>0?"Waiting for the next billing":"Waiting for the first billing";owner="subcon";status=billed>0?"In progress":"Issued";}
     else{next="Waiting";status="Open";}
     return {key:o.kind+":"+o.no,isWO,type:isWO?"WO":"PO",no:o.no,vendor:o.vendor||"—",dealId:o.projectIds?.[0]||null,project,date:o.date||"",
-      ordered,received,recPct,recNote,cutover,certPct,billed,paid,payNow,bills,wo,lines:o.items||[],pendingBills:pendingBills.length,
+      ordered,received,recPct,recNote,cutover,certPct,billed,paid,owed,payNow,bills,wo,lines:o.items||[],pendingBills:pendingBills.length,
       next,owner,status,done,terms:isWO&&wo?(num(wo.dpPct)?`${num(wo.dpPct)}% DP`:"no DP"):""};
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
@@ -102,14 +112,15 @@ const phPeso=v=>"₱"+num(v).toLocaleString("en-PH",{maximumFractionDigits:0});
 // (first 8 letters/digits), so "FCI" spellings of one supplier land together.
 // One column grid for the header, supplier lines and order lines, so every figure
 // lines up under its heading: Supplier | Ordered | Received | Billed | Paid |
-// Unpaid | Payable now | Next step. Below PH_MIN_W the table scrolls sideways
+// Owed | Ready to pay | Next step. Below PH_MIN_W the table scrolls sideways
 // instead of squeezing the figures.
 const PH_GRID="minmax(0,3fr) repeat(6,minmax(0,1fr)) minmax(160px,1.6fr)";
 const PH_GAP=10, PH_MIN_W=960;
 const phVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8)||"—";
 
 export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],deals=[],exps=[],role="",today=TODAY,
-  onNewBilling=null,onPayBill=null,onGo=null,onNewPO=null,onNewWO=null,onPaySupplier=null,canApproveBills=null,onApproveBills=null,approveBlock=null}){
+  onNewBilling=null,onPayBill=null,onGo=null,onNewPO=null,onNewWO=null,onPaySupplier=null,canApproveBills=null,onApproveBills=null,approveBlock=null,
+  onEditBill=null,onDeleteBill=null,onReleaseRetention=null,canReleaseRetention=()=>false,enteredByMe=()=>false}){
   const mob=useIsMobile();
   // Bill approvers are named people, not a role (Paulo, 2026-11-30: paolo / mar /
   // paulo, BILL_APPROVERS in core.js). App passes canApproveBills, so other
@@ -125,7 +136,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
   const[limit,setLimit]=useState(80);
   const[ledger,setLedger]=useState(null);
   // By supplier (default, 2026-11-11): one line per supplier / subcontractor with
-  // what was ordered, received, billed, paid, unpaid (ordered − paid) and payable now; its POs and WOs
+  // what was ordered, received, billed, paid, owed (open bills) and ready to pay; its POs and WOs
   // open underneath. Finance and Procurement see the same lines.
   const[groupBy,setGroupBy]=useState("supplier");
   const[openSup,setOpenSup]=useState(()=>new Set());
@@ -152,12 +163,12 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
       // Construction and Lumber Supply Inc."): show the spelling on the most orders.
       const nameN=new Map();g.rows.forEach(r=>nameN.set(r.vendor,(nameN.get(r.vendor)||0)+1));
       const name=[...nameN.entries()].sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length)[0][0];
-      return {...g,name,ordered,received:t("received"),billed:t("billed"),paid,payNow:t("payNow"),owed:Math.max(0,r2(ordered-paid)),
+      return {...g,name,ordered,received:t("received"),billed:t("billed"),paid,payNow:t("payNow"),owed:t("owed"),
         nPO:g.rows.filter(r=>!r.isWO).length,nWO:g.rows.filter(r=>r.isWO).length,mine:g.rows.filter(mine).length,
         // Every bill waiting for approval, also on a PO not fully received yet (a
         // supplier advance up to 30% can be approved before delivery, 2026-11-30).
         toApprove:g.rows.reduce((s,r)=>s+r.bills.filter(phToApprove).length,0)};
-    }).sort((a,b)=>b.payNow-a.payNow||b.owed-a.owed||String(a.name).localeCompare(String(b.name)));
+    }).sort((a,b)=>b.owed-a.owed||b.payNow-a.payNow||String(a.name).localeCompare(String(b.name)));
   })();
   const supOpen=k=>!!needle||openSup.has(k);
   const toggleSup=k=>setOpenSup(s=>{const n=new Set(s);n.has(k)?n.delete(k):n.add(k);return n;});
@@ -168,7 +179,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
     ["Received / certified",phPeso(sum("received")),`${open.filter(r=>r.cutover).length} closed at cutover, not proven`],
     ["Billed",phPeso(sum("billed")),`${phPeso(Math.max(0,sum("ordered")-sum("billed")))} not billed yet`],
     ["Paid",phPeso(sum("paid")),"on open orders"],
-    ["Payable now",phPeso(sum("payNow")),"received or certified, billed, approved"],
+    ["Owed",phPeso(sum("owed")),`open bills · ${phPeso(sum("payNow"))} ready to pay now`],
   ];
   const mineCount=byKind.filter(mine).length;
 
@@ -181,7 +192,11 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
     if(can("finance")&&onNewBilling&&r.billed<r.ordered-1&&!r.done) a.push({l:r.isWO?"+ Log subcon billing":"+ Enter supplier invoice",f:()=>onNewBilling(r),primary:true});
     const payable=r.bills.find(b=>(b.approvalStatus||"Approved")==="Approved"&&payBalance(b)>0);
     if(can("finance")&&onPayBill&&payable&&r.payNow>1) a.push({l:`Pay ${payable.apNumber||"bill"}`,f:()=>onPayBill(payable),primary:!a.length});
-    if(can("approveBill")&&onGo&&r.bills.some(b=>(b.approvalStatus||"Approved")!=="Approved")) a.push({l:"Approve in Bills",f:()=>onGo("bills")});
+    // Approving happens in the supplier's "Bills to approve" box (2026-12-09: PO / WO
+    // bills no longer show on Payables › Bills).
+    if(can("approveBill")&&r.bills.some(phToApprove)&&(onApproveBills||onGo)) a.push({l:"Approve bills",f:()=>{
+      if(!onApproveBills){onGo("bills");return;}
+      setGroupBy("supplier");setOpenSup(s=>{const n=new Set(s);n.add(phVendorKey(r.vendor));return n;});}});
     if(can("pm")&&onGo&&r.isWO) a.push({l:"Certify in Subcon Billing",f:()=>onGo("subconcert")});
     if(onGo) a.push({l:r.isWO?"Open in Subcon Work Orders":"Open in Purchase Orders",f:()=>onGo(r.isWO?"subconwo":"procurement")});
     return a;
@@ -198,9 +213,12 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
       {r.bills.length===0?<div style={{fontSize:".78rem",color:PHC.muted}}>No bill yet.</div>:
         <div style={{display:"flex",flexDirection:"column",gap:4}}>
           {r.bills.map(b=>(
-            <div key={b.id} style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:8,background:"#fff",border:`1px solid ${PHC.line}`,borderRadius:8,padding:"6px 10px",fontSize:".76rem"}}>
+            <div key={b.id} style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:8,background:"#fff",border:`1px solid ${PHC.line}`,borderRadius:8,padding:"6px 10px",fontSize:".76rem"}}>
               <span><b style={{fontFamily:"'IBM Plex Mono',monospace"}}>{b.apNumber||"(new)"}</b>{b.invoiceNumber?` · inv ${b.invoiceNumber}`:""}{b.invoiceDate?` · ${b.invoiceDate}`:""}</span>
-              <span style={{fontVariantNumeric:"tabular-nums"}}>{php2(b.amount)} · {b.approvalStatus||"Approved"} · {b.status||"Unpaid"}{num(b.paidAmount)>0?` · paid ${php2(b.paidAmount)}`:""}</span>
+              <span style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                <span style={{fontVariantNumeric:"tabular-nums"}}>{php2(b.amount)} · {b.approvalStatus||"Approved"} · {b.status||"Unpaid"}{num(b.paidAmount)>0?` · paid ${php2(b.paidAmount)}`:""}</span>
+                {billTools(b)}
+              </span>
             </div>))}
         </div>}
       {r.cutover&&<div style={{fontSize:".74rem",color:PHC.warn}}>Some lines were marked Delivered at the 5 Nov 2026 AP cutover. The receipt was never recorded, so Warehouse should confirm it.</div>}
@@ -276,7 +294,6 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
             Bills to approve ({list.length})
           </label>
           {nEarly>0&&<span style={{fontSize:".7rem",color:PHC.warn}}>{nEarly} on a PO not fully received: not in select all, tick to approve</span>}
-          {onGo&&<button onClick={()=>onGo("bills")} style={{...linkBtn,fontSize:".72rem"}}>Open in Bills</button>}
           <button onClick={run} disabled={!picked.length||approving}
             style={{...actBtn(picked.length?"#6d28d9":"#ede9fe",picked.length?"#fff":"#a78bfa",picked.length?"#6d28d9":"#ddd6fe"),marginLeft:"auto",cursor:picked.length&&!approving?"pointer":"default"}}>
             {approving?"Approving…":picked.length?`Approve ${picked.length} · ${phPeso(total)}`:"Tick bills to approve"}
@@ -309,6 +326,60 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
         })}
       </div>);
   };
+  // Per-bill tools (moved from Payables › Bills, 2026-12-09). Pay opens the full payment
+  // form (subcon retention, receipt / advance checks, database guards all still apply).
+  const toolBtn=(bg,fg)=>({background:bg,border:"none",borderRadius:6,padding:"4px 8px",fontSize:".68rem",color:fg,cursor:"pointer",fontWeight:700,fontFamily:"inherit",whiteSpace:"nowrap"});
+  const billTools=b=>{
+    const ok=(b.approvalStatus||"Approved")==="Approved", open=payIsOpen(b);
+    return <span style={{display:"inline-flex",gap:4,flexWrap:"wrap",alignItems:"center"}}>
+      {onPayBill&&ok&&open&&<button onClick={()=>onPayBill(b)} title="Record a payment on this bill" style={toolBtn("#059669","#fff")}>Pay</button>}
+      {onReleaseRetention&&canReleaseRetention(b)&&<button onClick={()=>onReleaseRetention(b)} title="Release the retention held on this subcontractor bill" style={toolBtn("#fffbeb","#b45309")}>Release ret.</button>}
+      <button onClick={()=>openBillHistory(b)} title="History: who entered, approved, paid or changed this bill" style={toolBtn("#eef2ff","#3730a3")}>🕘 History</button>
+      {onEditBill&&<button onClick={()=>onEditBill(b)} title="Edit bill" aria-label="Edit bill" style={toolBtn("#f1f5f9","#475569")}>✏</button>}
+      {onDeleteBill&&<button onClick={()=>onDeleteBill(b)} title="Delete bill (a Manager only; kept in Audit Trail)" aria-label="Delete bill" style={toolBtn("#fef2f2","#dc2626")}>✕</button>}
+    </span>;
+  };
+  // "Open bills" in a supplier's panel: every unpaid bill on its orders, oldest due
+  // first, with its order, due date, approval / receipt state, balance and tools.
+  const billsBox=g=>{
+    const list=g.rows.flatMap(r=>r.bills.filter(payIsOpen).map(b=>({b,r})))
+      .sort((x,y)=>String(x.b.dueDate||"9999").localeCompare(String(y.b.dueDate||"9999")));
+    if(!list.length) return null;
+    const tot=list.reduce((s,x)=>s+payBalance(x.b),0);
+    return(
+      <div style={{margin:mob?"8px 12px":"10px 16px 10px 36px",border:`1px solid ${PHC.line}`,borderRadius:10,background:"#fff",overflow:"hidden"}}>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,padding:"8px 12px",borderBottom:`1px solid ${PHC.line}`,background:"#f8fafc"}}>
+          <span style={{fontSize:".76rem",fontWeight:700,color:PHC.navy}}>Open bills ({list.length}) · {php2(tot)} owed</span>
+          {g.payNow>1&&<span style={{fontSize:".7rem",color:PHC.warn,fontWeight:600}}>{phPeso(g.payNow)} ready to pay</span>}
+        </div>
+        {list.map(({b,r})=>{
+          const late=b.dueDate&&b.dueDate<today;
+          const st=b.approvalStatus||"Approved";
+          const recv=r.isWO?`${r.certPct}% certified`:`${r.recPct}% received`;
+          return(
+            <div key={b.id} style={{display:mob?"flex":"grid",flexWrap:"wrap",gridTemplateColumns:"minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1.3fr) 110px minmax(0,1.6fr)",gap:mob?"4px 10px":12,alignItems:"center",padding:"8px 12px",borderTop:"1px solid #f1f5f9",fontSize:".74rem",fontVariantNumeric:"tabular-nums"}}>
+              <div style={{minWidth:0}}>
+                <div style={{fontWeight:700,fontFamily:"'IBM Plex Mono',monospace"}}>{b.apNumber||"(no AP no.)"}</div>
+                <div style={{color:PHC.faint,fontSize:".68rem",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{b.invoiceNumber?`inv ${b.invoiceNumber}`:"no invoice no."}{b.invoiceDate?` · ${b.invoiceDate}`:""}</div>
+              </div>
+              <div style={{minWidth:0}}>
+                <div style={{display:"flex",gap:6,alignItems:"center"}}>{phTag(r.type)}<span style={{fontWeight:600}}>{r.no}</span></div>
+                <div title={r.project} style={{color:PHC.faint,fontSize:".68rem",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.project}</div>
+              </div>
+              <div style={{minWidth:0,fontSize:".7rem"}}>
+                <div style={{color:late?PHC.bad:PHC.muted,fontWeight:late?700:500}}>{b.dueDate?`${late?"Overdue · ":"Due "}${b.dueDate}`:"No due date"}</div>
+                <div style={{color:st==="Approved"?((r.isWO?r.certPct:r.recPct)>=100?PHC.ok:PHC.warn):st==="Rejected"?PHC.bad:"#6d28d9",fontWeight:600}}>
+                  {st==="Approved"?recv:st==="Rejected"?"Rejected":enteredByMe(b)?"Awaiting approval · you entered it":"Awaiting approval"}</div>
+              </div>
+              <div style={{textAlign:"right",marginLeft:mob?"auto":0}}>
+                <div style={{fontWeight:700}}>{php2(payBalance(b))}</div>
+                {num(b.paidAmount)>0&&<div style={{fontSize:".66rem",color:PHC.faint}}>of {php2(b.amount)}</div>}
+              </div>
+              <div style={{display:"flex",justifyContent:mob?"flex-start":"flex-end"}}>{billTools(b)}</div>
+            </div>);
+        })}
+      </div>);
+  };
   const orderRow=(r,inGroup=false)=>{
           const isOpen=openKey===r.key, me=mine(r);
           const head=(
@@ -332,7 +403,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                 <div style={{padding:"10px 12px",display:"flex",flexDirection:"column",gap:8}}>
                   {head}
                   <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,fontSize:".72rem"}}>
-                    {[["Ordered",phPeso(r.ordered)],[r.isWO?"Certified":"Received",`${r.recPct}%`],["Billed",phPeso(r.billed)],["Paid",phPeso(r.paid)],["Unpaid",phPeso(Math.max(0,r.ordered-r.paid))],["Payable now",phPeso(r.payNow)]].map(([k,v])=>(
+                    {[["Ordered",phPeso(r.ordered)],[r.isWO?"Certified":"Received",`${r.recPct}%`],["Billed",phPeso(r.billed)],["Paid",phPeso(r.paid)],["Owed",phPeso(r.owed)],["Ready to pay",phPeso(r.payNow)]].map(([k,v])=>(
                       <div key={k} style={{background:"#f8fafc",borderRadius:6,padding:"4px 6px"}}><div style={{fontSize:".58rem",color:PHC.muted,textTransform:"uppercase"}}>{k}</div><div style={{fontWeight:700}}>{v}</div></div>))}
                   </div>
                   {nextCell}
@@ -344,7 +415,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                   <div style={{textAlign:"right",minWidth:0}}>{cash(r.received)}{sub(`${r.recPct}% · ${r.recNote}`,r.cutover?PHC.warn:null)}</div>
                   <div style={{textAlign:"right"}}>{cash(r.billed)}{sub(`${r.bills.length} bill${r.bills.length===1?"":"s"}`)}</div>
                   {cash(r.paid)}
-                  {cash(Math.max(0,r2(r.ordered-r.paid)))}
+                  {cash(r.owed,{fontWeight:600})}
                   {cash(r.payNow>1?r.payNow:0,{fontWeight:700,color:PHC.warn})}
                   {nextCell}
                 </div>
@@ -402,8 +473,8 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
           {[[groupBy==="supplier"?"Supplier / subcontractor":"Order","",false],["Ordered","Issued POs and WOs",true],
             [kind==="wo"?"Certified":"Received","PO: received by Warehouse · WO: % of work certified by the PM",true],
             ["Billed","Bills entered (supplier invoices, subcon progress billings)",true],["Paid","",true],
-            ["Unpaid","Ordered − paid. Includes what isn't received or billed yet, so it isn't all due.",true],
-            ["Payable now","Can be paid today under the rules (see the note below the table)",true],["Next step","",false]]
+            ["Owed","Open bills: billed and not paid yet, received or not",true],
+            ["Ready to pay","Can be paid today under the rules (see the note below the table)",true],["Next step","",false]]
             .map(([l,t,right])=><div key={l} title={t||undefined} style={{textAlign:right?"right":"left",overflow:"hidden",textOverflow:"ellipsis",cursor:t?"help":undefined}}>{l}</div>)}
         </div>}
         {groupBy==="supplier"?groups.slice(0,limit).map(g=>{
@@ -431,8 +502,8 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                 {nameCell}
                 {mob?(<>
                   <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6,fontSize:".72rem",fontVariantNumeric:"tabular-nums"}}>
-                    {[["Ordered",g.ordered],["Billed",g.billed],["Paid",g.paid],["Unpaid",g.owed],["Payable now",g.payNow>1?g.payNow:0]].map(([k,v])=>(
-                      <div key={k} style={{background:"#f8fafc",borderRadius:6,padding:"4px 6px"}}><div style={{fontSize:".58rem",color:PHC.muted,textTransform:"uppercase"}}>{k}</div><div style={{fontWeight:700,color:k==="Payable now"&&v>0?PHC.warn:PHC.ink}}>{v>0.5?phPeso(v):"—"}</div></div>))}
+                    {[["Ordered",g.ordered],["Billed",g.billed],["Paid",g.paid],["Owed",g.owed],["Ready to pay",g.payNow>1?g.payNow:0]].map(([k,v])=>(
+                      <div key={k} style={{background:"#f8fafc",borderRadius:6,padding:"4px 6px"}}><div style={{fontSize:".58rem",color:PHC.muted,textTransform:"uppercase"}}>{k}</div><div style={{fontWeight:700,color:k==="Ready to pay"&&v>0?PHC.warn:PHC.ink}}>{v>0.5?phPeso(v):"—"}</div></div>))}
                   </div>
                   {(approveBtn(g)||payBtn(g))&&<div style={{display:"flex",gap:8}}>{acts}</div>}
                 </>):(<>
@@ -440,7 +511,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                   {cash(g.received)}
                   {cash(g.billed)}
                   {cash(g.paid)}
-                  {cash(g.owed)}
+                  {cash(g.owed,{fontWeight:700})}
                   {cash(g.payNow>1?g.payNow:0,{fontWeight:700,color:PHC.warn})}
                   <div style={{display:"flex",gap:6,alignItems:"center"}}>{acts}</div>
                 </>)}
@@ -452,6 +523,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
                   <span style={{marginLeft:"auto",fontSize:".7rem",color:PHC.faint}}>{g.rows.length} order{g.rows.length===1?"":"s"}{needle?" matching the search":""}</span>
                 </div>
                 {approveBox(g)}
+                {billsBox(g)}
                 {g.rows.map(r=>orderRow(r,true))}
               </div>}
             </div>);
@@ -460,7 +532,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
        </div>
        </div>
       </div>}
-      <div style={{fontSize:".7rem",color:PHC.faint}}>Unpaid: ordered − paid, including what isn't received or billed yet. Payable now: subcon WOs up to the higher of PM-certified % and down payment %, never past what was billed; supplier POs once fully received and the bill is approved. A Manager can still pay a partly received PO from Bills.</div>
+      <div style={{fontSize:".7rem",color:PHC.faint}}>Owed: every open bill, billed and not paid yet, received or not. Ready to pay: subcon WOs up to the higher of PM-certified % and down payment %, never past what was billed; supplier POs once fully received and the bill is approved. A partly received PO can be paid within the 30% advance, or by a Manager. PRVs and bills with no PO / WO are in Payables › Bills.</div>
       <LedgerHost open={ledger} setOpen={setLedger} prs={prs} swos={swos} payables={payables} payPays={payPays} deals={deals} exps={exps} today={today}/>
     </div>
   );
