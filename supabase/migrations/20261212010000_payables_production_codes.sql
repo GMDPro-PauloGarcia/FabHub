@@ -18,7 +18,7 @@
 -- trg_audit_payables, plus one summary row (record_id payables-production-codes-20261212)
 -- holding every bill's old code for the rollback.
 --
--- Weekend release. Tested on production in a rolled-back transaction 2026-12-08/09: 71 open bills
+-- Applied 2026-12-09 as a weekday exception by Paulo. Tested on production in a rolled-back transaction 2026-12-08/09: 71 open bills
 -- recoded (64 × 5010, 6 × 5000, 1 × 5040 → 5020), 0 open order bills left off 5020 / 5070, approvals
 -- unchanged (105 approved open bills before and after); as a Manager: WO bill on 5020 → 5070, PO bill
 -- 5000 / blank → 5020, 5110 Freight kept, cost-center bill and no-PO bill on 5000 kept.
