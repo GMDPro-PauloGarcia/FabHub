@@ -139,8 +139,10 @@ export const cashDayLocked=(date,now=new Date())=>!!date&&now>=cashDayLockAt(dat
 // row at a time, saved at once through set_cash_row_link (migration
 // 20261205040000, which allows the same keys per list). Amounts never change.
 export const CASH_LINK_KEYS={
-  disbursements:["payableIds","payableId","noBill","billPending"],
-  checks:["payableIds","payableId","noBill","billPending"],
+  // acctCode / projectId: the row's own account / project (rowCodedKind,
+  // PROJECT_KINDS), migration 20261209010000.
+  disbursements:["payableIds","payableId","noBill","billPending","acctCode","projectId"],
+  checks:["payableIds","payableId","noBill","billPending","acctCode","projectId"],
   collections:["billingPaymentIds","notBilling"],
 };
 // The link keys that differ between a row and its edited copy; a removed key is null.

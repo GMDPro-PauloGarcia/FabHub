@@ -224,8 +224,16 @@ export const KIND_ACCOUNT={
 // account. Charged to a project (like project payroll) on one of the
 // mobilization / logistics accounts below (default 5150 Installation).
 export const MOBILIZATION_KIND="Mobilization / site labour";
+// Payroll Types offer payroll / benefit accounts only (Mark, 2026-12-09: plain
+// "Payroll" listed the whole chart, so installers and ocular visits were typed
+// Payroll and coded 5120 / 5140, and a credit-card payment went on 6910).
+const PAYROLL_ACCOUNTS=["6000","5030","5040","5230","5190","5200","6020","6030","6250"];
 export const KIND_ACCOUNT_CHOICES={
   [MOBILIZATION_KIND]:["5150","5130","5140","5120","5180","5110","5170","5220"],
+  "Payroll":PAYROLL_ACCOUNTS,
+  "Payroll – office":PAYROLL_ACCOUNTS,
+  "Payroll – production":PAYROLL_ACCOUNTS,
+  "Payroll – project-based":PAYROLL_ACCOUNTS,
 };
 // Types whose row is charged to a project (projectId on the row).
 export const PROJECT_KINDS=["Payroll – project-based",MOBILIZATION_KIND];
