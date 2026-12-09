@@ -81,17 +81,19 @@ const COST_LIST_AMOUNT_USERS=["paolo","marian"];
 // Loans (preview 2026-11-08): credit lines + bank loans, linked to the cash sheet (views/LoansView.jsx).
 const LOANS_V2=true; // on since 13 Nov 2026 (migration 20261108010000 applied)
 // Nav items that are a Finance tab, not a page of their own.
-const NAV_FIN_TAB={payables:"payables",aplog:"aplog",payments:"payments",cashposition:"cash",supplierbills:"bills",executive:"overview",exectxns:"txns",execpl:"pl",execloans:"loans",
+const NAV_FIN_TAB={payables:"paypos",aplog:"aplog",payments:"payments",cashposition:"cash",supplierbills:"bills",executive:"overview",exectxns:"txns",execpl:"pl",execloans:"loans",
   expmon:"expmon",payrun:"payrun",bir2307:"bir2307",monboard:"monboard",subconmon:"subconmon"};
 const FIN_TAB_NAV={payables:"payables",aplog:"aplog",payments:"payments",cash:"cashposition",bills:"supplierbills",overview:"executive",pl:"executive",loans:"executive",txns:"executive",
-  expmon:"expmon",payrun:"payrun",bir2307:"bir2307",monboard:"monboard",subconmon:"subconmon"};
+  expmon:"expmon",payrun:"payrun",bir2307:"bir2307",monboard:"monboard",subconmon:"subconmon",paypos:"payables"};
 // Payables hub = Bills · Payments · Liquidations (Paulo, 2026-11-15: fewer tabs).
 // AP Log and Subcon Payments are views inside Bills; paid history is a view inside
 // Payments (Payment Run). They keep their finTab, but are not nav items, so the
 // hub strip highlights the parent tab. Accounting has no Payment Run, so it keeps
 // "payments" as its own item.
-const PAY_VIEW_PARENT={aplog:"payables",subconmon:"payables",payments:"payrun"};
-const PAY_VIEWS={payables:[["payables","To pay"],["subconmon","Subcon"]],
+// "Pay now" (paypos, Paulo 2026-12-08): PO / WO bills Finance can pay today, paid on
+// the same screen; the rest show what holds them (src/views/PayPOs.jsx).
+const PAY_VIEW_PARENT={aplog:"payables",subconmon:"payables",paypos:"payables",payments:"payrun"};
+const PAY_VIEWS={payables:[["paypos","Pay now"],["payables","All bills"],["subconmon","Subcon"]],
   payrun:[["payrun","Weekly run"],["payments","Paid"]]};
 
 // ─── CODE-SPLIT VIEWS ────────────────────────────────────────────────────────
@@ -124,6 +126,7 @@ const Liquidations=_lazyView(()=>import('./views/Liquidations'));
 const Bir2307=_lazyView(()=>import('./views/Bir2307'));
 const MonitoringBoard=_lazyView(()=>import('./views/MonitoringBoard'));
 const SubconPaymentMonitor=_lazyView(()=>import('./views/SubconPaymentMonitor'));
+const PayPOs=_lazyView(()=>import('./views/PayPOs'));
 const LedgerHost=_lazyView(()=>import('./views/Ledgers').then(m=>({default:m.LedgerHost})));
 const CERequestTracker=_lazyView(()=>import('./views/CERequestTracker'));
 const POApprovals=_lazyView(()=>import('./views/POApprovals'));
@@ -16563,7 +16566,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         )}
 
         {/* ── PAYABLES TAB ── */}
-        {(finTab==="payables"||finTab==="aplog")&&(()=>{ /* "aplog" (old links) shows To pay */
+        {(finTab==="payables"||finTab==="aplog"||finTab==="paypos")&&(()=>{ /* "aplog" (old links) shows To pay; "paypos" shares this block's payment modals */
           const n=v=>Number(v)||0;
           const fmtM=v=>"₱"+Number(v).toLocaleString("en-PH",{maximumFractionDigits:0});
           // PO-derived payables — group by supplier
@@ -16621,6 +16624,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           return(
             <div>
               {/* ERP bar is already rendered once at the top of the finance page — no duplicate here. */}
+              {finTab==="paypos"&&<PayPOs payables={payables} payPays={payPays} prs={prs} drs={drs} suppliers={suppliers} swos={swos} deals={deals}
+                chartOfAccounts={chartOfAccounts} banks={BANKS||[]} today={today} isManager={canonRole(role)==="Manager"} canPay={roleCanInsert("payable_payments")}
+                onPay={recordPayments} onPayForm={openPayModal} onHistory={openBillHistory}/>}
               {(finTab==="payables"||finTab==="aplog")&&<>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:10}}>
                 <div>
