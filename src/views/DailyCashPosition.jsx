@@ -2,7 +2,7 @@ import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
 import {ProjectSelect,AccountSelect,today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,toastEmit,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked,cashLinkPatch} from "../shared";
 import {arSummary,projDisplayName} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
-import {NO_BILL_KINDS,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
+import {NO_BILL_KINDS,KIND_ACCOUNT_CHOICES,isProjectKind,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
 
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
@@ -13,8 +13,9 @@ const TYPE_WORDS={
   [BILL_TYPE]:"supplier subcon subcontractor materials po wo ap invoice",
   "Payroll – office":"salary salaries sahod office staff 6000","Payroll – production":"salary sahod production weekly saturday 5030",
   "Payroll – project-based":"salary sahod project site labor labour installer 5230","Payroll":"salary sahod site other",
+  "Mobilization / site labour":"mobilization mobilisation installation installer install pull out pullout ocular truck trucking hauling delivery lalamove toll manpower site labour labor repair punchlist 5150 5130 5140 5120 5180",
   "Gov't – SSS":"sss contribution loan remittance 6050","Gov't – PhilHealth":"philhealth phic contribution remittance 6050",
-  "Gov't – Pag-IBIG":"pagibig pag-ibig hdmf contribution loan remittance 6050","Rent":"rental lease landlord office warehouse 5000",
+  "Gov't – Pag-IBIG":"pagibig pag-ibig hdmf contribution loan remittance 6050","Rent":"rental lease landlord office warehouse 6110",
   "Utilities – electricity":"meralco power electric light 6100","Utilities – water":"maynilad manila water 6100",
   "Utilities – phone / internet":"globe pldt converge smart internet wifi phone telephone 6100",
   "Bank transfer (GMD to GMD)":"transfer fund inter-bank interbank","Loan / financing":"loan amortization amortisation interest bank financing",
@@ -353,7 +354,7 @@ function DailyCashPosition({
     else{delete o.billPending;delete o.payableId;o.payableIds=[];if(v) o.noBill=v; else delete o.noBill;}
     // A new Type takes its own default account; a code picked for another Type
     // doesn't carry over.
-    if(String(r?.noBill||"")!==String(o.noBill||"")){delete o.acctCode;if(o.noBill!==PROJECT_PAYROLL) delete o.projectId;}
+    if(String(r?.noBill||"")!==String(o.noBill||"")){delete o.acctCode;if(!isProjectKind(o.noBill)) delete o.projectId;}
     return o;
   };
   const typeRequired=selDate>=CASH_TYPE_START;
@@ -393,13 +394,21 @@ function DailyCashPosition({
   // Transfers, loan principal and petty-cash refills aren't expenses.
   const billCodes=row=>{const ids=Array.isArray(row?.payableIds)?row.payableIds:(row?.payableId?[row.payableId]:[]);
     return [...new Set(ids.map(id=>(payables||[]).find(p=>p.id===id)).filter(Boolean).map(b=>String(b.accountCode||"")).filter(Boolean))];};
-  const needsAcct=r=>n(r.amount)>0&&rowCodedKind(typeOf(r))&&!rowAccountCode(r);
+  // A code the Type doesn't offer (e.g. 5140 Ocular on plain Payroll, from before
+  // the lists) counts as missing: pick the right Type or account.
+  const acctFits=r=>{const ch=KIND_ACCOUNT_CHOICES[typeOf(r)];return !ch||ch.includes(rowAccountCode(r));};
+  const needsAcct=r=>n(r.amount)>0&&rowCodedKind(typeOf(r))&&(!rowAccountCode(r)||!acctFits(r));
   // Project payroll is charged to its project (CLAUDE.md, phase 4): pick it on the row.
-  const needsProject=r=>n(r.amount)>0&&typeOf(r)===PROJECT_PAYROLL&&!r.projectId;
+  const needsProject=r=>n(r.amount)>0&&isProjectKind(typeOf(r))&&!r.projectId;
   const untypedProjDisb=manualDisb.filter(needsProject).length;
   const projOpts=useMemo(()=>{const seen=new Set();return [...(wonDeals||[]),...(deals||[]).filter(d=>d&&d.isCostCenter)].filter(d=>d&&d.id&&!seen.has(d.id)&&seen.add(d.id))
     .sort((a,b)=>projDisplayName(a).localeCompare(projDisplayName(b)));},[wonDeals,deals]);
   const untypedAcctDisb=manualDisb.filter(needsAcct).length;
+  // The row after an account / project pick: the Type's default account and a
+  // blank project are stored as "none" (on a locked day the RPC gets null).
+  const rowPatch=(r,patch)=>{const o={...r,...patch};
+    if("acctCode" in patch&&(!patch.acctCode||patch.acctCode===KIND_ACCOUNT[String(o.noBill||"")])) delete o.acctCode;
+    if("projectId" in patch&&!patch.projectId) delete o.projectId;return o;};
   const acctLine=(row,onPick)=>{
     const k=typeOf(row);
     if(!k) return null;
@@ -407,11 +416,11 @@ function DailyCashPosition({
     if(PETTY_KINDS.includes(k)) return <div style={{...small,color:"#94a3b8"}} title="A refill isn't the expense: each receipt is, on its liquidation (Liquidations › Check & code)">Expense = its liquidation receipts</div>;
     if(isNonExpenseKind(k)) return <div style={{...small,color:"#94a3b8"}} title="Moves money on the balance sheet; no expense account">Not an expense</div>;
     if(rowCodedKind(k)) return <div style={{marginTop:3}}>
-      <AccountSelect value={rowAccountCode(row)} coa={chartOfAccounts} types={["COGS","Expense"]} disabled={readOnly} fixedMenu noneLabel="— Account? —"
-        title="The expense account for this payment (it has no bill)" onChange={c=>onPick({acctCode:c})}
+      <AccountSelect value={rowAccountCode(row)} coa={KIND_ACCOUNT_CHOICES[k]?chartOfAccounts.filter(x=>KIND_ACCOUNT_CHOICES[k].includes(String(x.code))||String(x.code)===rowAccountCode(row)):chartOfAccounts} types={["COGS","Expense"]} disabled={!canLinkRows||linkBusy} fixedMenu noneLabel="— Account? —"
+        title={acctFits(row)?"The expense account for this payment (it has no bill)":"This account doesn't belong to this Type. Mobilization, ocular, repair or trucking: pick the Mobilization Type. Otherwise pick a payroll account."} onChange={c=>onPick({acctCode:c})}
         style={{...cellBox(needsAcct(row)),fontSize:".66rem",padding:"3px 20px 3px 6px",color:"#475569"}}/>
-      {k===PROJECT_PAYROLL&&<div style={{marginTop:3}}><ProjectSelect value={row.projectId||""} disabled={readOnly} fixedMenu placeholder="— Which project? —"
-        title="Project payroll is charged to its project (5230)" onChange={e=>onPick({projectId:e.target.value||null})}
+      {isProjectKind(k)&&<div style={{marginTop:3}}><ProjectSelect value={row.projectId||""} disabled={!canLinkRows||linkBusy} fixedMenu placeholder="— Which project? —"
+        title={k===PROJECT_PAYROLL?"Project payroll is charged to its project (5230)":"Mobilization is charged to its project"} onChange={e=>onPick({projectId:e.target.value||null})}
         style={{...cellBox(needsProject(row)),fontSize:".66rem",padding:"3px 20px 3px 6px",color:"#475569"}}>
         <option value="">— Which project? —</option>
         {projOpts.map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}</option>)}
@@ -1402,7 +1411,7 @@ function DailyCashPosition({
                     md[ri]=nw;f("disbursements.manual",md);
                     if(wantsLink&&!readOnly) openLink(md[ri],ri);
                   })}
-                    {acctLine(row,patch=>{const md=[...manualDisb];md[ri]={...md[ri],...patch};if("acctCode" in patch&&(!patch.acctCode||patch.acctCode===KIND_ACCOUNT[String(md[ri].noBill||"")])) delete md[ri].acctCode;if("projectId" in patch&&!patch.projectId) delete md[ri].projectId;f("disbursements.manual",md);})}</td>
+                    {acctLine(row,patch=>{const md=[...manualDisb];const nw=rowPatch(md[ri],patch);if(linkOnly){saveLink("disbursements",md[ri],nw);return;}md[ri]=nw;f("disbursements.manual",md);})}</td>
                   <td style={{...td,fontSize:".7rem",color:"#475569"}}>
                     {!canLinkRows||!(n(row.amount)>0)
                       ?billLinkLabel(row)
@@ -1419,7 +1428,7 @@ function DailyCashPosition({
               <tr style={{background:"#f1e9e2"}}>
                 <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={3}>TOTAL</td>
                 <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}</td>
-                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedAcctDisb?<span style={{color:"#dc2626"}}>{untypedDisb?" · ":""}{untypedAcctDisb} without an account</span>:""}{untypedProjDisb?<span style={{color:"#dc2626"}}>{untypedDisb||untypedAcctDisb?" · ":""}{untypedProjDisb} project payroll without a project</span>:""}{(untypedDisb||untypedAcctDisb)&&(loanUnlinked||prvPendingDisb)?" · ":""}{prvPendingDisb?<span style={{color:"#dc2626"}}>{prvPendingDisb} without its PRV (🧾){loanUnlinked?" · ":""}</span>:""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
+                <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedAcctDisb?<span style={{color:"#dc2626"}}>{untypedDisb?" · ":""}{untypedAcctDisb} without the right account</span>:""}{untypedProjDisb?<span style={{color:"#dc2626"}}>{untypedDisb||untypedAcctDisb?" · ":""}{untypedProjDisb} project row{untypedProjDisb===1?"":"s"} without a project</span>:""}{(untypedDisb||untypedAcctDisb)&&(loanUnlinked||prvPendingDisb)?" · ":""}{prvPendingDisb?<span style={{color:"#dc2626"}}>{prvPendingDisb} without its PRV (🧾){loanUnlinked?" · ":""}</span>:""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
               </tr>
@@ -1463,7 +1472,7 @@ function DailyCashPosition({
                   <CurrInp disabled={readOnly} value={row.amount||""} onChange={e=>set({amount:e.target.value})} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
                 </td>
                 <td style={{...td,padding:2}}>{typeSelect(row,v=>{const fc=[...floatChecks];const nw=withType(fc[ri],v);if(linkOnly){saveLink("checks",fc[ri],nw);return;}fc[ri]=nw;f("floatingChecks",fc);})}
-                  {acctLine(row,patch=>{const fc=[...floatChecks];fc[ri]={...fc[ri],...patch};if("acctCode" in patch&&(!patch.acctCode||patch.acctCode===KIND_ACCOUNT[String(fc[ri].noBill||"")])) delete fc[ri].acctCode;if("projectId" in patch&&!patch.projectId) delete fc[ri].projectId;f("floatingChecks",fc);})}
+                  {acctLine(row,patch=>{const fc=[...floatChecks];const nw=rowPatch(fc[ri],patch);if(linkOnly){saveLink("checks",fc[ri],nw);return;}fc[ri]=nw;f("floatingChecks",fc);})}
                   {isPrvKind(row.noBill)&&n(row.amount)>0&&(!canLinkRows
                     ?<div style={{fontSize:".66rem",marginTop:2}}>{prvPending(row)?<span style={{color:"#dc2626",fontWeight:700}}>🧾 No PRV yet</span>:billLinkLabel(row)}</div>
                     :<button disabled={linkBusy} onClick={()=>openLink(row,ri,"check")} title="The payment request (PRV) this cheque pays" style={{marginTop:3,background:"none",border:`1px dashed ${prvPending(row)?"#fca5a5":"#cbd5e1"}`,borderRadius:5,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:".66rem",textAlign:"left",width:"100%",color:prvPending(row)?"#dc2626":"#475569",fontWeight:prvPending(row)?700:500}}>
