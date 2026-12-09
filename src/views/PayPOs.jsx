@@ -69,8 +69,13 @@ const ppStatusOf = (p, ctx) => {
   if (!fullBlock && (delivered || isManager)) return { payNow: true, amount: bal, note: delivered ? "" : "PO not fully received (Manager)" };
   const room = poAdvanceRoom(p.poNumber || p.poId, docsCtx);
   const adv = ppR2(Math.min(bal, room));
-  if (adv > 1 && !supplierPayBlock(p, today, docsCtx, adv)) {
-    return { payNow: true, amount: adv, advance: true, note: adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} after delivery and the invoice` : "Advance (within 30% of the PO)" };
+  // An advance needs Paolo, Mar or Paulo (approve_supplier_advance, Paulo 2026-12-09):
+  // test it as if approved, then hold it for the approver when it isn't.
+  const pa = { ...p, advanceApprovedBy: p.advanceApprovedBy || "?" };
+  if (adv > 1 && !supplierPayBlock(pa, today, docsCtx, adv)) {
+    if (!p.advanceApprovedBy && supplierPayBlock(p, today, docsCtx, adv)) return { hold: `Advance of ${ppPesoK(adv)} needs approval`, who: "Paolo, Mar or Paulo", advanceAsk: adv };
+    const by = p.advanceApprovedBy ? ` · approved by ${p.advanceApprovedBy}` : "";
+    return { payNow: true, amount: adv, advance: true, note: (adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} after delivery and the invoice` : "Advance (within 30% of the PO)") + by };
   }
   // One reason, the first that blocks.
   const s = supplierDocsStatus(p, docsCtx);
@@ -87,7 +92,7 @@ const ppStatusOf = (p, ctx) => {
 };
 
 export default function PayPOs({ payables = [], payPays = [], prs = [], drs = [], suppliers = [], swos = [], deals = [], chartOfAccounts = [],
-  banks = [], today, isManager = false, canPay = false, onPay, onPayForm, onHistory }) {
+  banks = [], today, isManager = false, canPay = false, onPay, onPayForm, onHistory, canApproveAdvance, onApproveAdvance }) {
   const [show, setShow] = useState("now"); // now | waiting | all
   const [q, setQ] = useState("");
   const [sel, setSel] = useState({});      // bill id → amount (string)
@@ -129,7 +134,7 @@ export default function PayPOs({ payables = [], payPays = [], prs = [], drs = []
   const totNow = groups.reduce((s, g) => s + g.payNow, 0), nNow = groups.reduce((s, g) => s + g.bills.filter(b => b.st.payNow).length, 0);
   const totWait = groups.reduce((s, g) => s + g.waiting, 0), nWait = groups.reduce((s, g) => s + g.bills.filter(b => !b.st.payNow).length, 0);
   const holdCounts = {};
-  groups.forEach(g => g.bills.forEach(b => { if (!b.st.payNow) { const h = b.st.hold.startsWith("Due ") ? "Not due yet" : b.st.hold.startsWith("No ") && b.st.hold !== "No supplier TIN" ? "No supplier invoice" : b.st.hold; holdCounts[h] = (holdCounts[h] || 0) + 1; } }));
+  groups.forEach(g => g.bills.forEach(b => { if (!b.st.payNow) { const h = b.st.advanceAsk ? "Advance needs approval" : b.st.hold.startsWith("Due ") ? "Not due yet" : b.st.hold.startsWith("No ") && b.st.hold !== "No supplier TIN" ? "No supplier invoice" : b.st.hold; holdCounts[h] = (holdCounts[h] || 0) + 1; } }));
 
   const fOf = k => ({ date: today, bank: "", method: "Online Transfer", ref: "", ...(form[k] || {}) });
   const setF = (k, patch) => setForm(f => ({ ...f, [k]: { ...fOf(k), ...patch } }));
@@ -236,6 +241,12 @@ export default function PayPOs({ payables = [], payPays = [], prs = [], drs = []
                             <div style={{ fontSize: ".74rem" }}>
                               <span style={{ color: PP_AMBER, fontWeight: 700 }}>{st.hold}</span>
                               {st.who && <span style={{ color: PP_MUTED }}> · {st.who}</span>}
+                              {st.advanceAsk && onApproveAdvance && canApproveAdvance && canApproveAdvance(p) && (
+                                <button disabled={busy === "adv:" + p.id} onClick={async () => { setBusy("adv:" + p.id); try { await onApproveAdvance(p, st.advanceAsk); } finally { setBusy(""); } }}
+                                  style={{ marginLeft: 8, border: `1px solid ${PP_GREEN}`, color: PP_GREEN, background: "#fff", borderRadius: 6, padding: "3px 9px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: ".74rem" }}>
+                                  {busy === "adv:" + p.id ? "Approving…" : "Approve advance"}
+                                </button>
+                              )}
                             </div>
                           )}
                         </td>
