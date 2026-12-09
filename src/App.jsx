@@ -12,7 +12,7 @@ import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
 import {buildOrders,payIsOpen,payBalance} from "./data/ledger";
-import {fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
+import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
 import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
@@ -49,7 +49,7 @@ const NAV_HUBS={orders:{l:"Orders",icon:"📦"},warehouse:{l:"Warehouse",icon:"�
 const NAV_HUB_OF={orderboard:"orders",purchasing:"orders",procurement:"orders",subconwo:"orders",inventory:"warehouse",deliveries:"warehouse",stockmove:"warehouse",
   payables:"payables",aplog:"payables",payments:"payables",payrun:"payables",liquidations:"payables",checkvouchers:"payables",subconmon:"payables",purchaseorders:"payables",
   cashposition:"cash",cashflow:"cash",monboard:"monitoring","finance-reports":"monitoring",
-  expmon:"accounting",bir2307:"accounting",coa:"accounting"};
+  expmon:"accounting",bir2307:"accounting",coa:"accounting",acctreport:"accounting"};
 // Manager-only hubs (2026-11-07): the Manager sidebar went from 29 items to 11.
 // Same pages, grouped; the tab strip at the top of each page switches between them.
 const MGR_HUB_OF={pipeline:"sales",boq:"sales",clients:"sales","sales-reports":"sales",ceqs:"sales",
@@ -125,6 +125,7 @@ const Bir2307=_lazyView(()=>import('./views/Bir2307'));
 const MonitoringBoard=_lazyView(()=>import('./views/MonitoringBoard'));
 const SubconPaymentMonitor=_lazyView(()=>import('./views/SubconPaymentMonitor'));
 const LedgerHost=_lazyView(()=>import('./views/Ledgers').then(m=>({default:m.LedgerHost})));
+const ExpenseReports=_lazyView(()=>import('./views/ExpenseReports'));
 const CERequestTracker=_lazyView(()=>import('./views/CERequestTracker'));
 const POApprovals=_lazyView(()=>import('./views/POApprovals'));
 const SiteReceiving=_lazyView(()=>import('./views/SiteReceiving'));
@@ -2271,7 +2272,7 @@ function ExpenseModal({open,onClose,form:initialExpForm,setForm:_setExpForm,onSa
             </div>
             <div style={{display:"grid",gridTemplateColumns:expenseAccounts.length?"1fr 1fr 1fr auto":"1fr 1fr auto",gap:7,alignItems:"end"}}>
               <div>{lbl("Category")}<select value={r.category||"Materials"} onChange={e=>upRow(i,"category",e.target.value)} style={{...inp,background:"#fff"}}>{EXP_CATS.map(c=><option key={c}>{c}</option>)}</select></div>
-              {expenseAccounts.length>0&&<div>{lbl("Account")}<select value={r.accountCode||""} onChange={e=>upRow(i,"accountCode",e.target.value)} style={{...inp,background:"#fff"}}><option value="">— None —</option>{expenseAccounts.map(a=><option key={a.id} value={a.code}>{a.code} · {a.name}</option>)}</select></div>}
+              {expenseAccounts.length>0&&<div>{lbl("Account")}<AccountSelect value={r.accountCode||""} coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— None —" onChange={c=>upRow(i,"accountCode",c)} style={{...inp,background:"#fff"}}/></div>}
               <div>{lbl("Bank Account")}<select value={r.bankAccount||""} onChange={e=>upRow(i,"bankAccount",e.target.value||null)} style={{...inp,background:"#fff"}}><option value="">— Cash / untagged —</option>{BANKS.map(b=><option key={b.id} value={b.id}>{b.short}</option>)}</select></div>
               <button onClick={()=>upRow(i,"_exp",!r._exp)} style={{background:r._exp?"#eff6ff":"#f8fafc",border:"1.5px solid #e2e8f0",borderRadius:7,padding:"5px 11px",cursor:"pointer",fontSize:".7rem",fontWeight:700,color:"#64748b",fontFamily:"inherit",whiteSpace:"nowrap",marginTop:14}}>{r._exp?"▲ less":"▼ more"}</button>
             </div>
@@ -4744,10 +4745,7 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
       </Fld>
       <Fld label="Category"><Sel value={payForm.category} onChange={e=>setPayForm(p=>({...p,category:e.target.value}))}>{["Supplier","Subcontractor","Utility","Rent","Labor","Government","Other"].map(c=><option key={c}>{c}</option>)}</Sel></Fld>
       <Fld label="Account (Chart of Accounts)" required>
-        <Sel value={payForm.accountCode||""} onChange={e=>setPayForm(p=>({...p,accountCode:e.target.value}))}>
-          <option value="">— Select account —</option>
-          {accounts.map(a=><option key={a.id||a.code} value={a.code}>{a.code} · {a.name}</option>)}
-        </Sel>
+        <AccountSelect value={payForm.accountCode||""} coa={chartOfAccounts} types={["COGS","Expense","Asset"]} noneLabel="— Select account —" onChange={c=>setPayForm(p=>({...p,accountCode:c}))}/>
         {!payForm.accountCode&&<div style={{fontSize:".72rem",color:"#b45309",marginTop:3,fontWeight:600}}>Required — this drives the account-code financial statements.</div>}
       </Fld>
       {!ccOnly&&payForm.docType==="PRV"&&isSubconPayable(payForm)&&(
@@ -10641,7 +10639,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       {group:"Money",       items:[{id:"executive",l:"Overview"},...[["exectxns","txns","Transactions"],["execpl","pl","P&L"],["execloans","loans","Loans"]].filter(([,t])=>!HIDDEN_FIN_TABS.has(t)).map(([id,,l])=>({id,l})),{id:"monboard",l:"Monitoring Board"},...(OWNER_USERS.includes(session?.username)?[{id:"projectmargins",l:"Project Margins"}]:[]),{id:"costanalysis",l:"Budget & Costs"},{id:"finance-reports",l:"Reports"},
                                    {id:"billing",l:"Billing"},{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},
                                    {id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),
-                                   {id:"finance",l:"Accounting Home"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"}]},
+                                   {id:"finance",l:"Accounting Home"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
       {group:"Admin",       items:[{id:"accounts",l:"Accounts"},{id:"audit",l:"Audit"},{id:"syshealth",l:"System Health"},{id:"botsettings",l:"Bot Settings"},{id:"tvboard",l:"Office TV Board"},{id:"activity",l:"Team Activity"}]},
     ],
     Sales:[
@@ -10654,7 +10652,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     Finance:[
       {group:"Overview",    items:[{id:"home",l:"Dashboard"},{id:"calendar",l:"Calendar"}]},
       {group:"Sales",       items:[{id:"pipeline",l:"Sales Pipeline"},{id:"boq",l:"BOQ"},{id:"clients",l:"Clients"}]},
-      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"}]},
+      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
       {group:"Operations",  items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"},{id:"subconcert",l:"Subcon Billing"}]},
       {group:"Design",      items:[{id:"drf",l:"Design Requests"}]},
       {group:"Procurement", items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
@@ -10673,7 +10671,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     ],
     Accounting:[
       {group:"Overview",    items:[{id:"home",l:"Dashboard"}]},
-      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"payables",l:"Bills"},{id:"payments",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"}]},
+      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"payables",l:"Bills"},{id:"payments",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
       {group:"Procurement", items:[{id:"purchasing",l:"Purchasing"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"SWO For Accounting"}]},
     ],
     Procurement:[
@@ -10730,7 +10728,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     ],
     FinanceAssistant:[
       {group:"Overview",   items:[{id:"home",l:"Dashboard"},{id:"calendar",l:"Calendar"}]},
-      {group:"Finance",    items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"}]},
+      {group:"Finance",    items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
       {group:"Procurement", items:[{id:"purchasing",l:"Purchasing"},{id:"purchaseorders",l:"Purchase Orders"}]},
     ],
     // Procurement Manager sees the same workspace as Procurement — the only
@@ -10943,7 +10941,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     const allItems=groups.flatMap(g=>g.items||[]);
     const favPool=visibleNav(role).flatMap(g=>g.items||[]);
     const NAV_LABELS={
-      home:"Home",pipeline:"Pipeline",projects:"Projects",finance:"Finance",executive:"Executive",expmon:"Expenses",payrun:"Pay Run",bir2307:"2307",monboard:"Board",subconmon:"Subcons",
+      home:"Home",pipeline:"Pipeline",projects:"Projects",finance:"Finance",executive:"Executive",expmon:"Expenses",payrun:"Pay Run",bir2307:"2307",acctreport:"Reports",monboard:"Board",subconmon:"Subcons",
       billing:"Billing",checklist:"Checklist",joborders:"JOs",
       costanalysis:"Costs",accounting:"Daily Payables",procurement:"Orders",
       clients:"Clients",materialreq:"PRF",
@@ -14190,56 +14188,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 </table>
               </div>
             </Card>
-            {/* Aerwin-style statements — account-code driven (Income Statement + Cash Flow) */}
-            {(()=>{
-              const N=v=>Number(v)||0;
-              const yr=String(CY);
-              const inYear=d=>String(d||"").slice(0,4)===yr;
-              const revenue=billings.filter(b=>b.status!=="Cancelled"&&inYear(b.invoiceDate||b.dueDate)).reduce((s,b)=>s+N(b.amount),0);
-              // Costs by CoA code: payables are the source of truth; add legacy expenses not already in a payable/CV to avoid double-count.
-              const costRecs=[
-                ...payables.map(p=>({code:String(p.accountCode||""),amt:N(p.amount),date:p.invoiceDate||p.createdAt})),
-                ...exps.filter(e=>!e.payableId&&!e.cvId).map(e=>({code:String(e.accountCode||""),amt:N(e.amount),date:e.expDate})),
-              ].filter(r=>r.amt>0&&inYear(r.date));
-              const cos=costRecs.filter(r=>/^5/.test(r.code)).reduce((s,r)=>s+r.amt,0);
-              const opex=costRecs.filter(r=>/^6/.test(r.code)).reduce((s,r)=>s+r.amt,0);
-              const uncoded=costRecs.filter(r=>!/^[56]/.test(r.code)).reduce((s,r)=>s+r.amt,0);
-              const grossProfit=revenue-cos;
-              const gpMargin=revenue>0?Math.round(grossProfit/revenue*100):0;
-              const netIncome=grossProfit-opex-uncoded;
-              const cashIn=billings.reduce((s,b)=>s+(b.payments||[]).filter(p=>inYear(p.date)&&isCashPayment(p)).reduce((ss,p)=>ss+N(p.amount),0),0);
-              const cashOut=payables.filter(p=>inYear(p.paidDate)).reduce((s,p)=>s+N(p.paidAmount),0);
-              const netCash=cashIn-cashOut;
-              const SLine=({label,value,color,bold,indent,top})=>(
-                <div style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderTop:top?"2px solid #e2e8f0":"1px solid #f1f5f9"}}>
-                  <span style={{fontSize:".84rem",color:bold?"#0f172a":"#475569",fontWeight:bold?800:500,paddingLeft:indent?14:0}}>{label}</span>
-                  <span style={{fontSize:".86rem",fontWeight:bold?800:600,fontFamily:"monospace",color:color||"#0f172a"}}>{value}</span>
-                </div>
-              );
-              return(
-                <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr":"1fr 1fr",gap:16,marginTop:16}}>
-                  <Card>
-                    <div style={{fontWeight:700,color:"#0f172a",marginBottom:8,fontSize:".95rem"}}>📈 Income Statement — {CY}</div>
-                    <div style={{fontSize:".7rem",color:"#94a3b8",marginBottom:6}}>By Chart-of-Accounts code · 5000s = Cost of Sales · 6000s = Operating Expenses</div>
-                    <SLine label="Revenue" value={fmt(revenue)} color="#3b82f6" bold/>
-                    <SLine label="Less: Cost of Sales (5000s)" value={"("+fmt(cos)+")"} color="#ef4444" indent/>
-                    <SLine label="Gross Profit" value={`${fmt(grossProfit)}  ·  ${gpMargin}%`} color={grossProfit>=0?"#059669":"#ef4444"} bold top/>
-                    <SLine label="Less: Operating Expenses (6000s)" value={"("+fmt(opex)+")"} color="#ef4444" indent/>
-                    {uncoded>0&&<SLine label="Less: Uncoded costs" value={"("+fmt(uncoded)+")"} color="#f59e0b" indent/>}
-                    <SLine label="Net Income" value={fmt(netIncome)} color={netIncome>=0?"#059669":"#ef4444"} bold top/>
-                    {uncoded>0&&<div style={{fontSize:".68rem",color:"#b45309",marginTop:8}}>⚠ {fmt(uncoded)} of costs have no account code — tag them on the PO/WO/Other Payable to classify correctly.</div>}
-                  </Card>
-                  <Card>
-                    <div style={{fontWeight:700,color:"#0f172a",marginBottom:8,fontSize:".95rem"}}>💵 Cash Flow — {CY}</div>
-                    <div style={{fontSize:".7rem",color:"#94a3b8",marginBottom:6}}>Operating cash · collections in, supplier/subcontractor payments out</div>
-                    <SLine label="Cash In — Collections" value={fmt(cashIn)} color="#10b981" bold/>
-                    <SLine label="Cash Out — AP Payments" value={"("+fmt(cashOut)+")"} color="#ef4444" bold/>
-                    <SLine label="Net Cash from Operations" value={fmt(netCash)} color={netCash>=0?"#059669":"#ef4444"} bold top/>
-                    <div style={{fontSize:".68rem",color:"#94a3b8",marginTop:8}}>Collections = client payments logged in Billing. AP Payments = amounts paid against payables (POs, Work Orders &amp; Other Payables).</div>
-                  </Card>
-                </div>
-              );
-            })()}
+            {/* The account-code Income Statement that was here (2026-12-08) counted unsent
+                Drafts as revenue and bills with VAT, Cancelled / Void included. Replaced by
+                Accounting › Expense Reports, which uses the same basis as Executive › P&L. */}
+            <Card>
+              <div style={{fontSize:".8rem",color:"#475569"}}>Income statement by account code, expenses by project and by supplier: <button onClick={()=>navGo("acctreport")} style={{background:"none",border:"none",padding:0,color:"#1d4ed8",textDecoration:"underline",cursor:"pointer",fontFamily:"inherit",fontSize:"inherit",fontWeight:700}}>Accounting › Expense Reports</button>.</div>
+            </Card>
             <div style={{display:"grid",gridTemplateColumns:window.innerWidth<768?"1fr":"1fr 1fr",gap:16,marginTop:16}}>
               <Card>
                 <div style={{fontWeight:700,color:"#0f172a",marginBottom:12,fontSize:".9rem"}}>Expenses by Category — {CY}</div>
@@ -16493,7 +16447,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} chartOfAccounts={chartOfAccounts} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -17150,7 +17104,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // ─── SALES ────────────────────────────────────────────────────────────────
   // Progress (30/60/90/100), replaces PM Updates / Scope Changes (2026-11-07).
   if(page==="liquidations") return(
-    <Wrap><Liquidations deals={wonDeals} costCenters={costCenterDeals} onCreateCostCenter={canCreateCostCenter(role)?createCostCenter:null} role={canonRole(role)} session={session} today={today} newSeq={liqNewSeq} chartOfAccounts={chartOfAccounts}/></Wrap>
+    <Wrap><Liquidations deals={wonDeals} costCenters={costCenterDeals} onCreateCostCenter={canCreateCostCenter(role)?createCostCenter:null} role={canonRole(role)} session={session} today={today} newSeq={liqNewSeq} chartOfAccounts={chartOfAccounts} payables={payables}/></Wrap>
   );
   if(page==="progress"&&["Manager","Operations","ProjectMover","Coordinator"].includes(role)) return(
     <Wrap><ProjectProgress deals={wonDeals} pcards={pcards} role={role} session={session} upPcards={upPcards}/></Wrap>
@@ -17415,7 +17369,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           );
         })()}
         <DailyCashPosition
-          deals={deals}
+          deals={deals} chartOfAccounts={chartOfAccounts}
           payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments}
           onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null}
           cashPositions={cashPositions}
@@ -18570,7 +18524,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
   if(page==="tvboard"&&role==="Manager") return(<Wrap><TVBoardAdmin announcements={announcements} upAnnouncements={upAnnouncements} session={session} today={today}/></Wrap>);
   if(page==="coa") return(<Wrap><ChartOfAccountsView chartOfAccounts={chartOfAccounts} saveCoaAccount={saveCoaAccount} session={session}/></Wrap>);
-  if(page==="acctreport") return(<Wrap><AccountReportView chartOfAccounts={chartOfAccounts} exps={exps} role={role}/></Wrap>);
+  // Expense Reports (2026-12-08): replaces the old Account Report, which read only legacy expense records.
+  if(page==="acctreport"&&["Manager","Finance","Accounting","FinanceAssistant"].includes(canonRole(role))) return(<Wrap><ExpenseReports payables={payables} exps={exps} cashPositions={cashPositions} loans={loans} prs={prs} deals={deals} billings={billings} chartOfAccounts={chartOfAccounts}/></Wrap>);
 
   // ── COST ANALYSIS (Budget + Costing Study combined) ─────────────────────────
   if(page==="costanalysis") return(
@@ -23871,11 +23826,8 @@ function SubconWOView({jos=[],embedded=false,onEmbeddedDone,woDraft=null,clearWo
                 <Inp type="number" value={form.dpPct??""} disabled={locked} onChange={e=>f("dpPct",e.target.value)} placeholder={guess?`${guess} (from payment structure)`:isPayrollScope(form.scopeOfWork)?"0 (payroll: PM certifies 100%)":"0 = no down payment"} min={0} max={100}/>
               </Fld>);})()}
             <Fld label="Payment Terms"><Inp value={form.paymentTerms} onChange={e=>f("paymentTerms",e.target.value)} placeholder="e.g. 30 Days, Cash Basis"/></Fld>
-            <Fld label="Account (Chart of Accounts)" hint="Defaults to 5200 · Subcontractor Costs">
-              <Sel value={form.accountCode||""} onChange={e=>f("accountCode",e.target.value)}>
-                <option value="">5200 · Subcontractor Costs (default)</option>
-                {[...chartOfAccounts].filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"||a.type==="Asset")).sort((a,b)=>String(a.code).localeCompare(String(b.code))).map(a=><option key={a.id||a.code} value={a.code}>{a.code} · {a.name}</option>)}
-              </Sel>
+            <Fld label="Account (Chart of Accounts)" hint="Blank = 5070 · Production - Subcon (what its bills get)">
+              <AccountSelect value={form.accountCode||""} coa={chartOfAccounts} types={["COGS","Expense","Asset"]} noneLabel="5070 · Production - Subcon (default)" onChange={c=>f("accountCode",c)}/>
             </Fld>
             <div style={{gridColumn:"1/-1"}}><Fld label="Notes"><Inp value={form.notes} onChange={e=>f("notes",e.target.value)} placeholder="Internal notes (optional)"/></Fld></div>
           </div>
@@ -25050,10 +25002,7 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
             <Fld label="Status"><Sel value={poStatus} onChange={e=>setPoStatus(e.target.value)}>{PROC_STATUSES.map(s=><option key={s}>{s}</option>)}</Sel></Fld>
             <Fld label="Expected Delivery"><Inp type="date" value={poExpectedDelivery} onChange={e=>setPoExpectedDelivery(e.target.value)}/></Fld>
             <Fld label="Account (Chart of Accounts)">
-              <Sel value={poAccountCode} onChange={e=>setPoAccountCode(e.target.value)}>
-                <option value="">— Select account —</option>
-                {[...chartOfAccounts].filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"||a.type==="Asset")).sort((a,b)=>String(a.code).localeCompare(String(b.code))).map(a=><option key={a.id||a.code} value={a.code}>{a.code} · {a.name}</option>)}
-              </Sel>
+              <AccountSelect value={poAccountCode||""} coa={chartOfAccounts} types={["COGS","Expense","Asset"]} noneLabel="— Select account —" onChange={c=>setPoAccountCode(c)}/>
             </Fld>
             <Fld label="Terms">
               <Sel value={poTerms} onChange={e=>setPoTerms(e.target.value)}>
@@ -31362,85 +31311,6 @@ function ChartOfAccountsView({chartOfAccounts=[],saveCoaAccount,session}){
               </div>
             );
           })}
-        </>
-      )}
-    </div>
-  );
-}
-
-function AccountReportView({chartOfAccounts=[],exps=[],role}){
-  const peso=v=>"₱"+Number(v||0).toLocaleString("en-PH",{minimumFractionDigits:2});
-  const years=[...new Set(exps.map(e=>e.year||(e.expDate?Number(e.expDate.slice(0,4)):null)).filter(Boolean))].sort((a,b)=>b-a);
-  const[year,setYear]=React.useState("all");
-  const inYear=e=>year==="all"||String(e.year||(e.expDate?e.expDate.slice(0,4):""))===String(year);
-  const scoped=exps.filter(inYear);
-  const totalByCode={};
-  let untagged=0;
-  scoped.forEach(e=>{
-    const amt=Number(e.amount)||0;
-    if(e.accountCode){totalByCode[e.accountCode]=(totalByCode[e.accountCode]||0)+amt;}
-    else untagged+=amt;
-  });
-  const codeMeta=Object.fromEntries(chartOfAccounts.map(a=>[String(a.code),a]));
-  // Group tagged totals by account type
-  const TYPES=["COGS","Expense","Asset","Liability","Equity","Income"];
-  const byType={};
-  Object.entries(totalByCode).forEach(([code,total])=>{
-    const a=codeMeta[code]; const type=a?.type||"Unmapped";
-    (byType[type]=byType[type]||[]).push({code,name:a?.name||"(deleted account)",total});
-  });
-  const grand=Object.values(totalByCode).reduce((s,v)=>s+v,0)+untagged;
-  const orderedTypes=[...TYPES.filter(t=>byType[t]),...Object.keys(byType).filter(t=>!TYPES.includes(t))];
-  return(
-    <div style={{maxWidth:860,margin:"0 auto"}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:12,marginBottom:14,flexWrap:"wrap"}}>
-        <div>
-          <h2 style={{margin:"0 0 4px",fontWeight:900,fontSize:"1.4rem",color:"#0f172a",fontFamily:"'Barlow Condensed',sans-serif"}}>📊 Account Report</h2>
-          <p style={{margin:0,fontSize:".8rem",color:"#64748b"}}>Expenses totalled by chart-of-accounts code.</p>
-        </div>
-        <select value={year} onChange={e=>setYear(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"8px 12px",fontFamily:"inherit",fontSize:".82rem",outline:"none"}}>
-          <option value="all">All years</option>
-          {years.map(y=><option key={y} value={y}>{y}</option>)}
-        </select>
-      </div>
-      {chartOfAccounts.length===0?(
-        <div style={{background:"#fff",borderRadius:14,border:"1.5px dashed #cbd5e1",padding:"40px 24px",textAlign:"center",color:"#64748b",fontSize:".85rem"}}>Load your Chart of Accounts first, then tag expenses to see this report.</div>
-      ):(
-        <>
-          {orderedTypes.length===0&&untagged===0&&<div style={{background:"#fff",borderRadius:14,border:"1.5px dashed #cbd5e1",padding:"40px 24px",textAlign:"center",color:"#64748b",fontSize:".85rem"}}>No tagged expenses yet. Open an expense and pick an Account to populate this report.</div>}
-          {orderedTypes.map(type=>{
-            const rows=byType[type].sort((a,b)=>String(a.code).localeCompare(String(b.code)));
-            const sub=rows.reduce((s,r)=>s+r.total,0);
-            const clr=COA_TYPE_CLR[type]||"#64748b";
-            return(
-              <div key={type} style={{marginBottom:16}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
-                  <span style={{width:10,height:10,borderRadius:3,background:clr}}/>
-                  <span style={{fontWeight:800,fontSize:".8rem",textTransform:"uppercase",letterSpacing:".5px",color:"#0f172a"}}>{type}</span>
-                </div>
-                <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #e2e8f0",overflow:"hidden"}}>
-                  {rows.map((r,i)=>(
-                    <div key={r.code} style={{display:"flex",alignItems:"center",gap:12,padding:"9px 14px",borderBottom:"1px solid #f1f5f9"}}>
-                      <span style={{fontFamily:"'IBM Plex Mono',monospace",fontWeight:700,color:clr,fontSize:".82rem",minWidth:52}}>{r.code}</span>
-                      <span style={{flex:1,color:"#0f172a",fontSize:".85rem"}}>{r.name}</span>
-                      <span style={{fontWeight:700,color:"#0f172a",fontSize:".85rem",fontFamily:"'IBM Plex Mono',monospace"}}>{peso(r.total)}</span>
-                    </div>
-                  ))}
-                  <div style={{display:"flex",justifyContent:"space-between",padding:"8px 14px",background:clr+"0f",fontWeight:800,fontSize:".82rem",color:clr}}><span>Subtotal — {type}</span><span style={{fontFamily:"'IBM Plex Mono',monospace"}}>{peso(sub)}</span></div>
-                </div>
-              </div>
-            );
-          })}
-          {untagged>0&&(
-            <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:12,padding:"10px 14px",display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-              <span style={{fontWeight:700,color:"#92400e",fontSize:".82rem"}}>⚠️ Untagged expenses (no account)</span>
-              <span style={{fontWeight:800,color:"#92400e",fontFamily:"'IBM Plex Mono',monospace"}}>{peso(untagged)}</span>
-            </div>
-          )}
-          <div style={{display:"flex",justifyContent:"space-between",padding:"12px 16px",background:"#1e293b",borderRadius:12,alignItems:"center"}}>
-            <span style={{fontWeight:800,color:"#f1f5f9",fontSize:".85rem",textTransform:"uppercase",letterSpacing:".5px"}}>Total Expenses</span>
-            <span style={{fontWeight:900,color:"#f59e0b",fontSize:"1.1rem",fontFamily:"'Barlow Condensed',sans-serif"}}>{peso(grand)}</span>
-          </div>
         </>
       )}
     </div>
