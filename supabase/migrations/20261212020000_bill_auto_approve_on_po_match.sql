@@ -33,7 +33,8 @@
 -- upsert of an existing bill -> unchanged. As FinanceAssistant: raising an approved
 -- bill past the PO -> back to Pending (approval_reset); a non-approver's Rejected ->
 -- ignored. Nothing kept (functions, trigger, rows checked afterwards).
--- NOT applied yet: release day (Saturday 2026-12-12) unless Paulo makes an exception.
+-- Applied 2026-12-09 as a weekday exception by Paulo ("apply it today"): 200 bills
+-- (₱1,635,813.50) approved; 1 (₱43,120) stays Pending.
 
 create or replace function public.payable_po_match(p public.payables)
 returns text
