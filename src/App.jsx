@@ -18153,7 +18153,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
   if(page==="projects") return(
     <Wrap>
-      <ProjectCards changeDealStage={changeDealStage} syncProjectCard={syncProjectCard} saveCardFields={saveCardFields} updateProjectTurnover={updateProjectTurnover} users={users}
+      <ProjectCards cashPositions={cashPositions} changeDealStage={changeDealStage} syncProjectCard={syncProjectCard} saveCardFields={saveCardFields} updateProjectTurnover={updateProjectTurnover} users={users}
         pcards={pcards} wonDeals={wonDeals} completedDeals={completedDeals} deals={deals} payables={payables}
         toggleDeptTask={toggleDeptTask} markDeptDone={markDeptDone}
         setProjectTAT={setProjectTAT} jos={jos}
@@ -28476,7 +28476,7 @@ function TATSetter({deal,card,onSet,refTable,ceType}){
 }
 
 // ─── INVENTORY VIEW ───────────────────────────────────────────────────────────
-function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
+function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
   // Manila calendar date, fresh each render (the shared `today` is fixed at
   // app load, and toISOString() is UTC: before 8 AM it was yesterday).
   const todayStr=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
@@ -30094,7 +30094,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </div>
               </>}
 
-              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
+              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} cashPositions={cashPositions} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
 
               {hqTab==="finance"&&canSeeFinance&&<>
               {/* ── Finance Snapshot ── */}

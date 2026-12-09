@@ -185,7 +185,7 @@ export const cashPayPrefill=(cashPositions,billIds=[],payPays=[])=>{
 // Payroll is split by stream so the Cash-Flow Forecast (payrollForecast,
 // PAYROLL_STREAMS in core.js) can learn each one from the tag, whatever the
 // particulars say. "Payroll" stays for site / other payroll and older rows.
-export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
+export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Mobilization / site labour","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
 export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 
 // ── Accounting link, phase 2 (Paulo, 2026-12-04) ──
@@ -216,7 +216,20 @@ export const prvCategory=k=>/^Rent/.test(k)?"Rent":/^Utilities/.test(k)?"Utility
 export const KIND_ACCOUNT={
   ...PRV_KINDS,
   "Payroll – office":"6000","Payroll – production":"5030","Payroll – project-based":"5230",
+  "Mobilization / site labour":"5150",
 };
+// ── Mobilization / site labour (Mark via Paulo, 2026-12-09) ──
+// Installers, trucks, pull-outs and ocular visits paid in cash with no bill:
+// ~₱1.18M from 1 Nov to 9 Dec had no Type or "Other", so no project and no
+// account. Charged to a project (like project payroll) on one of the
+// mobilization / logistics accounts below (default 5150 Installation).
+export const MOBILIZATION_KIND="Mobilization / site labour";
+export const KIND_ACCOUNT_CHOICES={
+  [MOBILIZATION_KIND]:["5150","5130","5140","5120","5180","5110","5170","5220"],
+};
+// Types whose row is charged to a project (projectId on the row).
+export const PROJECT_KINDS=["Payroll – project-based",MOBILIZATION_KIND];
+export const isProjectKind=k=>PROJECT_KINDS.includes(String(k||""));
 // Not an expense: the money moves on the balance sheet (loan interest is coded
 // through "Which loan?", 6950).
 export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation"];
