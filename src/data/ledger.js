@@ -159,12 +159,33 @@ export const cashMovements=(cashPositions={})=>{
   return out.sort((a,b)=>b.date.localeCompare(a.date)||a.dir.localeCompare(b.dir));
 };
 
+// ── Pay-form prefill from the cash sheet (2026-12-04) ──
+// When a cash-sheet row or cheque already names the bill(s) in its 🔗 / 🧾,
+// the AP payment recorded later took place on that row's day, from that bank,
+// by that cheque. Mark records payments days after the sheet, and "Date paid"
+// defaulted to today. Rows whose bills already have a payment within 7 days are
+// taken as recorded. Returns null unless every bill is named by an unrecorded
+// row and they all fall on one day (else the form keeps today).
+export const cashPayPrefill=(cashPositions,billIds=[],payPays=[])=>{
+  const ids=new Set((billIds||[]).filter(Boolean));
+  if(!ids.size||!cashPositions) return null;
+  const recorded=m=>(payPays||[]).some(x=>x.status!=="Cancelled"&&m.payableIds.includes(x.payableId)&&dayDiff(x.payDate,m.date)<=7);
+  const rows=cashMovements(cashPositions).filter(m=>m.dir==="out"&&(m.payableIds||[]).some(id=>ids.has(id))&&!recorded(m));
+  if(!rows.length||![...ids].every(id=>rows.some(m=>m.payableIds.includes(id)))) return null;
+  const dates=[...new Set(rows.map(m=>m.date))];
+  if(dates.length!==1) return null;
+  const banks=[...new Set(rows.map(m=>bankOf(m.bank)?.id||""))];
+  const checks=[...new Set(rows.map(m=>String(m.checkNo||m.raw?.checkNo||"").trim()).filter(Boolean))];
+  return {date:dates[0],bank:banks.length===1?banks[0]:"",checkNo:checks.length===1?checks[0]:"",
+    rows:rows.length,label:rows.map(m=>`${m.list==="check"?"cheque":"row"} ${m.payee||""} ${php2(m.amount)}`.replace(/\s+/g," ").trim()).join(", ")};
+};
+
 // What a disbursement can be when it paid no supplier bill (tagged in Expense
 // Monitoring, stored on the cash-sheet row as noBill).
 // Payroll is split by stream so the Cash-Flow Forecast (payrollForecast,
 // PAYROLL_STREAMS in core.js) can learn each one from the tag, whatever the
 // particulars say. "Payroll" stays for site / other payroll and older rows.
-export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Tax / government","Owner / officer","Other (no bill)"];
+export const NO_BILL_KINDS=["Payroll – office","Payroll – production","Payroll – project-based","Mobilization / site labour","Payroll","Gov't – SSS","Gov't – PhilHealth","Gov't – Pag-IBIG","Rent","Utilities – electricity","Utilities – water","Utilities – phone / internet","Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation","Credit card payment","Tax / government","Owner / officer","Other (no bill)"];
 export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 
 // ── Accounting link, phase 2 (Paulo, 2026-12-04) ──
@@ -174,8 +195,10 @@ export const isTransferKind=k=>/^Bank transfer/.test(String(k||""));
 // approved by a bill approver, then paid. The row keeps its Type in noBill (the
 // forecast and reports read it) and names its PRV in payableIds; billPending
 // means "no PRV linked yet". Code = the PRV's default account (FS chart).
+// Rent is OPEX on 6110 "Rent – Office & Production", as GMD's bookkeeper
+// records it (Paulo, 2026-12-04); not 5000, which holds miscoded 2026 bills.
 export const PRV_KINDS={
-  "Rent":"5000","Utilities – electricity":"6100","Utilities – water":"6100","Utilities – phone / internet":"6100","Utilities":"6100",
+  "Rent":"6110","Utilities – electricity":"6100","Utilities – water":"6100","Utilities – phone / internet":"6100","Utilities":"6100",
   "Gov't – SSS":"6050","Gov't – PhilHealth":"6050","Gov't – Pag-IBIG":"6050","Tax / government":"6300",
 };
 export const isPrvKind=k=>Object.prototype.hasOwnProperty.call(PRV_KINDS,String(k||""));
@@ -193,11 +216,40 @@ export const prvCategory=k=>/^Rent/.test(k)?"Rent":/^Utilities/.test(k)?"Utility
 export const KIND_ACCOUNT={
   ...PRV_KINDS,
   "Payroll – office":"6000","Payroll – production":"5030","Payroll – project-based":"5230",
+  "Mobilization / site labour":"5150",
 };
+// ── Mobilization / site labour (Mark via Paulo, 2026-12-09) ──
+// Installers, trucks, pull-outs and ocular visits paid in cash with no bill:
+// ~₱1.18M from 1 Nov to 9 Dec had no Type or "Other", so no project and no
+// account. Charged to a project (like project payroll) on one of the
+// mobilization / logistics accounts below (default 5150 Installation).
+export const MOBILIZATION_KIND="Mobilization / site labour";
+// Payroll Types offer payroll / benefit accounts only (Mark, 2026-12-09: plain
+// "Payroll" listed the whole chart, so installers and ocular visits were typed
+// Payroll and coded 5120 / 5140, and a credit-card payment went on 6910).
+const PAYROLL_ACCOUNTS=["6000","5030","5040","5230","5190","5200","6020","6030","6250"];
+export const KIND_ACCOUNT_CHOICES={
+  [MOBILIZATION_KIND]:["5150","5130","5140","5120","5180","5110","5170","5220"],
+  "Payroll":PAYROLL_ACCOUNTS,
+  "Payroll – office":PAYROLL_ACCOUNTS,
+  "Payroll – production":PAYROLL_ACCOUNTS,
+  "Payroll – project-based":PAYROLL_ACCOUNTS,
+};
+// Types whose row is charged to a project (projectId on the row).
+export const PROJECT_KINDS=["Payroll – project-based",MOBILIZATION_KIND];
+export const isProjectKind=k=>PROJECT_KINDS.includes(String(k||""));
 // Not an expense: the money moves on the balance sheet (loan interest is coded
 // through "Which loan?", 6950).
-export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation"];
-export const PETTY_KINDS=["Petty cash / liquidation"];
+// Credit card payment (Paulo, 2026-12-09: "credit card is used for GMD
+// expenses"): paying the card balance isn't the expense; each charge is, entered
+// with its receipt as a Liquidation (account code + project / cost center,
+// checked by Finance). Like a petty-cash refill, it is compared with
+// liquidation receipts in total (Expense Reports › To fix). Personal charges
+// go on "Owner / officer", never on the liquidation.
+export const CARD_KIND="Credit card payment";
+export const NON_EXPENSE_KINDS=["Bank transfer (GMD to GMD)","Loan / financing","Petty cash / liquidation",CARD_KIND];
+// Spent on receipts: the expense is the liquidation, not the cash row.
+export const PETTY_KINDS=["Petty cash / liquidation",CARD_KIND];
 export const isNonExpenseKind=k=>NON_EXPENSE_KINDS.includes(String(k||""));
 // No document: the code lives on the row (default from KIND_ACCOUNT, editable).
 export const rowCodedKind=k=>!!k&&NO_BILL_KINDS.includes(String(k))&&!isPrvKind(k)&&!isNonExpenseKind(k);
@@ -385,7 +437,7 @@ export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liqui
     // A petty-cash refill isn't an expense itself; its liquidation receipts are.
     // Refills are compared with receipts per period (ExpenseReports), since one
     // refill covers many receipts and the two aren't linked row by row.
-    if(PETTY_KINDS.includes(kind)){ pettyCash.push(base); return; }
+    if(PETTY_KINDS.includes(kind)){ pettyCash.push({...base,kind}); return; }
     if(isNonExpenseKind(kind)) return;
     if(!rowCodedKind(kind)) return;
     push({src:"cash",id:m.key,date:m.date,code:rowAccountCode({...raw,noBill:kind,acctCode:raw.acctCode}),projectId:raw.projectId||null,

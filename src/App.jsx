@@ -5,13 +5,13 @@ const BUDGET_ONLY=["Design","Operations","ProjectMover"];
 import {deductionFromSb,supabase,isSupabaseReady,sbList,sbInsert,sbUpdate,sbUpsert,sbUpsertDetailed,sbInsertIfMissing,sbDelete,sbDeleteWhere,sbLoadAll,sbSubscribe,sbClear,sbUploadFile,sbDeleteFile,sbGetPublicUrl,sbListFiles,setSbErrorHandler,setSbDropHandler,sbFlushQueue,sbQueueSize,sbPendingIds,sbOnQueueChange,appLogin,appLogout,restoreAppToken,restoreOrRefreshAppToken,hasAppToken,appTokenExpired,refreshAppToken,setSessionExpiredHandler,setTokenRenewedHandler,setIdleLogoutHandler,logClientError} from './supabaseClient';
 import{idbGetMany,idbSetMany}from'./idb.js';
 import {useSharePdf,openPdfTab as openPdfTabShared} from "./views/SharePdf";
-import SupplierDocsPanel from "./views/SupplierDocsPanel";
+import SupplierDocsPanel,{SubconDocsPanel} from "./views/SupplierDocsPanel";
 import CashOutModal,{openCashOut,closeCashOut,cashOutHas,OrderPicker} from "./views/CashOutModal";
 import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
 import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
-import {buildOrders,payIsOpen,payBalance} from "./data/ledger";
+import {buildOrders,payIsOpen,payBalance,cashPayPrefill} from "./data/ledger";
 import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
@@ -19,7 +19,7 @@ import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin, CASH_PICKUP_LIMIT, CASH_PICKUP_TERMS} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 import ProjectCosts from './views/ProjectCosts';
 
@@ -81,17 +81,19 @@ const COST_LIST_AMOUNT_USERS=["paolo","marian"];
 // Loans (preview 2026-11-08): credit lines + bank loans, linked to the cash sheet (views/LoansView.jsx).
 const LOANS_V2=true; // on since 13 Nov 2026 (migration 20261108010000 applied)
 // Nav items that are a Finance tab, not a page of their own.
-const NAV_FIN_TAB={payables:"payables",aplog:"aplog",payments:"payments",cashposition:"cash",supplierbills:"bills",executive:"overview",exectxns:"txns",execpl:"pl",execloans:"loans",
+const NAV_FIN_TAB={payables:"paypos",aplog:"aplog",payments:"payments",cashposition:"cash",supplierbills:"bills",executive:"overview",exectxns:"txns",execpl:"pl",execloans:"loans",
   expmon:"expmon",payrun:"payrun",bir2307:"bir2307",monboard:"monboard",subconmon:"subconmon"};
 const FIN_TAB_NAV={payables:"payables",aplog:"aplog",payments:"payments",cash:"cashposition",bills:"supplierbills",overview:"executive",pl:"executive",loans:"executive",txns:"executive",
-  expmon:"expmon",payrun:"payrun",bir2307:"bir2307",monboard:"monboard",subconmon:"subconmon"};
+  expmon:"expmon",payrun:"payrun",bir2307:"bir2307",monboard:"monboard",subconmon:"subconmon",paypos:"payables"};
 // Payables hub = Bills · Payments · Liquidations (Paulo, 2026-11-15: fewer tabs).
 // AP Log and Subcon Payments are views inside Bills; paid history is a view inside
 // Payments (Payment Run). They keep their finTab, but are not nav items, so the
 // hub strip highlights the parent tab. Accounting has no Payment Run, so it keeps
 // "payments" as its own item.
-const PAY_VIEW_PARENT={aplog:"payables",subconmon:"payables",payments:"payrun"};
-const PAY_VIEWS={payables:[["payables","To pay"],["subconmon","Subcon"]],
+// "Pay now" (paypos, Paulo 2026-12-08): PO / WO bills Finance can pay today, paid on
+// the same screen; the rest show what holds them (src/views/PayPOs.jsx).
+const PAY_VIEW_PARENT={aplog:"payables",subconmon:"payables",paypos:"payables",payments:"payrun"};
+const PAY_VIEWS={payables:[["paypos","Pay now"],["payables","All bills"],["subconmon","Subcon"]],
   payrun:[["payrun","Weekly run"],["payments","Paid"]]};
 
 // ─── CODE-SPLIT VIEWS ────────────────────────────────────────────────────────
@@ -124,6 +126,7 @@ const Liquidations=_lazyView(()=>import('./views/Liquidations'));
 const Bir2307=_lazyView(()=>import('./views/Bir2307'));
 const MonitoringBoard=_lazyView(()=>import('./views/MonitoringBoard'));
 const SubconPaymentMonitor=_lazyView(()=>import('./views/SubconPaymentMonitor'));
+const PayPOs=_lazyView(()=>import('./views/PayPOs'));
 const LedgerHost=_lazyView(()=>import('./views/Ledgers').then(m=>({default:m.LedgerHost})));
 const ExpenseReports=_lazyView(()=>import('./views/ExpenseReports'));
 const CERequestTracker=_lazyView(()=>import('./views/CERequestTracker'));
@@ -324,7 +327,7 @@ const DEFAULT_USERS = [
   { id:"u03", name:"Arrius Catubay", title:"Operations Director",     username:"arrius",   passwordHash:"",   role:"Manager",      status:"active", createdAt:today },
   { id:"u04", name:"Ryon Santiago",      username:"ryon",     passwordHash:"",   role:"ProjectMover",   status:"active", createdAt:today },
   { id:"u05", name:"David Melendez",     username:"david",    passwordHash:"",   role:"ProjectMover",   status:"active", createdAt:today },
-  { id:"u06", name:"Jay Bernardo",       username:"jay",      passwordHash:"",   role:"ProjectMover",   status:"active", createdAt:today },
+  { id:"u06", name:"Jay Bernardo",       username:"jay",      passwordHash:"",   role:"ProjectMover",   status:"inactive", createdAt:today },
   { id:"u07", name:"Angelo Nogra",       username:"angelo",   passwordHash:"",   role:"ProjectMover",   status:"active", createdAt:today },
   { id:"u08", name:"Arvin Jaca",         username:"arvin",    passwordHash:"",   role:"ProjectMover",   status:"active", createdAt:today },
   { id:"u09", name:"Jessie Singun",      username:"jessie",   passwordHash:"",   role:"ProjectMover",   status:"active", createdAt:today },
@@ -4712,7 +4715,7 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
       {!editId&&isSubconPayable(payForm)&&payForm.poNumber&&(()=>{const wo=swos.find(w=>w.woNumber===payForm.poNumber);const billed=payables.filter(p=>isSubconPayable(p)&&p.poNumber===payForm.poNumber&&!["Cancelled","Void"].includes(p.status)).reduce((t,p)=>t+(Number(p.amount)||0),0);return(
         <div style={{background:"#eef2ff",border:"1px solid #c7d2fe",borderRadius:8,padding:"8px 10px",fontSize:".76rem",color:"#3730a3",marginBottom:10}}>
           Subcon billing against <b style={{fontFamily:"monospace"}}>{payForm.poNumber}</b>{wo?` · contract ₱${(Number(wo.contractAmount)||0).toLocaleString("en-PH")} · billed so far ₱${billed.toLocaleString("en-PH")} · left to bill ₱${Math.max(0,(Number(wo.contractAmount)||0)-billed).toLocaleString("en-PH")}`:""}.
-          Enter the subcontractor's billing no. and this billing's amount. It's paid only up to the % the PM certifies, or the WO's down payment % once the WO is issued.
+          Enter the subcontractor's billing no. and this billing's amount. It's paid only up to the % the PM certifies, or the WO's down payment % once the WO is issued. After saving, open it again (✏) to upload the billing statement and accomplishment report: no payment without the statement.
         </div>);})()}
       {ccOnly&&<div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:8,padding:"8px 10px",fontSize:".76rem",color:"#475569",marginBottom:10}}>
         OPEX bill with no PO, charged to a cost center. Bills on a PO or Work Order are entered by Procurement.
@@ -4731,6 +4734,9 @@ function PayableForm({opexOnly=false,initial,editId=null,onSave,onCancel,onSaved
       </div>
       {editId&&<SupplierDocsPanel role={role} sendTelegramNotification={sendTelegramNotification} ctx={{prs,drs,suppliers}}
         bill={{...(payables.find(x=>x.id===editId)||{}),...payForm,id:editId}}
+        onChanged={patch=>{upPayables(ps=>ps.map(x=>x.id===editId?{...x,...patch}:x));setPayForm(f=>({...f,...patch}));}}/>}
+      {editId&&<SubconDocsPanel bill={{...(payables.find(x=>x.id===editId)||{}),...payForm,id:editId}}
+        woBills={payForm.poNumber?payables.filter(x=>x.id!==editId&&isSubconPayable(x)&&x.poNumber===payForm.poNumber):[]}
         onChanged={patch=>{upPayables(ps=>ps.map(x=>x.id===editId?{...x,...patch}:x));setPayForm(f=>({...f,...patch}));}}/>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
         <Fld label="Amount (₱)" required><Inp type="number" value={payForm.amount} onChange={e=>setPayForm(p=>({...p,amount:e.target.value}))} placeholder="0"/></Fld>
@@ -7805,6 +7811,50 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(!(a===b)) return {ok:false,why:`The ${date} cash sheet was saved on another device after this one loaded it. Tap 🔄 sync (or reload), then link again so nothing on that sheet is overwritten.`};
     return {ok:true};
   };
+  // The preparer links one row on a locked day (Paulo, 2026-12-05): only its
+  // link tags, through set_cash_row_link (migration 20261205040000), which
+  // checks who, which keys and that every id exists, and appends the Audit Trail
+  // entry. The day is then re-read from the server, so this device holds exactly
+  // the server's copy (and its updated_at for the "saved elsewhere" checks).
+  // Returns the RPC result, or null when nothing was saved (toast says why).
+  const setCashRowLink=async(date,list,rowId,patch,label)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection. A link on a locked day saves straight to the server, so try again when you're back online.","error",9000);return null;}
+    let res;
+    try{ res=await _rpcWithTimeout(supabase.rpc('set_cash_row_link',{p_date:date,p_list:list,p_row_id:rowId,p_link:patch,p_label:label||null})); }
+    catch(e){ toastEmit(`Link not saved: ${e?.message||"no answer from the server"}. Try again.`,"error",10000); return null; }
+    const{data,error}=res||{};
+    if(error){toastEmit(`Link not saved: ${error.message}`,"error",10000);return null;}
+    if(!data) return null;
+    const{data:row,error:rerr}=await supabase.from('cash_positions').select('*').eq('date',date).maybeSingle();
+    if(!rerr&&row){
+      const fresh=convertSbCashPos({[date]:row})[date];
+      upCashPos(cp=>({...cp,[date]:fresh}));
+    } else if(data.changed){
+      // Saved, but the re-read failed: patch the row here and leave savedAt as it
+      // was, so a full-day save from this device is refused as out of date.
+      const swap=rows=>(rows||[]).map(r=>r.id===rowId?data.row:r);
+      upCashPos(cp=>{
+        const day=cp[date]; if(!day) return cp;
+        const next={...day,audit:[...(Array.isArray(day.audit)?day.audit:[]),data.auditEntry]};
+        if(list==="collections") next.collections={...day.collections,manualCollections:swap(day.collections?.manualCollections)};
+        else if(list==="checks") next.floatingChecks=swap(day.floatingChecks);
+        else next.disbursements={...day.disbursements,manual:swap(day.disbursements?.manual)};
+        return {...cp,[date]:next};
+      });
+    }
+    return data;
+  };
+  // Audit Trail length of a day on the server (0 if the day isn't there; null
+  // if it couldn't be read). Before a Manager re-saves a locked day.
+  const cashDayAuditLen=async(date)=>{
+    if(!isSupabaseReady()) return null;
+    const{data,error}=await supabase.from('cash_positions').select('audit').eq('date',date).maybeSingle();
+    if(error) return null;
+    if(!data) return 0;
+    let a=data.audit;
+    if(typeof a==="string"){try{a=JSON.parse(a||"[]");}catch(_){a=[];}}
+    return Array.isArray(a)?a.length:0;
+  };
   const saveDayPos=(date,pos)=>{
     // One timestamp for the local copy AND the server row, so the sheet's
     // "updated elsewhere" check compares like with like after a refresh.
@@ -8604,6 +8654,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const[payPayMethod,setPayPayMethod]=useState("Online Transfer"); // Online Transfer | Cash | Check
   const[payPayRef,   setPayPayRef]   =useState("");
   const[payPayDate,  setPayPayDate]  =useState("");   // date the payment actually went out (required)
+  const[payPayCs,    setPayPayCs]    =useState(null); // the cash-sheet row that names this bill (cashPayPrefill), for the date hint
   const[payPayDP,    setPayPayDP]    =useState(false); // subcontractor downpayment: no retention withheld
   const[payPayKind,  setPayPayKind]  =useState("Payment"); // "Payment" | "Retention release"
   const[multiPay,    setMultiPay]    =useState(null);  // one check / transfer paying several bills: {vendor, sel:{id:amount}, date, method, bank, ref}
@@ -10075,7 +10126,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     const ewtRate=Number(data.ewtRate)||0;
     const ewtAmount=ewtRate>0?Math.round(netAmount*ewtRate/100*100)/100:0;
     // Approval gate: a new payable enters as Pending and cannot be paid until a
-    // Manager or Finance Manager approves it. Editing preserves the existing
+    // bill approver (Paolo Gomez, Mar or Paulo: isBillApprover) approves it. Editing preserves the existing
     // decision — UNLESS the amount changed after approval, which resets it to
     // Pending so a larger amount can't ride an old approval.
     let approvalStatus="Pending",approvedBy="",approvedAt=null;
@@ -10111,6 +10162,16 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         if(res.duplicate){await uiAlert({title:"Not saved",message:dupText(res.message)});return;}
       }
       if(!res.ok) toastEmit("⚠️ Payable saved locally but NOT synced to server — do not close this tab!","warning",9000);
+      // The server issues the AP / PRV number on insert (payables_assign_number).
+      // Read it back so the new bill shows its number now, not after a refresh
+      // (Mark has to quote it on the cash sheet). A failed read leaves it blank
+      // until the next load; the number itself is already safe on the server.
+      else if(!editPayId&&!rec.apNumber&&supabase){
+        try{
+          const{data:row}=await supabase.from("payables").select("ap_number").eq("id",rec.id).maybeSingle();
+          if(row?.ap_number){rec.apNumber=row.ap_number;toastEmit(`Saved as ${row.ap_number}.`,"success");}
+        }catch(e){/* shown after the next refresh */}
+      }
     } else {
       toastEmit("⚠️ Payable saved locally only — no server connection. Do not close this tab!","warning",9000);
     }
@@ -10149,8 +10210,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     toastEmit("Warehouse receipt verified — now payable.","success");
   };
   // ── Expense/payable approval gate ────────────────────────────────────────
-  // Only a Manager or the Finance Manager (Finance role) may approve a payable
-  // for payment. Approval is separate from receiving-verification: verification
+  // Only a bill approver (Paolo Gomez, Mar or Paulo: BILL_APPROVERS /
+  // bill_approver(), 2026-11-30) may approve a payable for payment. Approval is separate from receiving-verification: verification
   // confirms goods/work arrived; approval authorizes the spend. A payable must
   // be Approved before it can be paid or routed to a check voucher.
   // Named individuals granted payable-approval WITHOUT holding the Finance role,
@@ -10255,7 +10316,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   };
   const rejectPayable=async(id)=>{
     const p=payables.find(x=>x.id===id); if(!p) return;
-    if(!canApprovePayables){toastEmit("Only a Manager or the Finance Manager can reject a payable.","error");return;}
+    if(!canApprovePayables){toastEmit("Only Paolo Gomez, Mar or Paulo can reject a bill.","error");return;}
     const reason=await uiPrompt("Reason for rejecting this payable (kept on record):","");
     if(reason==null) return;
     if(!(await setPayableDecision(p,"Rejected",(p.notes?p.notes+" · ":"")+"REJECTED: "+(reason||"(no reason given)")))) return;
@@ -10290,6 +10351,13 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       if(!p){toastEmit("That payable no longer exists — refresh and try again.","error");return false;}
       // Approval gate — enforced here for every pay surface, and again by the DB guard.
       // Subcon: paid only up to the PM-certified % (payable_payments_subcon_gate).
+      // Subcon billing statement on file before any payment (payable_payments_subcon_gate,
+      // migration 20261205060000).
+      // A cancelled PO's bill is not payable (payable_payments_po_cancelled_gate,
+      // migration 20261205080000). Subcon WOs aren't PO lines, so they never match.
+      {const no=p.poNumber||p.poId;const lines=no?prs.filter(x=>x.poNumber===no):[];
+       if(lines.length&&lines.every(x=>["Cancelled","Void"].includes(x.status))){toastEmit(`No payment: ${no} is cancelled, so ${p.apNumber||"this bill"} is not payable. Re-issue the PO or move the bill first.`,"error",9000);return false;}}
+      if(payIsSubcon(p)&&!String(p.invoice_doc_path||"").trim()){toastEmit(`No payment: upload ${p.vendor||"the subcontractor"}'s billing statement on ${p.apNumber||"the billing"} first (Edit the billing › Subcon payment documents).`,"error",9000);return false;}
       if(payIsSubcon(p)&&e.kind!=="Retention release"){
         // Retention is held only by the full payment form (openPayModal). Cash Out ›
         // Pay bills, "Mark paid together" and the Payment Run paid subcon bills in
@@ -10423,8 +10491,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     setPayPayId(p.id);
     setPayPayMode("amount");setPayPayPct("");
     setPayPayAmt(String(balance||""));
-    setPayPayBank(p.payBank||"");setPayPayMethod(p.payMethod||"Online Transfer");setPayPayRef("");
-    setPayPayDate(today);setPayPayDP(false);setPayPayKind("Payment");
+    // A cash-sheet row or cheque that names this bill gives the real day, bank and cheque.
+    const cs=cashPayPrefill(cashPositions,[p.id],payPays);setPayPayCs(cs);
+    setPayPayBank(cs?.bank||p.payBank||"");setPayPayMethod(cs?.checkNo?"Check":(p.payMethod||"Online Transfer"));setPayPayRef(cs?.checkNo||"");
+    setPayPayDate(cs?.date||today);setPayPayDP(false);setPayPayKind("Payment");
     // Subcontractor bills pay by gross progress claim; start from what's left to claim.
     if(payIsSubcon(p)) setPayPayAmt(String(Math.max(0,Math.round(((Number(p.amount)||0)-payableClaimed(p))*100)/100)||""));
   };
@@ -10463,7 +10533,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   );
   const linkPrfLines=async(poNo,items)=>{
     const byPrf={};
-    items.filter(i=>i._prfId&&i._prfLineId).forEach(i=>{(byPrf[i._prfId]=byPrf[i._prfId]||[]).push({id:i._prfLineId,po_number:poNo});});
+    items.filter(i=>i._prfId&&i._prfLineId).forEach(i=>{(byPrf[i._prfId]=byPrf[i._prfId]||[]).push({id:i._prfLineId,po_number:poNo,...(i._buyVia?{buy_via:i._buyVia}:{})});});
     const ids=Object.keys(byPrf); if(!ids.length||!isSupabaseReady()) return;
     let ok=0,ordered=0;const fail=[];
     for(const id of ids){
@@ -10500,7 +10570,11 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       // a subcontractor bill opens the single-payment form (retention is per bill).
       onPaySupplier={roleCanInsert("payable_payments")?bills=>{
         const sup=bills.filter(b=>!payIsSubcon(b));
-        if(sup.length) setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(sup.filter(b=>(b.vendor||"")===(sup[0].vendor||"")).map(b=>[b.id,String(Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:today,method:"Check",bank:"",ref:""});
+        if(sup.length){
+          const mine=sup.filter(b=>(b.vendor||"")===(sup[0].vendor||""));
+          const cs=cashPayPrefill(cashPositions,mine.map(b=>b.id),payPays);
+          setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(mine.map(b=>[b.id,String(Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:cs?.date||today,method:"Check",bank:cs?.bank||"",ref:cs?.checkNo||"",cs});
+        }
         else openPayModal(bills[0]);
       }:null}
       onNewBilling={roleCanInsert("payables")?r=>{
@@ -10548,7 +10622,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 const invalid=!(cash>0)||overLimit||!payPayBank||!payPayDate||noRef||releaseBlocked||(release&&!(held>0));
                 const pctPaidSoFar=contract>0?Math.round(paid/contract*100):0;
                 const history=paysOf(p.id).slice().sort((a,b)=>String(b.payDate).localeCompare(String(a.payDate)));
-                const close=()=>{setPayPayId(null);setPayPayAmt("");setPayPayMode("amount");setPayPayPct("");setPayPayBank("");setPayPayMethod("Online Transfer");setPayPayRef("");setPayPayDate("");setPayPayDP(false);setPayPayKind("Payment");};
+                const close=()=>{setPayPayId(null);setPayPayAmt("");setPayPayMode("amount");setPayPayPct("");setPayPayBank("");setPayPayMethod("Online Transfer");setPayPayRef("");setPayPayDate("");setPayPayDP(false);setPayPayKind("Payment");setPayPayCs(null);};
                 const base=sub?contract:contract; // % is always of the full contract
                 const setFromPct=(v)=>{setPayPayPct(v);const q=Number(v)||0;setPayPayAmt(q>0?String(Math.round(base*q/100*100)/100):"");};
                 const chip={border:"1px solid #bfdbfe",background:"#eff6ff",color:"#1d4ed8",borderRadius:6,padding:"4px 10px",fontSize:".72rem",cursor:"pointer",fontWeight:700,fontFamily:"inherit"};
@@ -10617,7 +10691,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                     <div style={{borderTop:`1px solid ${ERP.line}`,marginTop:12,paddingTop:12}}>
                       <div style={{fontSize:".7rem",fontWeight:800,color:ERP.navy,textTransform:"uppercase",letterSpacing:".5px",marginBottom:8}}>Payment Details</div>
                       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                        <Fld label="Payment date" required><Inp type="date" value={payPayDate} onChange={e=>setPayPayDate(e.target.value)}/></Fld>
+                        <Fld label="Payment date" required hint={payPayCs?(payPayDate===payPayCs.date?`From the cash sheet ${payPayCs.date}.`:`The cash sheet has it on ${payPayCs.date}.`):undefined}><Inp type="date" value={payPayDate} onChange={e=>setPayPayDate(e.target.value)}/></Fld>
                         <Fld label="Paid from (Bank / Account)" required>
                           <Sel value={payPayBank} onChange={e=>setPayPayBank(e.target.value)}>
                             <option value="">— Select —</option>
@@ -10682,7 +10756,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   <Modal open onClose={()=>setMultiPay(null)} title="Pay several bills at once">
                     <div style={{fontSize:".8rem",color:"#475569",marginBottom:10}}>One check or transfer that covers several bills of the same supplier. Each bill gets its own line in its payment history, linked to this one payment. Subcontractor bills are paid one at a time because of retention.</div>
                     <Fld label="Supplier" required>
-                      <Sel value={multiPay.vendor||""} onChange={e=>set({vendor:e.target.value,sel:{}})}>
+                      <Sel value={multiPay.vendor||""} onChange={e=>set({vendor:e.target.value,sel:{},cs:null})}>
                         <option value="">— Select supplier —</option>
                         {vendors.map(v=><option key={v} value={v}>{v}</option>)}
                       </Sel>
@@ -10704,7 +10778,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                       </div>
                     )}
                     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      <Fld label="Payment date" required><Inp type="date" value={multiPay.date||""} onChange={e=>set({date:e.target.value})}/></Fld>
+                      <Fld label="Payment date" required hint={multiPay.cs?(multiPay.date===multiPay.cs.date?`From the cash sheet ${multiPay.cs.date}.`:`The cash sheet has it on ${multiPay.cs.date}.`):undefined}><Inp type="date" value={multiPay.date||""} onChange={e=>set({date:e.target.value})}/></Fld>
                       <Fld label="Paid from (Bank / Account)" required>
                         <Sel value={multiPay.bank||""} onChange={e=>set({bank:e.target.value})}>
                           <option value="">— Select —</option>
@@ -10736,7 +10810,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const openRetentionRelease=(p)=>{
     if(!p) return;
     setPayPayId(p.id);setPayPayKind("Retention release");setPayPayMode("amount");setPayPayPct("");
-    setPayPayAmt(String(Number(p.retentionHeld)||0));setPayPayDate(today);setPayPayDP(false);
+    setPayPayAmt(String(Number(p.retentionHeld)||0));setPayPayDate(today);setPayPayDP(false);setPayPayCs(null);
     setPayPayBank(p.payBank||"");setPayPayMethod(p.payMethod||"Online Transfer");setPayPayRef("");
   };
   // Route a floated payable into Check Payables: create a linked Draft check voucher.
@@ -10907,10 +10981,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     Finance:[
       {group:"Overview",    items:[{id:"home",l:"Dashboard"},{id:"calendar",l:"Calendar"}]},
       {group:"Sales",       items:[{id:"pipeline",l:"Sales Pipeline"},{id:"boq",l:"BOQ"},{id:"clients",l:"Clients"}]},
-      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
+      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"To Pay"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
       {group:"Operations",  items:[{id:"projects",l:"Projects"},{id:"addenda",l:"Scope Changes"},{id:"subconcert",l:"Subcon Billing"}]},
       {group:"Design",      items:[{id:"drf",l:"Design Requests"}]},
-      {group:"Procurement", items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Procurement", items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"QS / Cost",   items:[{id:"ceqs",l:"CE/QS Queue"},{id:"costanalysis",l:"Cost Analysis"}]},
       {group:"Admin",       items:[{id:"audit",l:"Audit"},{id:"botsettings",l:"Bot Settings"},{id:"activity",l:"Team Activity"}]},
     ],
@@ -10926,12 +11000,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     ],
     Accounting:[
       {group:"Overview",    items:[{id:"home",l:"Dashboard"}]},
-      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"payables",l:"Bills"},{id:"payments",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
-      {group:"Procurement", items:[{id:"purchasing",l:"Purchasing"},{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"SWO For Accounting"}]},
+      {group:"Finance",     items:[{id:"finance",l:"Finance"},{id:"payables",l:"To Pay"},{id:"payments",l:"Payments"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
+      {group:"Procurement", items:[{id:"purchaseorders",l:"Purchase Orders"},{id:"subconwo",l:"SWO For Accounting"}]},
     ],
     Procurement:[
       {group:"Overview",   items:[{id:"home",l:"Overview"}]},
-      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"PRFs to Order"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"Projects",   items:[{id:"projects",l:"Projects"},{id:"clients",l:"Clients"}]},
     ],
     QS:[
@@ -10983,14 +11057,14 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     ],
     FinanceAssistant:[
       {group:"Overview",   items:[{id:"home",l:"Dashboard"},{id:"calendar",l:"Calendar"}]},
-      {group:"Finance",    items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"Bills"},{id:"payrun",l:"Payments"},{id:"checkvouchers",l:"Check Vouchers"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
-      {group:"Procurement", items:[{id:"purchasing",l:"Purchasing"},{id:"purchaseorders",l:"Purchase Orders"}]},
+      {group:"Finance",    items:[{id:"finance",l:"Finance"},{id:"executive",l:"Executive"},{id:"billing",l:"Billing"},{id:"payables",l:"To Pay"},...(AP_HIDDEN?[{id:"supplierbills",l:"Supplier Bills (old)"}]:[]),{id:"cashposition",l:"Cash Position"},{id:"cashflow",l:"Cash Flow"},{id:"monboard",l:"Monitoring Board"},{id:"finance-reports",l:"Reports"},{id:"expmon",l:"Expense Monitoring"},{id:"bir2307",l:"BIR 2307"},{id:"coa",l:"Chart of Accounts"},{id:"acctreport",l:"Expense Reports"}]},
+      {group:"Procurement", items:[{id:"purchaseorders",l:"Purchase Orders"}]},
     ],
     // Procurement Manager sees the same workspace as Procurement — the only
     // difference is authority (they approve POs), not navigation.
     ProcurementManager:[
       {group:"Overview",   items:[{id:"home",l:"Overview"}]},
-      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"Order Board"},{id:"purchasing",l:"Purchasing"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
+      {group:"Orders",     items:[{id:"materialreq",l:"Purchase Requests (PRF)"},{id:"orderboard",l:"PRFs to Order"},{id:"procurement",l:"Purchase Orders"},{id:"deliveries",l:"Warehouse"},{id:"subconwo",l:"Subcon Work Orders"},{id:"masters",l:"Suppliers"}]},
       {group:"Projects",   items:[{id:"projects",l:"Projects"},{id:"clients",l:"Clients"}]},
     ],
   };
@@ -11027,7 +11101,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // Finance items open the Finance page on a tab; a hub is active on any of its pages).
   // navLoc: the nav item for where the user is now (a Finance tab maps to its item).
   const navLocRaw=page==="finance"?((role==="Manager"&&MGR_FIN_TAB_NAV[finTab])||FIN_TAB_NAV[finTab]||"finance:"+finTab):page==="acctdash"?"finance":page;
-  const navLoc=PAY_VIEW_PARENT[navLocRaw]&&!visibleNav(role).some(g=>g.items.some(it=>it.id===navLocRaw))?PAY_VIEW_PARENT[navLocRaw]:navLocRaw;
+  // Fewer pages (Paulo, 2026-12-08): only the Manager keeps the weekly Payment Run;
+  // everyone else sees paid history as a "Paid" view inside To Pay.
+  const hasPayRun=visibleNav(role).some(g=>g.items.some(it=>it.id==="payrun"));
+  const payViewParent=t=>t==="payments"&&!hasPayRun&&role!=="Accounting"?"payables":PAY_VIEW_PARENT[t];
+  const payViewsOf=p=>p==="payables"&&!hasPayRun&&role!=="Accounting"?[...PAY_VIEWS.payables,["payments","Paid"]]:PAY_VIEWS[p];
+  const navLoc=payViewParent(navLocRaw)&&!visibleNav(role).some(g=>g.items.some(it=>it.id===navLocRaw))?payViewParent(navLocRaw):navLocRaw;
   const navIsActive=(id,hub)=>hub?hubOf(role,navLoc)===hub:navLoc===id;
   // navGo: open a nav item (virtual Finance items open the Finance page on their tab).
   const navGo=(id)=>{
@@ -11401,7 +11480,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       render:(_,close)=><PayableForm {...billFormProps} onCancel={close} initial={canBillPo?{...emptyPayForm(),docType:"PRV"}:opexBillForm("PRV")} opexOnly={!canBillPo}/>},
     coCan("payable_payments")&&role!=="Accounting"&&{id:"pay",group:"pay",icon:"💸",label:"Pay bills",wide:true,doneButton:true,
       desc:"Approve and pay bills that are due, one at a time or several in one check or transfer.",
-      render:()=><CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
+      render:()=><CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} cashPositions={cashPositions} today={today}
             canApprove={canApprovePayables} enteredByMe={enteredByMe} canPay={roleCanInsert("payable_payments")}
             onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}/>},
   ].filter(Boolean);
@@ -16346,8 +16425,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         {/* Views inside a Payables tab (2026-11-15): one small switch instead of
             extra tabs in the hub strip. PAY_VIEWS / PAY_VIEW_PARENT at the top. */}
         {(()=>{
-          const parent=PAY_VIEWS[finTab]?finTab:PAY_VIEW_PARENT[finTab];
-          const views=parent==="payrun"&&role==="Accounting"?null:PAY_VIEWS[parent];
+          const parent=PAY_VIEWS[finTab]?finTab:payViewParent(finTab);
+          const views=parent==="payrun"&&role==="Accounting"?null:payViewsOf(parent);
           const dues=!AP_HIDDEN&&["payables","aplog","payments","duesboard"].includes(finTab);
           if(!views&&!dues) return null;
           return(
@@ -16702,7 +16781,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               );
             })()}
             {cashSub==="daily"&&(
-              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} chartOfAccounts={chartOfAccounts} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
+              <DailyCashPosition deals={deals} payPays={payPays} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onGoCollect={goCollect} onGoBills={goBills} onOpenLoans={role!=="Accounting"?()=>navGo("execloans"):null} cashPositions={cashPositions} saveDayPos={saveDayPos} wonDeals={wonDeals} billings={billings} suppliers={suppliers} subcons={subcons} totRev={totRev} totExp={totExp} totColl={totColl} totOut={totOut} exps={exps} updateMilestone={updateMilestone} upExps={upExps} toSbExpense={toSbExpense} isSupabaseReady={isSupabaseReady} sbUpsert={sbUpsert} vouchers={vouchers} payables={payables} loans={loans} onLoans={ls=>upLoans(()=>ls)} onNewPrv={newPrvFromCash} chartOfAccounts={chartOfAccounts} onLinkRow={setCashRowLink} fetchDayAuditLen={cashDayAuditLen} inventory={inventory} userName={session?.name||""} role={role} username={session?.username||""} cashStale={cashStale}/>
             )}
             {cashSub==="weekly"&&(
               <WeeklyCashFlow mode="weekly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
@@ -16717,7 +16796,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             marks PO / WO bills paid here (its own nav item, kept off Cash Position),
             so Running Payables on the Daily Cash Position stays true. */}
         {finTab==="bills"&&AP_HIDDEN&&role!=="Accounting"&&(
-          <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
+          <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} cashPositions={cashPositions} today={today}
             canApprove={canApprovePayables} enteredByMe={enteredByMe} canPay={roleCanInsert("payable_payments")}
             onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}/>
         )}
@@ -16732,7 +16811,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             cash-position disbursement tied to the bill it paid. */}
         {finTab==="expmon"&&(
           <ExpenseMonitoring cashPositions={cashPositions} saveDayPos={saveDayPos} cashDayIsCurrent={cashDayIsCurrent} payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
-            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash}
+            role={role} username={session?.username||""} userName={session?.name||""} canPay={roleCanInsert("payable_payments")} onPayMany={recordPayments} onNewPrv={newPrvFromCash} onLockedLink={setCashRowLink}
             onNewPayable={roleCanInsert("payables")?()=>openBillForm({...emptyPayForm(),docType:"AP"}):null}
             onEditPayable={roleCanInsert("payables")?p=>openBillForm({...p},p.id):null}/>
         )}
@@ -16772,7 +16851,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         )}
 
         {/* ── PAYABLES TAB ── */}
-        {(finTab==="payables"||finTab==="aplog")&&(()=>{ /* "aplog" (old links) shows To pay */
+        {(finTab==="payables"||finTab==="aplog"||finTab==="paypos")&&(()=>{ /* "aplog" (old links) shows To pay; "paypos" shares this block's payment modals */
           const n=v=>Number(v)||0;
           const fmtM=v=>"₱"+Number(v).toLocaleString("en-PH",{maximumFractionDigits:0});
           // PO-derived payables — group by supplier
@@ -16835,6 +16914,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           return(
             <div>
               {/* ERP bar is already rendered once at the top of the finance page — no duplicate here. */}
+              {finTab==="paypos"&&<PayPOs payables={payables} payPays={payPays} prs={prs} drs={drs} suppliers={suppliers} swos={swos} deals={deals}
+                chartOfAccounts={chartOfAccounts} banks={BANKS||[]} today={today} isManager={canonRole(role)==="Manager"} canPay={roleCanInsert("payable_payments")}
+                onPay={recordPayments} onPayForm={openPayModal} onHistory={openBillHistory}/>}
               {(finTab==="payables"||finTab==="aplog")&&<>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:10}}>
                 <div>
@@ -16860,7 +16942,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   flagged, and the supplier's payment history one click away. The
                   per-bill AP Log was removed 2026-11-15 (Paulo: "we don't use it"); its edit,
                   delete and release-retention buttons moved onto these rows. */}
-              <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} today={today}
+              <CashPositionPayables payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} deals={deals} cashPositions={cashPositions} today={today}
                 canApprove={canApprovePayables} enteredByMe={enteredByMe} canPay={roleCanInsert("payable_payments")}
                 onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}
                 onEdit={p=>openBillForm({...p},p.id)} onDelete={canonRole(role)==="Manager"?p=>delPayable(p.id):null}
@@ -18146,7 +18228,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
   if(page==="projects") return(
     <Wrap>
-      <ProjectCards changeDealStage={changeDealStage} syncProjectCard={syncProjectCard} saveCardFields={saveCardFields} updateProjectTurnover={updateProjectTurnover} users={users}
+      <ProjectCards cashPositions={cashPositions} changeDealStage={changeDealStage} syncProjectCard={syncProjectCard} saveCardFields={saveCardFields} updateProjectTurnover={updateProjectTurnover} users={users}
         pcards={pcards} wonDeals={wonDeals} completedDeals={completedDeals} deals={deals} payables={payables}
         toggleDeptTask={toggleDeptTask} markDeptDone={markDeptDone}
         setProjectTAT={setProjectTAT} jos={jos}
@@ -24645,7 +24727,8 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     // Purchasing → "+ PO" sends only the supplier: keep the blank line openNewPO made.
     if(!(poDraft.lines||[]).length){clearPoDraft&&clearPoDraft();return;}
     setPoItems(poDraft.lines.map(l=>({...emptyPoItem(),projectId:l.dealId||"",projectName:(()=>{const d=activeDeals.find(x=>x.id===l.dealId)||(allDeals||[]).find(x=>x.id===l.dealId);return d?projDisplayName(d):"";})(),itemName:l.itemName,category:l.category||"Materials",budgetCategory:"Materials",
-      qty:Number(l.qty)||1,unit:l.unit||"pcs",estUnitCost:Number(l.estUnitCost)||0,_prfId:l.prfId,_prfLineId:l.lineId,_prfNo:l.prfNo})));
+      qty:Number(l.qty)||1,unit:l.unit||"pcs",estUnitCost:Number(l.estUnitCost)||0,_prfId:l.prfId,_prfLineId:l.lineId,_prfNo:l.prfNo,_buyVia:l.buyVia||null})));
+    if(poDraft.terms) setPoTerms(poDraft.terms);
     prfDraftRef.current=true;
     clearPoDraft&&clearPoDraft();
   },[poDraft]);
@@ -24733,6 +24816,19 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     if(!poNumber){toastEmit&&toastEmit("Please enter a PO number.","error");return;}
     if(poItems.some(i=>!i.itemName)){toastEmit&&toastEmit("Every item must have a description.","error");return;}
     if(poItems.some(i=>!(Number(i.qty)>0))){toastEmit&&toastEmit("Every item must have a quantity greater than 0.","error");return;}
+    // Cash pickup PRF items (migration 20261205040000): a COD PO, and that store's
+    // POs today within CASH_PICKUP_LIMIT. link_prf_po refuses otherwise, after the
+    // PO is saved, so stop here first.
+    if(!editingPrIds&&poItems.some(i=>i._buyVia==="Cash")){
+      const tot=poLinesTotal(poItems.map(i=>({qty:i.qty,estUnitCost:i.estUnitCost})));
+      const split=poSplitTotalFor(prs,poSupplier,poDate,poNumber.trim(),tot)??tot;
+      if(String(poTerms||"").trim().toUpperCase()!==CASH_PICKUP_TERMS){
+        await uiAlert({title:"Cash pickup needs COD terms",tone:"warning",message:`These PRF items are marked 💵 Cash pickup. Set Payment Terms to ${CASH_PICKUP_TERMS}, or go back to the Order Board and switch them to PO.`});return;
+      }
+      if(split>CASH_PICKUP_LIMIT){
+        await uiAlert({title:"Too big for cash pickup",tone:"warning",message:`Cash pickup is for ₱${CASH_PICKUP_LIMIT.toLocaleString("en-PH")} or less with one supplier per day. This PO plus the other POs to ${poSupplier} today come to ₱${split.toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2})}.\n\nGo back to the Order Board and switch these items to PO (Cost Control approves it), or order fewer.`});return;
+      }
+    }
     // Claim the real, collision-free PO number now (at save), not when the form
     // opened — so opening + cancelling never burns a number and the sequence
     // doesn't skip. Only for a brand-new PO whose number is still the auto
@@ -28469,7 +28565,7 @@ function TATSetter({deal,card,onSet,refTable,ceType}){
 }
 
 // ─── INVENTORY VIEW ───────────────────────────────────────────────────────────
-function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
+function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
   // Manila calendar date, fresh each render (the shared `today` is fixed at
   // app load, and toISOString() is UTC: before 8 AM it was yesterday).
   const todayStr=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
@@ -30087,7 +30183,7 @@ function ProjectCards({changeDealStage,syncProjectCard,saveCardFields,updateProj
               </div>
               </>}
 
-              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
+              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} cashPositions={cashPositions} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
 
               {hqTab==="finance"&&canSeeFinance&&<>
               {/* ── Finance Snapshot ── */}

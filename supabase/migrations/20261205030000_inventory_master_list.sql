@@ -1,19 +1,39 @@
 -- ── Master material list for the first stock count (2026-12-05) ──────────────
 -- NOT applied yet. Weekend release, after 20261202010000 (Warehouse) and only
--- once Ian (Warehouse) and Cost Control have confirmed the list
--- (GMD_Material_List_DRAFT_2026-12-05.xlsx; remove rows they reject below).
+-- once Warehouse (Crizza / Renz: Ian Alcantara has left GMD) and Cost Control
+-- have confirmed the list (GMD_Material_List_DRAFT_2026-12-05.xlsx; remove rows
+-- they reject below).
 --
--- 135 items GMD buys again and again, from six months of POs: every stock-PO
--- item plus project items bought for 5+ projects (leftovers / offcuts). Spellings
+-- 153 items: 135 GMD buys again and again, from six months of POs (every stock-PO
+-- item plus project items bought for 5+ projects: leftovers / offcuts), and 18 more
+-- from Ian's stock sheet that no PO named that way. Spellings
 -- merged into one name with its size; labour, fees, discounts and one-off project
 -- pieces left out. The 40 items already in FabHub are not touched (11 rows of the
--- list match them; their duplicates are for Ian to fix in the app).
+-- list match them; their duplicates are for Warehouse to fix in the app:
+-- GI tubular ×4, stranded wire green ×2 and red ×2 differ only by size not in the name).
 --
 -- Every item starts at qty 0 and avg_cost 0: a PO says what was bought, not what
 -- is left. The count sets the quantity; wh_apply_move values stock found with no
 -- cost at last_purchase_price (the latest PO unit price here), so counted stock
 -- isn't worth ₱0. Items not found at the count stay at 0 and can be set Inactive.
 -- Skips any name already on the list (case-insensitive), so it can run twice.
+--
+-- Checked against Ian's own stock sheet (GMD STOCK INVENTORY & WITHDRAWAL, tab
+-- "GMD NEW STOCK 2027", opening 2026-12-01), 2026-12-04:
+--   * Units follow what Warehouse counts. 13 rows had a PO pack unit (box / bundle
+--     / pack) while Ian counts pieces, or the reverse: counted pieces would have been
+--     valued at the pack price (Manila paper 481 × ₱3,350 = ₱1.6M; about ₱2.4M of
+--     stock that isn't there). Per-piece prices from Ian's Sep–Nov log where known
+--     (masking tape 1" ₱33 / 2" ₱66 = the ₱1,584 box of 48 / 24, Manila paper ₱7,
+--     grinding disc ₱18, jigsaw blade ₱50).
+--   * Price 0 = not proven: Gold powder, No More Nails, screws counted by the box
+--     and 15 of the items added from Ian's sheet (no FabHub PO ever bought them). Cost
+--     Control sets the price (Last price on the item) BEFORE approving the count,
+--     or that stock counts at ₱0.
+--
+-- Tested on production in a rolled-back transaction 2026-12-05: 153 seeded
+-- (INV-041..INV-193), no duplicate codes, no new duplicate names, 23 at price 0,
+-- units / prices as above, 1 audit row; nothing kept.
 --
 -- ROLLBACK (only items nobody has moved stock on):
 --   update public.inventory_items i set status = 'Inactive'
@@ -39,8 +59,24 @@ with v(category, name, unit, price, supplier) as (values
   ('Paint & Finishing', 'Sanding sealer', 'gallon', 757, 'Durawood'),
   ('Paint & Finishing', 'Epoxy primer (Guilder)', 'gallon', 1110, 'Grand Jade'),
   ('Paint & Finishing', 'Urethane copper', 'gallon', 4800, 'Trima'),
-  ('Paint & Finishing', 'Gold powder #14', 'box', 1728, 'MLC Hardware'),
+  ('Paint & Finishing', 'Gold powder #14', 'pcs', 0, 'MLC Hardware'),
   ('Paint & Finishing', 'Chalkstone', 'box', 850, 'Trima'),
+  ('Paint & Finishing', 'Gold powder #13', 'pcs', 0, null),
+  ('Paint & Finishing', 'Gold powder #44', 'pcs', 0, null),
+  ('Paint & Finishing', 'Automotive lacquer black (Boysen)', 'liter', 0, null),
+  ('Paint & Finishing', 'Sphero carbon black', 'gallon', 0, null),
+  ('Paint & Finishing', 'Acrylic emulsion clear gloss (Boysen)', 'gallon', 0, null),
+  ('Paint & Finishing', 'Burnt umber tint (Boysen)', 'liter', 0, null),
+  ('Paint & Finishing', 'Flat wall enamel (Boysen)', 'liter', 0, null),
+  ('Paint & Finishing', 'Quick drying enamel white (Boysen)', 'liter', 0, null),
+  ('Paint & Finishing', 'Slate-seal (Pye)', 'liter', 0, null),
+  ('Paint & Finishing', 'Wood varnish (Pye)', 'liter', 0, null),
+  ('Paint & Finishing', 'Epoxy primer catalyst (Guilder)', 'liter', 0, null),
+  ('Paint & Finishing', 'Spray paint (Bosny)', 'pcs', 0, null),
+  ('Painting Tools', 'Roller handle', 'pcs', 0, null),
+  ('Abrasives', 'Polishing disc (green)', 'pcs', 0, null),
+  ('Cabinet Hardware', 'Drawer guide soft close 10"', 'set', 400, 'Cpro Home Hardware'),
+  ('Tapes & Consumables', 'Gasoline (Robin Plus engine)', 'liter', 0, null),
   ('Painting Tools', 'Baby roller cotton 4"', 'pcs', 65, 'Grand Jade'),
   ('Painting Tools', 'Baby roller foam', 'pcs', 60, 'Durawood'),
   ('Painting Tools', 'Roller 7"', 'pcs', 65, 'Durawood'),
@@ -61,17 +97,17 @@ with v(category, name, unit, price, supplier) as (values
   ('Abrasives', 'Cutting disc 4" (Tyrolit)', 'pcs', 120, 'Hilongos'),
   ('Abrasives', 'Flap disc #80', 'pcs', 55, 'Durawood'),
   ('Abrasives', 'Flap disc #1000', 'pcs', 60, 'Trima'),
-  ('Abrasives', 'Grinding disc', 'box', 1100, 'Grand Jade'),
+  ('Abrasives', 'Grinding disc', 'pcs', 18, 'Grand Jade'),
   ('Abrasives', 'Buffing cloth', 'pcs', 78, 'MLC Hardware'),
   ('Abrasives', 'Buffing pad', 'pcs', 88, 'MLC Hardware'),
   ('Abrasives', 'Burnishing wheel', 'pcs', 1500, 'Hilongos'),
-  ('Fasteners', 'Black screw (wood) 1"', 'pcs', 0.6, 'Trima'),
-  ('Fasteners', 'Black screw (wood) 1-1/2"', 'pcs', 0.8, 'Trima'),
-  ('Fasteners', 'Black screw (wood) 2"', 'pcs', 1.0, 'Trima'),
-  ('Fasteners', 'Black screw (wood) 3"', 'pcs', 3.0, 'Durawood'),
+  ('Fasteners', 'Black screw (wood) 1"', 'box', 0, 'Trima'),
+  ('Fasteners', 'Black screw (wood) 1-1/2"', 'box', 0, 'Trima'),
+  ('Fasteners', 'Black screw (wood) 2"', 'box', 0, 'Trima'),
+  ('Fasteners', 'Black screw (wood) 3"', 'box', 0, 'Durawood'),
   ('Fasteners', 'Black screw (metal) 1"', 'pcs', 0.6, 'Trima'),
-  ('Fasteners', 'Black screw (metal) 1-1/2"', 'pcs', 1.0, 'Contractors Home'),
-  ('Fasteners', 'Black screw (metal) 2"', 'pcs', 1.0, 'Trima'),
+  ('Fasteners', 'Black screw (metal) 1-1/2"', 'box', 0, 'Contractors Home'),
+  ('Fasteners', 'Black screw (metal) 2"', 'box', 0, 'Trima'),
   ('Fasteners', 'Triple 8 (epoxy steel) 50g', 'pcs', 165, 'Pingping Shoe Supply'),
   ('Fasteners', 'Swing plug', 'pcs', 60, 'Durawood'),
   ('Fasteners', 'Blind rivet 1/8 x 3/4', 'box', 350, 'Grand Jade'),
@@ -84,19 +120,21 @@ with v(category, name, unit, price, supplier) as (values
   ('Adhesives & Sealants', 'Sealant black (silicone)', 'pcs', 175, 'Contractors Home'),
   ('Adhesives & Sealants', 'Sealant gray (silicone)', 'pcs', 175, 'Contractors Home'),
   ('Adhesives & Sealants', 'Sealant gun', 'pcs', 160, null),
-  ('Adhesives & Sealants', 'No More Nails', 'box', 4100, 'Durawood'),
+  ('Adhesives & Sealants', 'No More Nails', 'pcs', 0, 'Durawood'),
   ('Adhesives & Sealants', 'Contact adhesive 829', 'can', 805, 'Lexton'),
   ('Adhesives & Sealants', 'Epoxy A & B', 'liter', 828, 'Grand Jade'),
   ('Adhesives & Sealants', 'ABC tile adhesive', 'bag', 330, 'Grand Jade'),
   ('Adhesives & Sealants', 'ABC Readifix', 'gallon', 870, 'Durawood'),
-  ('Tapes & Consumables', 'Masking tape 1"', 'box', 1584, 'Trima'),
-  ('Tapes & Consumables', 'Masking tape 2"', 'box', 1584, 'Trima'),
+  ('Tapes & Consumables', 'Masking tape 1"', 'pcs', 33, 'Trima'),
+  ('Tapes & Consumables', 'Masking tape 2"', 'pcs', 66, 'Trima'),
+  ('Tapes & Consumables', 'Masking tape 1/2"', 'pcs', 22, 'Trima'),
+  ('Tapes & Consumables', 'Double-sided tape clear', 'pcs', 65, null),
   ('Tapes & Consumables', 'Duct tape gray', 'roll', 180, 'MLC Hardware'),
   ('Tapes & Consumables', 'Packaging tape 2"', 'pcs', 65, 'Grand Jade'),
   ('Tapes & Consumables', 'Rags (basahan)', 'bundle', 95, 'Grand Jade'),
   ('Tapes & Consumables', 'Stretch film', 'roll', 550, 'Germike Packaging'),
   ('Tapes & Consumables', 'Bubble wrap', 'roll', 575, 'Germike Packaging'),
-  ('Tapes & Consumables', 'Manila paper', 'bundle', 3350, 'Airjelle'),
+  ('Tapes & Consumables', 'Manila paper', 'pcs', 7, 'Airjelle'),
   ('Tapes & Consumables', 'WD-40', 'pcs', 370, 'Grand Jade'),
   ('Tapes & Consumables', 'Tansi (nylon line)', 'roll', 48, 'Grand Jade'),
   ('Blades & Bits', 'Router bit with bearing 1/4 x 3/8', 'pcs', 593, 'Contractors Home'),
@@ -105,7 +143,7 @@ with v(category, name, unit, price, supplier) as (values
   ('Blades & Bits', 'Drill bit 5/32 (stainless)', 'pcs', 60, 'Contractors Home'),
   ('Blades & Bits', 'Drill bit 3/8 (stainless)', 'pcs', 310, 'Contractors Home'),
   ('Blades & Bits', 'Screw bit', 'pcs', 37, 'Contractors Home'),
-  ('Blades & Bits', 'Jigsaw blade (Makita B-17)', 'pack', 260, 'Contractors Home'),
+  ('Blades & Bits', 'Jigsaw blade (Makita B-17)', 'pcs', 50, 'Contractors Home'),
   ('Blades & Bits', 'Circular saw blade 80T (Makita)', 'pcs', 1520, 'Contractors Home'),
   ('Blades & Bits', 'Carbon brush #145 (Bosch)', 'pcs', 200, 'Hilongos'),
   ('Blades & Bits', 'Welding rod 6013', 'box', 1690, 'Durawood'),

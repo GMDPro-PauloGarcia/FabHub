@@ -1,6 +1,6 @@
 import React,{useState,useMemo} from "react";
 import {today as TODAY,BANKS,Modal,Fld,Inp,Sel,uiConfirm,uiAlert,takeLanding} from "../shared";
-import {vendorKey,buildOrders} from "../data/ledger";
+import {vendorKey,buildOrders,cashPayPrefill} from "../data/ledger";
 import {LedgerHost,linkBtn} from "./Ledgers";
 import {openBillHistory} from "./BillHistory";
 
@@ -39,7 +39,7 @@ const PAGE=60;
 // bills they counted (setLanding("bills", kind) in App).
 const NEEDS=[["","All open"],["approve","Needs approval"],["overdue","Overdue"],["due7","Due in 7 days"],["nodue","No due date"]];
 
-export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],today=TODAY,canApprove=false,enteredByMe=()=>false,canPay=false,onApprove,onPay,onPayMany,onCancelPay,onEdit,onDelete,onReleaseRetention,canReleaseRetention=()=>false,onPayFull,hideIds=null,onOpenPurchasing=null}){
+export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],cashPositions=null,today=TODAY,canApprove=false,enteredByMe=()=>false,canPay=false,onApprove,onPay,onPayMany,onCancelPay,onEdit,onDelete,onReleaseRetention,canReleaseRetention=()=>false,onPayFull,hideIds=null,onOpenPurchasing=null}){
   const mob=typeof window!=="undefined"&&window.innerWidth<860;
   const[open,setOpen]=useState(true);
   const[q,setQ]=useState("");
@@ -153,7 +153,8 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
   const togglePick=id=>setSel(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);return n;});
   const toggleShown=()=>setSel(prev=>{const n=new Set(prev);shownPickable.forEach(p=>allShownPicked?n.delete(p.id):n.add(p.id));return n;});
   const startBulk=()=>{
-    setForm({date:today,method:"Check",bank:"bpi",ref:"",note:""});
+    const cs=cashPayPrefill(cashPositions,picked.map(p=>p.id),payPays);
+    setForm({date:cs?.date||today,method:"Check",bank:cs?.bank||"bpi",ref:cs?.checkNo||"",note:"",cs});
     setPayFor({bulk:true});
   };
   const submitBulk=async()=>{
@@ -169,7 +170,9 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
     if(ok){setPayFor(null);setSel(new Set());}
   };
   const startPay=p=>{
-    setForm({amount:String(balanceOf(p)),date:today,method:p.payMethod||"Check",bank:p.payBank||"bpi",ref:"",note:""});
+    // Paid from a cash-sheet row that names this bill: that row's day, bank and cheque.
+    const cs=cashPayPrefill(cashPositions,[p.id],payPays);
+    setForm({amount:String(balanceOf(p)),date:cs?.date||today,method:cs?.checkNo?"Check":(p.payMethod||"Check"),bank:cs?.bank||p.payBank||"bpi",ref:cs?.checkNo||"",note:"",cs});
     setPayFor(p);
   };
   const submitPay=async()=>{
@@ -332,7 +335,7 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
               <div style={{fontSize:".8rem",color:"#475569",marginBottom:14}}>{sourceOf(payFor)} {payFor.poId||payFor.invoiceRef} · open balance <b>{pesoAmt(balanceOf(payFor))}</b></div>
               <Fld label="Amount paid" required hint="Less than the balance records a partial payment."><Inp type="number" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))}/></Fld>
             </>}
-          <Fld label="Date paid" required><Inp type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></Fld>
+          <Fld label="Date paid" required hint={form.cs?(form.date===form.cs.date?`From the cash sheet ${form.cs.date} (${form.cs.label}).`:`The cash sheet has it on ${form.cs.date}.`):undefined}><Inp type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></Fld>
           <Fld label="Method"><Sel value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>{METHODS.map(m=><option key={m}>{m}</option>)}</Sel></Fld>
           <Fld label="Bank"><Sel value={form.bank} onChange={e=>setForm(f=>({...f,bank:e.target.value}))}>{BANKS.map(b=><option key={b.id} value={b.id}>{b.short}</option>)}</Sel></Fld>
           <Fld label={form.method==="Check"?"Check number":"Reference no."} required={form.method==="Check"}><Inp value={form.ref} onChange={e=>setForm(f=>({...f,ref:e.target.value}))}/></Fld>
