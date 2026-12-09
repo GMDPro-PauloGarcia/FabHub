@@ -1,16 +1,17 @@
 import React,{useState,useEffect,useMemo,useCallback} from "react";
 import {supabase,isSupabaseReady,sbListAll} from "../supabaseClient";
 import {Modal,Fld,Inp,Sel,toastEmit,uiConfirm,uiPrompt,addPrintClose,docLogo,today,ProjectSelect} from "../shared";
-import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
+import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName,CASH_PICKUP_LIMIT} from "../core";
 
 // ─── PRF — Purchase Request Form ──────────────────────────────────────────────
 // Coordinator / PM writes the PRF for a special item → PM of the project
-// approves (skipped when a project PM, Operations or a Manager wrote it) →
-// Procurement finds the best supplier, raises the PO and links each line →
-// Ordered. Nobody signs their own PRF. Since 2026-11-30 (Paulo) there is no
-// Warehouse or Cost Control step (Cost Control approves the PO itself) and the
-// estimated cost is optional (migration 20261130020000). Standard materials
-// are ordered by QS (Rodney, Ardrin) directly, without a PRF.
+// approves (skipped when a project PM, Operations, QS or a Manager wrote it) →
+// Cost Control (QS or a Manager) checks need, scope and quantities and approves
+// or returns it (unit cost optional) → Procurement finds the best supplier,
+// raises the PO and links each line → Ordered. Nobody signs their own PRF; the
+// writer can Recall it to Draft while it waits for the PM or Cost Control
+// (Paulo 2026-12-04, migration 20261205050000; no Warehouse step). Standard
+// materials are ordered by QS (Rodney, Ardrin) directly, without a PRF.
 //
 // The database owns all of it (migration 20261027120000_prf_workflow.sql): the
 // prfs / prf_lines / prf_events tables have no client write policies and every
@@ -20,11 +21,12 @@ import {WON_STAGES,PO_UNITS,PR_CATS,projDisplayName} from "../core";
 
 const PRF_STAGES=WON_STAGES.filter(s=>s!=="14 · Completed");
 // QS (Cost Control: Rodney, Ardrin) write PRFs too since 2026-12-04 (Paulo); theirs go
-// straight to Procurement, and neither can approve the PO that fills their own PRF.
+// to the other QS (or a Manager) for the Cost Control check, and neither can approve
+// the PO that fills their own PRF.
 // They also approve / reject at "For PM Approval" (never their own PRF): prf_step_block.
 // (save_prf / submit_prf / po_require_approver, migration 20261204010000).
 const PRF_CREATOR_ROLES=["Manager","ProjectMover","Operations","Coordinator","QS"];
-const PRF_STEP_ROLES={"For Warehouse":["Warehouse"],"For Cost Control":["QS"],"For Procurement":["Procurement","ProcurementManager","Manager"]};
+const PRF_STEP_ROLES={"For Warehouse":["Warehouse"],"For Cost Control":["QS","Manager"],"For Procurement":["Procurement","ProcurementManager","Manager"]};
 const PRF_OPEN=["Draft","For PM Approval","For Warehouse","For Cost Control","For Procurement","Rejected"];
 export const PRF_STATUS_CLR={"Draft":"#94a3b8","For PM Approval":"#8b5cf6","For Warehouse":"#0ea5e9","For Cost Control":"#f59e0b",
   "For Procurement":"#f97316","Ordered":"#10b981","From Stock":"#059669","Rejected":"#ef4444","Cancelled":"#64748b"};
@@ -35,7 +37,33 @@ const prfPeso=v=>"₱"+prfNum(v).toLocaleString("en-PH",{minimumFractionDigits:2
 const prfEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const prfDT=t=>t?new Date(t).toLocaleString("en-PH",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
 const prfBuyQty=l=>Math.max(0,prfNum(l.qty)-prfNum(l.stock_qty));
-const prfEmptyLine=()=>({category:"",description:"",spec:"",brand:"",qty:"",unit:"pcs",est_unit_cost:"",remarks:""});
+// Stock prompt (Paulo 2026-12-04, Proc & WH chat): what Warehouse may already have
+// for an item, from prf_stock_on_hand() (quantities only, no prices; migration
+// 20261205070000). Matched on the item's words; "not yet counted" until the item has
+// been through an approved stock count. A hint only: nothing is reserved or blocked.
+const PRF_STOP=new Set(["pcs","for","and","the","with","set","lot","per","meter","meters","roll","rolls","sheet","sheets","pack","piece","pieces","unit","units","size"]);
+const prfTok=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").split(" ")
+  .map(w=>w.length>3&&w.endsWith("s")?w.slice(0,-1):w).filter(w=>w.length>=3&&!PRF_STOP.has(w)&&!/^\d+$/.test(w));
+const prfStockMatch=(desc,stock)=>{
+  const d=new Set(prfTok(desc)); if(!d.size||!stock?.length) return [];
+  return stock.map(it=>{const t=[...new Set(prfTok(it.name))];const hit=t.filter(w=>d.has(w)).length;return {it,hit,ratio:t.length?hit/t.length:0};})
+    .filter(x=>x.hit>=2||(x.hit===1&&x.ratio>=0.5))
+    .sort((a,b)=>b.hit-a.hit||b.ratio-a.ratio).slice(0,3).map(x=>x.it);
+};
+const PrfStockHint=({desc,stock,compact})=>{
+  const m=prfStockMatch(desc,stock); if(!m.length) return null;
+  return(
+    <div style={{fontSize:compact?".66rem":".72rem",color:"#0f766e",background:"#f0fdfa",border:"1px solid #99f6e4",borderRadius:6,padding:"4px 8px",marginTop:4}}>
+      🏬 Warehouse may have: {m.map((it,i)=><span key={it.code||i}>{i?" · ":""}<b>{it.name}</b> — {prfNum(it.qty)} {it.unit||""} <span style={{color:it.counted?"#0f766e":"#b45309"}}>({it.counted?`counted ${it.last_counted}`:"not yet counted"})</span></span>)}
+      {!compact&&<div style={{color:"#475569"}}>Check with Warehouse first: take what's there with a withdrawal slip and put only the shortfall on this PRF.</div>}
+    </div>
+  );
+};
+const prfEmptyLine=()=>({category:"",description:"",spec:"",brand:"",qty:"",unit:"pcs",est_unit_cost:"",remarks:"",cash_suggested:false});
+// How an item is bought (migration 20261205040000): Procurement's choice, else the
+// requester's cash suggestion as the starting point, else a PO on terms.
+const prfRoute=l=>l.buy_via||(l.cash_suggested?"Cash":"PO");
+const prfRouteLabel=l=>l.buy_via==="Cash"?"💵 Cash pickup":l.buy_via==="PO"?"PO on terms":"—";
 const prfErr=e=>(e?.message||String(e||"")).replace(/^.*?:\s*(?=[A-Z])/,"");
 
 export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTelegramNotification,initialDeal,clearJump,isMobile}){
@@ -67,6 +95,8 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
     setEvents(e);
     setLoading(false);
   },[]);
+  const[stock,setStock]=useState([]);
+  useEffect(()=>{if(!isSupabaseReady())return;supabase.rpc("prf_stock_on_hand").then(({data})=>setStock(data||[]));},[]);
   useEffect(()=>{load();const t=setInterval(load,60000);return()=>clearInterval(t);},[load]);
 
   const dealById=useMemo(()=>Object.fromEntries(deals.map(d=>[d.id,d])),[deals]);
@@ -100,10 +130,10 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
     const msg=`${head}\n<b>${prfEsc(p.prf_no||"Draft PRF")}</b> · ${prfEsc(projName(p.deal_id))}\nBy: ${prfEsc(p.requested_by_name||p.requested_by)} · ${ls.length} item${ls.length!==1?"s":""} · est ${prfPeso(estTotal(p.id))}${p.required_date?`\nNeeded: ${p.required_date}`:""}\nAction by: ${prfEsc(myName)}`;
     chs.forEach(ch=>sendTelegramNotification(ch,msg));
   };
-  // Since 2026-11-30 a PRF goes PM -> Procurement (migration 20261130020000); the
-  // Warehouse / Cost Control entries stay only for PRFs already at those steps.
+  // A PRF goes (PM ->) Cost Control -> Procurement (migration 20261205050000); the
+  // Warehouse entry stays only for PRFs already at that step.
   const NEXT_CH={"For PM Approval":["ops","financialcontrol"],"For Warehouse":["warehouse"],"For Cost Control":["financialcontrol"],"For Procurement":["procurement"],"From Stock":["ops","warehouse"],"Ordered":["ops","warehouse"]};
-  const NEXT_HEAD={"For PM Approval":"📝 PRF needs approval (PM / Cost Control)","For Warehouse":"📦 PRF for warehouse stock check","For Cost Control":"🧮 PRF for cost verification",
+  const NEXT_HEAD={"For PM Approval":"📝 PRF needs approval (PM / Cost Control)","For Warehouse":"📦 PRF for warehouse stock check","For Cost Control":"🧮 PRF needs Cost Control check",
     "For Procurement":"🛒 PRF ready to order","From Stock":"✅ PRF — all items from stock","Ordered":"✅ PRF ordered"};
 
   const run=async(fn,args,p,okMsg)=>{
@@ -127,7 +157,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
     setEditing({id:null,form:{deal_id:d&&PRF_STAGES.includes(d.stage)?d.id:"",department:"Fabrication",purpose:"",location:d?.location||"",priority:"Normal",required_date:""},lines:[prfEmptyLine()]});
   };
   const startEdit=p=>setEditing({id:p.id,form:{deal_id:p.deal_id||"",department:p.department,purpose:p.purpose,location:p.location,priority:p.priority,required_date:p.required_date||""},
-    lines:linesOf(p.id).map(l=>({category:l.category,description:l.description,spec:l.spec,brand:l.brand,qty:String(l.qty),unit:l.unit,est_unit_cost:l.est_unit_cost==null?"":String(l.est_unit_cost),remarks:l.remarks}))});
+    lines:linesOf(p.id).map(l=>({category:l.category,description:l.description,spec:l.spec,brand:l.brand,qty:String(l.qty),unit:l.unit,est_unit_cost:l.est_unit_cost==null?"":String(l.est_unit_cost),remarks:l.remarks,cash_suggested:!!l.cash_suggested}))});
   const saveDraft=async(submit)=>{
     const ed=editing;
     const ls=ed.lines.filter(l=>String(l.description).trim()||prfNum(l.qty));
@@ -157,7 +187,7 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",flexWrap:"wrap",gap:12,marginBottom:16}}>
         <div>
           <h2 style={{margin:0,fontWeight:800,color:"#0f172a",fontSize:"1.15rem"}}>📦 Purchase Requests (PRF)</h2>
-          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM / QS → approval by the PM, Operations or Cost Control (skipped when one of them wrote it) → Procurement orders it (same day if in by 10:15)</div>
+          <div style={{fontSize:".75rem",color:"#64748b",marginTop:2}}>Special items only · Coordinator / PM / QS → PM approval (skipped when a PM, Operations, QS or a Manager wrote it) → Cost Control check → Procurement orders it (same day if in by 10:15)</div>
         </div>
         <div style={{display:"flex",gap:8}}>
           <button onClick={load} style={prfBtn("#f1f5f9","#475569")}>↻ Refresh</button>
@@ -201,13 +231,13 @@ export default function PrfView({session,role,deals=[],pcards={},prs=[],sendTele
         })}
       </div>
 
-      {open&&<PrfDetail p={open} lines={linesOf(open.id)} events={events.filter(e=>e.prf_id===open.id)} deal={dealById[open.deal_id]}
+      {open&&<PrfDetail stock={stock} p={open} lines={linesOf(open.id)} events={events.filter(e=>e.prf_id===open.id)} deal={dealById[open.deal_id]}
         projName={projName(open.deal_id)} canAct={canActOn(open)} mine={isMine(open)} role={role} busy={busy} isMobile={isMobile}
         poOptions={[...new Set(prs.filter(x=>x.dealId===open.deal_id||x.projectId===open.deal_id).map(x=>x.poNumber).filter(Boolean))]}
         prs={prs}
         onClose={()=>setOpenId(null)} onEdit={()=>{startEdit(open);setOpenId(null);}} run={run}/>}
 
-      {editing&&<PrfEditor editing={editing} setEditing={setEditing} deals={deals} busy={busy} isMobile={isMobile}
+      {editing&&<PrfEditor editing={editing} setEditing={setEditing} deals={deals} stock={stock} busy={busy} isMobile={isMobile}
         onSave={()=>saveDraft(false)} onSubmit={()=>saveDraft(true)}/>}
     </div>
   );
@@ -234,14 +264,16 @@ function prfPoMatch(l,prs){
   return{no,found:use.length>0,cancelled:use.length>0&&!live.length,unit:qty?total/qty:0,total,status:use[0]?.status||"",poTotal:onPo.filter(x=>!["Cancelled","Void"].includes(x.status)).reduce((t,x)=>t+(Number(x.qty)||0)*(Number(x.estUnitCost)||0),0)};
 }
 
-function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,poOptions,prs=[],onClose,onEdit,run}){
+function PrfDetail({stock=[],p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,poOptions,prs=[],onClose,onEdit,run}){
   const[wh,setWh]=useState({});   // line id → {stock_qty, note}
   const[qs,setQs]=useState({});   // line id → {unit_cost, note}
   const[po,setPo]=useState({});   // line id → po_number
+  const[via,setVia]=useState({});  // line id → "PO" | "Cash" (Procurement decides, migration 20261205040000)
   useEffect(()=>{
     setWh(Object.fromEntries(lines.map(l=>[l.id,{stock_qty:l.stock_qty==null?"":String(l.stock_qty),note:l.wh_note||""}])));
-    setQs(Object.fromEntries(lines.map(l=>[l.id,{unit_cost:l.qs_unit_cost==null?(l.est_unit_cost==null?"":String(l.est_unit_cost)):String(l.qs_unit_cost),note:l.qs_note||""}])));
+    setQs(Object.fromEntries(lines.map(l=>[l.id,{unit_cost:l.qs_unit_cost==null?"":String(l.qs_unit_cost),note:l.qs_note||""}])));
     setPo(Object.fromEntries(lines.map(l=>[l.id,l.po_number||""])));
+    setVia(Object.fromEntries(lines.map(l=>[l.id,prfRoute(l)])));
   },[p.id,p.status,p.lines_rev]);
   const step=p.status;
   const showWh=["For Cost Control","For Procurement","Ordered","From Stock"].includes(step)||(step==="For Warehouse"&&canAct);
@@ -262,6 +294,11 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
     const r=await uiPrompt({title:"Reject this PRF",message:"Why? The requester sees this and fixes the PRF.",confirmLabel:"Reject"});
     if(r==null) return;
     if(await run("reject_prf",{p_id:p.id,p_reason:r},p,"PRF rejected")) onClose();
+  };
+  const recall=async()=>{
+    const r=await uiPrompt({title:"Recall this PRF",message:"It goes back to Draft so you can edit it, then Submit again. What will you change? (optional)",confirmLabel:"Recall"});
+    if(r==null) return;
+    if(await run("recall_prf",{p_id:p.id,p_reason:r||""},null,"Recalled — edit it and submit again")) onEdit();
   };
   const cancel=async()=>{
     let reason="";
@@ -289,8 +326,8 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
 
         <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,1fr)",gap:8}}>
           {[["Prepared by",p.requested_by_name||p.requested_by,p.submitted_at],
-            ["Checked by PM",p.pm_skipped?"Not needed (PM / Manager wrote it)":p.pm_signed_by,p.pm_signed_at],
-            ...((p.wh_signed_by||p.qs_signed_by)?[["Warehouse",p.wh_signed_by,p.wh_signed_at],["Cost Control",p.qs_signed_by,p.qs_signed_at]]:[])].map(([k,v,t])=>(
+            ["Checked by PM",p.pm_skipped?"Not needed (PM, QS or Manager wrote it)":p.pm_signed_by,p.pm_signed_at],
+            ...(p.wh_signed_by?[["Warehouse",p.wh_signed_by,p.wh_signed_at]]:[]),["Checked by Cost Control",p.qs_signed_by,p.qs_signed_at]].map(([k,v,t])=>(
             <div key={k} style={{border:`1.5px solid ${v?"#a7f3d0":"#e2e8f0"}`,borderRadius:8,padding:"7px 10px",background:v?"#f0fdf4":"#fff"}}>
               <div style={{fontSize:".58rem",textTransform:"uppercase",letterSpacing:".8px",color:"#94a3b8"}}>{k}</div>
               <div style={{fontSize:".78rem",fontWeight:700,color:v?"#065f46":"#cbd5e1"}}>{v||"—"}</div>
@@ -304,7 +341,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
             <thead><tr>
               <th style={th}>#</th><th style={th}>Item</th><th style={th}>Spec</th><th style={th}>Qty</th><th style={th}>Est. unit</th><th style={th}>Est. total</th>
               {showWh&&<th style={th}>From stock</th>}{showWh&&<th style={th}>To buy</th>}
-              {showQs&&<th style={th}>Verified unit</th>}{showPo&&<th style={th}>PO</th>}{showPoPrice&&<th style={th}>PO price</th>}
+              {showQs&&<th style={th}>{step==="For Cost Control"?"Unit cost (optional)":"Cost Control unit"}</th>}{showPo&&<th style={th}>How to buy</th>}{showPo&&<th style={th}>PO</th>}{showPoPrice&&<th style={th}>PO price</th>}
               <th style={th}>Remarks</th>
             </tr></thead>
             <tbody>{lines.map(l=>{
@@ -312,7 +349,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
               return(
                 <tr key={l.id}>
                   <td style={cell}>{l.line_no}</td>
-                  <td style={cell}><div style={{fontWeight:600}}>{l.description}</div>{(l.category||l.brand)&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>{[l.category,l.brand].filter(Boolean).join(" · ")}</div>}</td>
+                  <td style={cell}><div style={{fontWeight:600}}>{l.description}</div>{(l.category||l.brand)&&<div style={{fontSize:".66rem",color:"#94a3b8"}}>{[l.category,l.brand].filter(Boolean).join(" · ")}</div>}{["Draft","For PM Approval","For Cost Control","For Procurement","Rejected"].includes(step)&&<PrfStockHint desc={l.description} stock={stock} compact/>}</td>
                   <td style={cell}>{l.spec||"—"}</td>
                   <td style={{...cell,whiteSpace:"nowrap"}}>{prfNum(l.qty)} {l.unit}</td>
                   <td style={cell}>{l.est_unit_cost==null?"—":prfPeso(l.est_unit_cost)}</td>
@@ -323,9 +360,15 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
                   </>):(<>{l.stock_qty==null?"—":`${prfNum(l.stock_qty)} ${l.unit}`}{l.wh_note&&<div style={{fontSize:".66rem",color:"#64748b"}}>{l.wh_note}</div>}</>)}</td>}
                   {showWh&&<td style={{...cell,fontWeight:700,color:prfBuyQty(whEdit?{...l,stock_qty:wh[l.id]?.stock_qty}:l)>0?"#c2410c":"#059669"}}>{l.stock_qty==null&&!whEdit?"—":`${prfBuyQty(whEdit?{...l,stock_qty:wh[l.id]?.stock_qty}:l)} ${l.unit}`}</td>}
                   {showQs&&<td style={cell}>{qsEdit?(<>
-                    <input type="number" min={0} value={qs[l.id]?.unit_cost??""} onChange={e=>setQs(s=>({...s,[l.id]:{...s[l.id],unit_cost:e.target.value}}))} style={inp} aria-label={`Verified unit cost for ${l.description}`}/>
-                    <input value={qs[l.id]?.note??""} onChange={e=>setQs(s=>({...s,[l.id]:{...s[l.id],note:e.target.value}}))} placeholder="note" style={{...inp,marginTop:4}} aria-label={`Cost note for ${l.description}`}/>
+                    <input type="number" min={0} value={qs[l.id]?.unit_cost??""} onChange={e=>setQs(s=>({...s,[l.id]:{...s[l.id],unit_cost:e.target.value}}))} placeholder={l.est_unit_cost==null?"optional":String(l.est_unit_cost)} style={inp} aria-label={`Cost Control unit cost for ${l.description}`}/>
+                    <input value={qs[l.id]?.note??""} onChange={e=>setQs(s=>({...s,[l.id]:{...s[l.id],note:e.target.value}}))} placeholder="note to Procurement" style={{...inp,marginTop:4}} aria-label={`Cost Control note for ${l.description}`}/>
                   </>):(<>{prfBuyQty(l)===0?"—":l.qs_unit_cost==null?"—":prfPeso(l.qs_unit_cost)}{l.qs_note&&<div style={{fontSize:".66rem",color:"#64748b"}}>{l.qs_note}</div>}</>)}</td>}
+                  {showPo&&<td style={{...cell,whiteSpace:"nowrap"}}>{prfBuyQty(l)===0?"—":poEdit?(<>
+                    <select value={via[l.id]||"PO"} onChange={e=>setVia(s=>({...s,[l.id]:e.target.value}))} style={{...inp,minWidth:118}} aria-label={`How to buy ${l.description}`}>
+                      <option value="PO">PO on terms</option><option value="Cash">💵 Cash pickup</option>
+                    </select>
+                    {l.cash_suggested&&!l.buy_via&&<div style={{fontSize:".64rem",color:"#b45309",marginTop:2}}>requester suggested cash</div>}
+                  </>):(<>{prfRouteLabel(l)}{l.cash_suggested&&!l.buy_via&&<div style={{fontSize:".64rem",color:"#b45309"}}>cash suggested</div>}</>)}</td>}
                   {showPo&&<td style={cell}>{poEdit?(
                     <><input list={`po-${p.id}`} value={po[l.id]??""} onChange={e=>setPo(s=>({...s,[l.id]:e.target.value}))} placeholder="PO-0000" style={inp} aria-label={`PO number for ${l.description}`}/></>
                   ):(prfBuyQty(l)===0?"stock":l.po_number||"—")}</td>}
@@ -348,18 +391,21 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
           {showPoPrice&&<span>On PO: <b style={{color:"#0f172a"}}>{prfPeso(onPoTotal)}</b></span>}
         </div>
         {deadPo.length>0&&<PrfBanner c="#b91c1c" bg="#fef2f2">⚠ {deadPo.map(l=>`#${l.line_no} ${l.description}`).join(", ")}: {deadPo.length===1?"its PO was":"their POs were"} cancelled, so {deadPo.length===1?"this item isn't":"these items aren't"} on order. Procurement should order {deadPo.length===1?"it":"them"} again.</PrfBanner>}
-        {step==="For Procurement"&&canAct&&<div style={{fontSize:".72rem",color:"#64748b"}}>Save the PO on the Purchase Orders page first, then enter its number here. When every item to buy has a PO, the PRF becomes Ordered.</div>}
+        {step==="For Cost Control"&&canAct&&<div style={{fontSize:".72rem",color:"#64748b"}}>Check that the request is needed and right: scope, items, quantities, required date. A unit cost is optional (leave it blank if you don't have one). <b>✓ Approve</b> sends it to Procurement; <b>↩ Return</b> sends it back to the writer with your reason to fix and submit again.</div>}
+        {mine&&["For PM Approval","For Cost Control"].includes(step)&&<div style={{fontSize:".72rem",color:"#64748b"}}>Need to change something? <b>↺ Recall</b> pulls it back to Draft so you can edit it, then Submit again.</div>}
+        {step==="For Procurement"&&canAct&&<div style={{fontSize:".72rem",color:"#64748b"}}>Pick how each item is bought. <b>💵 Cash pickup</b> still goes on a PO: terms COD, ₱{CASH_PICKUP_LIMIT.toLocaleString("en-PH")} or less with that supplier that day, paid in cash by Finance on its bill; anything bigger is a PO on terms for Cost Control. Save the PO on the Purchase Orders page (or Order Board) first, then enter its number here. When every item to buy has a PO, the PRF becomes Ordered.</div>}
 
         <div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
           <button onClick={()=>printPrf(p,lines,projName,deal)} style={prfBtn("#f1f5f9","#475569")}>🖨 Print</button>
           {mine&&["Draft","Rejected"].includes(p.status)&&<button onClick={onEdit} style={prfBtn("#eff6ff","#1d4ed8")}>✏️ Edit</button>}
           {mine&&p.status==="Draft"&&<button disabled={busy} onClick={()=>run("submit_prf",{p_id:p.id},p,"PRF submitted")} style={prfBtn("#f97316","#fff")}>Submit</button>}
-          {(mine?["Draft","Rejected","For PM Approval","For Warehouse"].includes(p.status):role==="Manager"&&!["Ordered","From Stock","Cancelled"].includes(p.status))&&<button disabled={busy} onClick={cancel} style={prfBtn("#fff","#64748b","#e2e8f0")}>Cancel PRF</button>}
-          {canAct&&<button disabled={busy} onClick={reject} style={prfBtn("#fef2f2","#dc2626","#fecaca")}>↩ Reject</button>}
-          {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Procurement")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve</button>}
+          {(mine?["Draft","Rejected","For PM Approval","For Warehouse","For Cost Control"].includes(p.status):role==="Manager"&&!["Ordered","From Stock","Cancelled"].includes(p.status))&&<button disabled={busy} onClick={cancel} style={prfBtn("#fff","#64748b","#e2e8f0")}>Cancel PRF</button>}
+          {mine&&["For PM Approval","For Cost Control"].includes(p.status)&&<button disabled={busy} onClick={recall} style={prfBtn("#eff6ff","#1d4ed8")}>↺ Recall to edit</button>}
+          {canAct&&<button disabled={busy} onClick={reject} style={prfBtn("#fef2f2","#dc2626","#fecaca")}>{step==="For Cost Control"?"↩ Return to writer":"↩ Reject"}</button>}
+          {canAct&&step==="For PM Approval"&&<button disabled={busy} onClick={()=>run("sign_prf_pm",{p_id:p.id,p_note:""},p,"Approved — sent to Cost Control")} style={prfBtn("#8b5cf6","#fff")}>✓ Approve</button>}
           {canAct&&step==="For Warehouse"&&<button disabled={busy} onClick={()=>run("sign_prf_warehouse",{p_id:p.id,p_lines:lines.map(l=>({id:l.id,stock_qty:wh[l.id]?.stock_qty??"",note:wh[l.id]?.note||""}))},p,"Warehouse check signed")} style={prfBtn("#0ea5e9","#fff")}>✓ Sign stock check</button>}
-          {canAct&&step==="For Cost Control"&&<button disabled={busy} onClick={()=>run("sign_prf_qs",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,unit_cost:qs[l.id]?.unit_cost??"",note:qs[l.id]?.note||""}))},p,"Cost verified — sent to Procurement")} style={prfBtn("#f59e0b","#fff")}>✓ Verify cost</button>}
-          {canAct&&step==="For Procurement"&&<button disabled={busy} onClick={()=>run("link_prf_po",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,po_number:po[l.id]||""}))},p,"PO links saved")} style={prfBtn("#f97316","#fff")}>Save PO links</button>}
+          {canAct&&step==="For Cost Control"&&<button disabled={busy} onClick={()=>run("sign_prf_qs",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,unit_cost:qs[l.id]?.unit_cost??"",note:qs[l.id]?.note||""}))},p,"Checked — sent to Procurement")} style={prfBtn("#f59e0b","#fff")}>✓ Approve (Cost Control)</button>}
+          {canAct&&step==="For Procurement"&&<button disabled={busy} onClick={()=>run("link_prf_po",{p_id:p.id,p_lines:lines.filter(l=>prfBuyQty(l)>0).map(l=>({id:l.id,po_number:po[l.id]||"",buy_via:via[l.id]||"PO"}))},p,"Saved")} style={prfBtn("#f97316","#fff")}>Save how to buy &amp; PO links</button>}
         </div>
 
         {events.length>0&&(
@@ -378,7 +424,7 @@ function PrfDetail({p,lines,events,deal,projName,canAct,mine,role,busy,isMobile,
 }
 
 // ── Create / edit ────────────────────────────────────────────────────────────
-function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
+function PrfEditor({editing,setEditing,deals,stock=[],busy,isMobile,onSave,onSubmit}){
   const{form,lines}=editing;
   const[hints,setHints]=useState({}); // line index → [{item,unit,unit_price,last_date}]
   const setF=(k,v)=>setEditing(e=>({...e,form:{...e.form,[k]:v}}));
@@ -422,7 +468,7 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
             <div key={i} style={{border:"1px solid #e2e8f0",borderRadius:10,padding:"8px 10px",background:"#fcfcfd"}}>
               <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"28px 2fr 1.3fr 1fr 70px 80px 110px 28px",gap:6,alignItems:"end"}}>
                 {!isMobile&&<div style={{fontWeight:700,color:"#94a3b8",fontSize:".78rem",paddingBottom:6}}>{i+1}</div>}
-                <div style={isMobile?{gridColumn:"1/-1"}:null}><label style={lbl}>Item / description *</label><input value={l.description} onChange={e=>setL(i,"description",e.target.value)} placeholder="e.g. EMT pipe" style={inp}/></div>
+                <div style={isMobile?{gridColumn:"1/-1"}:null}><label style={lbl}>Item / description *</label><input value={l.description} onChange={e=>setL(i,"description",e.target.value)} placeholder="e.g. EMT pipe" style={inp}/>{isMobile&&<PrfStockHint desc={l.description} stock={stock} compact/>}</div>
                 <div><label style={lbl}>Specification / size</label><input value={l.spec} onChange={e=>setL(i,"spec",e.target.value)} placeholder='e.g. 1/2" x 10ft' style={inp}/></div>
                 <div><label style={lbl}>Brand / supplier</label><input value={l.brand} onChange={e=>setL(i,"brand",e.target.value)} style={inp}/></div>
                 <div><label style={lbl}>Qty *</label><input type="number" min={0} value={l.qty} onChange={e=>setL(i,"qty",e.target.value)} style={inp}/></div>
@@ -435,10 +481,15 @@ function PrfEditor({editing,setEditing,deals,busy,isMobile,onSave,onSubmit}){
                 </div>
                 <button type="button" onClick={()=>delL(i)} aria-label={`Remove item ${i+1}`} style={{border:"none",background:"#fef2f2",color:"#dc2626",borderRadius:6,cursor:"pointer",height:30}}>✕</button>
               </div>
-              <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"28px 1fr 2fr",gap:6,marginTop:6}}>
+              {!isMobile&&<PrfStockHint desc={l.description} stock={stock}/>}
+              <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"28px 1fr 2fr auto",gap:6,marginTop:6,alignItems:"end"}}>
                 {!isMobile&&<div/>}
                 <div><label style={lbl}>Category</label><input list="prf-cats" value={l.category} onChange={e=>setL(i,"category",e.target.value)} style={inp}/></div>
                 <div><label style={lbl}>Remarks (e.g. "use what's in the warehouse")</label><input value={l.remarks} onChange={e=>setL(i,"remarks",e.target.value)} style={inp}/></div>
+                <label title="A suggestion for Procurement, who decide how each item is bought. Cash pickup is for small counter items (₱10,000 or less per supplier per day) and still goes on a COD PO."
+                  style={{display:"flex",alignItems:"center",gap:6,fontSize:".74rem",color:"#334155",paddingBottom:6,whiteSpace:"nowrap",cursor:"pointer"}}>
+                  <input type="checkbox" checked={!!l.cash_suggested} onChange={e=>setL(i,"cash_suggested",e.target.checked)}/> 💵 Suggest cash pickup
+                </label>
               </div>
               {hints[i]?.length>0&&(
                 <div style={{marginTop:6,display:"flex",gap:6,flexWrap:"wrap"}}>
@@ -492,7 +543,7 @@ function printPrf(p,lines,projName,deal){
     <table><tr><th>No.</th><th>Category</th><th>Material / Item</th><th>Specification</th><th>Brand / Supplier</th><th>Qty</th><th>Unit</th><th>Est. Unit Cost</th><th>Est. Total</th>
     ${checked?"<th>From Stock</th><th>To Buy</th><th>PO</th>":""}<th>Remarks</th></tr>${rows}
     <tr><td colspan="8" class="r"><b>TOTAL ESTIMATE</b></td><td class="r"><b>${prfPeso(est)}</b></td><td colspan="${checked?4:1}"></td></tr></table><br>
-    <table class="sig"><tr>${sig("Prepared by",p.requested_by_name||p.requested_by,p.submitted_at)}${sig("Checked by PM",p.pm_skipped?"(not needed)":p.pm_signed_by,p.pm_signed_at)}${(p.wh_signed_by||p.qs_signed_by)?sig("Warehouse",p.wh_signed_by,p.wh_signed_at)+sig("Cost Control",p.qs_signed_by,p.qs_signed_at):""}${sig("Procurement",p.status==="Ordered"?"Ordered":"",p.ordered_at)}</tr></table>
+    <table class="sig"><tr>${sig("Prepared by",p.requested_by_name||p.requested_by,p.submitted_at)}${sig("Checked by PM",p.pm_skipped?"(not needed)":p.pm_signed_by,p.pm_signed_at)}${p.wh_signed_by?sig("Warehouse",p.wh_signed_by,p.wh_signed_at):""}${sig("Cost Control",p.qs_signed_by,p.qs_signed_at)}${sig("Procurement",p.status==="Ordered"?"Ordered":"",p.ordered_at)}</tr></table>
     <p style="font-size:10px;color:#555">Status: ${prfEsc(p.status)} · Printed from FabHub ${prfEsc(new Date().toLocaleString("en-PH"))}</p>
     </body></html>`);
   w.document.close();addPrintClose(w);setTimeout(()=>{try{w.print();}catch(e){}},300);
