@@ -629,7 +629,6 @@ export const PERMISSIONS = {
   purchase_requests:   { label:"Purchase Orders",          group:"Procurement", select:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","QS"], insert:["Manager","Procurement","ProcurementManager","QS"], update:["Manager","Finance","FinanceAssistant","Procurement","ProcurementManager","QS"], delete:["Manager","Procurement","ProcurementManager"] },
   subcon_work_orders:  { label:"Subcon Work Orders",       group:"Procurement", select:["Manager","Sales","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager","SalesOpsAdmin"], insert:["Manager","Procurement","ProcurementManager"], update:["Manager","Finance","Accounting","FinanceAssistant","Procurement","ProcurementManager"], delete:["Manager","Procurement","ProcurementManager"] },
   material_requests:   { label:"Material Requests",        group:"Procurement", select:["Manager","ProjectMover","Sales","Finance","FinanceAssistant","Procurement","SalesOpsAdmin"], insert:["Manager","Sales","Procurement","SalesOpsAdmin"], update:["Manager","Finance","FinanceAssistant","Procurement"], delete:["Manager","Procurement"] },
-  budget_requests:     { label:"Budget Requests",          group:"Procurement", select:["Manager","ProjectMover","Sales","Finance","FinanceAssistant","Procurement","SalesOpsAdmin"], insert:["Manager","Sales","Procurement","SalesOpsAdmin"], update:["Manager","Finance","FinanceAssistant","Procurement"], delete:["Manager","Procurement"] },
   suppliers:           { label:"Suppliers",                group:"Procurement", select:["Manager","Finance","FinanceAssistant","Procurement"], insert:["Manager","Procurement"], update:["Manager","Procurement"], delete:["Manager","Procurement"] },
   subcontractors:      { label:"Subcontractors",           group:"Procurement", select:["Manager","Finance","FinanceAssistant","Procurement"], insert:["Manager","Procurement"], update:["Manager","Procurement"], delete:["Manager","Procurement"] },
   inventory_items:     { label:"Inventory Items",          group:"Warehouse",   select:["Manager","Finance","FinanceAssistant","Procurement","Warehouse"], insert:["Manager","Warehouse"], update:["Manager","Warehouse"], delete:["Manager","Warehouse"] },
@@ -1105,11 +1104,11 @@ export const ledgerCosts = (exps=[], payables=[], prs=null, swos=null, vatPos=nu
   ...commit,
   ...(payables||[]).filter(p=>!["Cancelled","Void"].includes(p.status)&&!(poBasis&&p.poId&&covered.has(p.poId))).map(p=>({
     projectId:p.projectId||p.project_id||null, date:p.invoiceDate||p.invoice_date||p.createdAt||p.created_at||null,
-    gross:_amt(p.amount), net:costNet(p,vatPos), vatTracked:!costVatUnknown(p,vatPos), src:"payable" })),
+    gross:_amt(p.amount), net:costNet(p,vatPos), vatTracked:!costVatUnknown(p,vatPos), src:"payable", id:p.id })),
   ...(exps||[]).filter(e=>!e.payableId&&!e.cvId).map(e=>({
     projectId:e.projectId||e.dealId||null,
     date:e.date||(e.year!=null&&e.month!=null?`${e.year}-${String(Number(e.month)+1).padStart(2,"0")}-01`:null),
-    gross:_amt(e.amount), net:costNet(e), vatTracked:!!(e.vatable||_amt(e.inputVat)>0), src:"expense" })),
+    gross:_amt(e.amount), net:costNet(e), vatTracked:!!(e.vatable||_amt(e.inputVat)>0), src:"expense", id:e.id })),
   ];
 };
 // Cost waiting on approval, per project (VAT-ex, same basis as poCostRows /
@@ -1541,20 +1540,10 @@ export const DP_NOT_AWARDED_MSG = (deal) => `${deal?.ceNo || "This project"} is 
 // 1 Dec are grandfathered. Enforced by migration 20261122020000_po_require_approved_prf.sql
 // (po_require_prf / po_line_prf_gap / waive_po_prf) — keep in sync.
 // Switched OFF the same day (Paulo, 2026-11-22: GMD split into Operations and
-// back-end; Procurement orders from the QS-locked material budget, PRFs are only
-// for special items). Migration 20261122030000_prf_rule_off.sql. It returns as
-// "PRF line or locked material budget line" once QS budgets exist.
-// Material budgets (phase 1, Paulo 2026-11-22): QS breaks each BOQ item into
-// material lines; a PM confirms the list; QS locks it; Procurement orders from the
-// locked revision. Statuses and editor roles mirror migration
-// 20261122040000_material_budgets.sql (save/submit/confirm/return/lock/revise RPCs)
-// — keep them in sync.
-export const MB_STATUSES = ["Draft","For PM Review","PM Confirmed","Locked"];
-export const MB_EDITOR_ROLES = ["QS","Manager"];
-export const MB_STATUS_CLR = {"Draft":"#94a3b8","For PM Review":"#8b5cf6","PM Confirmed":"#0ea5e9","Locked":"#10b981"};
-export const mbStatusLabel = b => !b ? "No budget"
-  : b.status === "Locked" ? `Locked rev ${b.locked_rev || b.rev}`
-  : b.locked_rev ? `${b.status} (rev ${b.rev}; ordering from rev ${b.locked_rev})` : b.status;
+// back-end; QS order standard materials, PRFs are only for special items).
+// Migration 20261122030000_prf_rule_off.sql.
+// Material budgets were removed from the app on 2026-12-08 (Paulo; 0 budgets ever
+// created). Their tables / RPCs (20261122040000) stay in the database, unused.
 export const PRF_RULE_ON = false;
 export const PRF_RULE_START = "2026-12-01";
 const _manilaDay = (d = new Date()) => new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 10);
