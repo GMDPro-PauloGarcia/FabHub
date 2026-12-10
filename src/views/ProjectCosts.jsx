@@ -16,7 +16,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase, isSupabaseReady } from "../supabaseClient";
 import { ledgerCosts } from "../core";
-import { buildOrders, cashMovements, isProjectKind, rowAccountCode } from "../data/ledger";
+import { buildOrders, cashMovements, isProjectKind, rowAccountCode, liqLineProject } from "../data/ledger";
 
 const pcPeso = v => "₱" + (Number(v) || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const projOf = l => l.projectId || l.dealId || null;
@@ -40,12 +40,20 @@ export default function ProjectCosts({ dealId, projectLabel = "", cashPositions 
       let { data, error } = await supabase.rpc("project_liquidations", { p_deal: dealId });
       // Before the migration is applied: the roles that can read the table directly.
       if (error && /project_liquidations|function/i.test(error.message || "")) {
-        ({ data, error } = await supabase.from("liquidations").select("id,liq_no,payee,purpose,requester_name,amount,status,items,created_at,paid_date,checked_by")
-          .eq("project_id", dealId).neq("status", "Cancelled").order("created_at", { ascending: false }));
+        ({ data, error } = await supabase.from("liquidations").select("id,liq_no,payee,purpose,requester_name,amount,status,items,created_at,paid_date,checked_by,project_id")
+          .or(`project_id.eq.${dealId},items.cs.${JSON.stringify([{ project_id: dealId }])}`).neq("status", "Cancelled").order("created_at", { ascending: false }));
       }
       if (!live) return;
       if (error) setLiqErr(error.message || "Liquidations couldn't be loaded.");
-      else setLiqs(data || []);
+      // Only this project's receipt lines count: one liquidation (a card
+      // statement) can carry lines for several projects (liqLineProject).
+      else setLiqs((data || []).map(l => {
+        // The RPC doesn't return the header project: its rows were matched on it,
+        // so a line without its own project belongs here.
+        const head = { project_id: l.project_id || dealId };
+        const items = (Array.isArray(l.items) ? l.items : []).filter(it => liqLineProject(head, it) === dealId);
+        return { ...l, items, amount: Math.round(items.reduce((s, it) => s + (Number(it.amount) || 0), 0) * 100) / 100, allLines: Array.isArray(l.items) ? l.items.length : 0 };
+      }).filter(l => l.items.length));
     })();
     return () => { live = false; };
   }, [dealId]);
@@ -247,7 +255,7 @@ export default function ProjectCosts({ dealId, projectLabel = "", cashPositions 
                 {inCodeYear(l.created_at) && liqUncoded(l) && code("", true)}
               </div>
               <div style={sub}>{[String(l.created_at || "").slice(0, 10), l.requester_name ? `by ${l.requester_name}` : "", l.purpose,
-                Array.isArray(l.items) && l.items.length ? `${l.items.length} receipt line${l.items.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</div>
+                Array.isArray(l.items) && l.items.length ? `${l.items.length}${l.allLines > l.items.length ? ` of ${l.allLines}` : ""} receipt line${l.items.length === 1 ? "" : "s"}${l.allLines > l.items.length ? " on this project" : ""}` : ""].filter(Boolean).join(" · ")}</div>
             </div>
             {showAmounts && <div style={{ fontWeight: 700, fontSize: ".8rem", color: "#0f172a", whiteSpace: "nowrap" }}>{pcPeso(l.amount)}</div>}
           </div>
