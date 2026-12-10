@@ -9,14 +9,18 @@
 -- app split it into one liquidation per project).
 --
 -- Now:
---   • items[].project_id: every line names its project / cost center
---     (deals.id). A blank one is filled from the liquidation's project_id, which
---     stays the default (and is still required on insert).
+--   • items[].project_id: every line names its own project / cost center
+--     (deals.id). No default, no fill from the header (Paulo, 2026-12-10:
+--     "per project per item"): a line without one is refused. The header
+--     project_id stays required on insert (the app sends the line project
+--     carrying the most money).
 --   • items[].account_code: required on every line, an active COGS / Expense
 --     code on chart_of_accounts (a code the line already had is kept even if it
 --     has since been deactivated).
 --   Checked when the lines are entered or changed, and again on Submitted →
---   Checked, so nothing is checked without both.
+--   Checked, so nothing is checked without both. LQ-2026-0003 (lines saved
+--   before this, with no project of their own) can be checked only once
+--   Finance picks a project on every line.
 --   • project_liquidations(deal) also returns liquidations with any line on
 --     that project (the app counts only those lines).
 --
@@ -72,9 +76,8 @@ begin
       if length(btrim(coalesce(ln->>'receipt_path', ''))) = 0 and length(btrim(coalesce(ln->>'no_receipt', ''))) < 3 then
         raise exception 'Line %: attach the receipt, or say why there is none.', v_n using errcode = '22023';
       end if;
-      -- Project / cost center per line (blank = the liquidation's).
+      -- Project / cost center per line, picked on the line itself.
       v_pid := nullif(btrim(coalesce(ln->>'project_id', '')), '');
-      if v_pid is null and new.project_id is not null then v_pid := new.project_id::text; end if;
       if v_pid is null then
         raise exception 'Line %: pick the project or cost center it is for.', v_n using errcode = '22023';
       end if;
@@ -100,8 +103,7 @@ begin
       new.items := v_items;
       new.amount := round(v_total, 2);
     else
-      -- Submitted → Checked with the lines unchanged: fill blank line projects only.
-      new.items := v_items;
+      -- Submitted → Checked with the lines unchanged: validated above, kept as is.
       new.amount := old.amount;
     end if;
   elsif tg_op = 'UPDATE' then
@@ -148,8 +150,6 @@ begin
   v_content_changed := (new.items, new.payee, new.purpose, new.project_id, new.charge_to)
                        is distinct from (old.items, old.payee, old.purpose, old.project_id, old.charge_to);
   if v_content_changed then
-    -- Submitted → Checked may fill blank line projects (above); that alone is
-    -- not a content change by the checker.
     if old.status not in ('Submitted','Returned') then
       raise exception 'Liquidation % is % — Return it first to change its lines.', old.liq_no, old.status using errcode = '42501';
     end if;
