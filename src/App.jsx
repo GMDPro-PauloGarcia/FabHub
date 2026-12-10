@@ -30189,7 +30189,7 @@ function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCard
               </div>
               </>}
 
-              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} cashPositions={cashPositions} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
+              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} projectLabel={[deal?.ceNo,deal?.contact||deal?.client].filter(Boolean).join(" ")} cashPositions={cashPositions} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
 
               {hqTab==="finance"&&canSeeFinance&&<>
               {/* ── Finance Snapshot ── */}

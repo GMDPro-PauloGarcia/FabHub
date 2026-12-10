@@ -2,7 +2,7 @@ import React,{useState,useEffect,useMemo,useCallback} from "react";
 import {today as TODAY,BANKS,Modal,Fld,Inp,Sel,uiAlert,uiConfirm,uiPrompt,addDaysLocalISO,useIsMobile} from "../shared";
 import {projDisplayName,milestonePaid,clientOnCreditTerms} from "../core";
 import {supabase,isSupabaseReady} from "../supabaseClient";
-import {num,r2,php2,vendorKey,payBalance,payIsOpen,deliveryOf} from "../data/ledger";
+import {num,r2,php2,vendorKey,payBalance,payIsOpen,deliveryOf,liqLineProject} from "../data/ledger";
 import {chip,linkBtn,LedgerHost} from "./Ledgers";
 
 // ─── WEEKLY PAYMENT RUN (Finance) ──────────────────────────────────────────
@@ -129,6 +129,9 @@ export default function PaymentRun({payables=[],payPays=[],prs=[],swos=[],exps=[
   const LQ="liq:"; // draft key prefix for a liquidation
   const items=draft?Object.entries(draft).map(([k,amount])=>k.startsWith(LQ)?{liquidationId:k.slice(LQ.length),amount:num(amount)}:{payableId:k,amount:num(amount)}):(run?.items||[]);
   const liqById=useMemo(()=>new Map(liqs.map(l=>[l.id,l])),[liqs]);
+  // One liquidation can carry lines on several projects (items[].project_id).
+  const liqCharge=l=>{const ps=[...new Set((l.items||[]).map(it=>liqLineProject(l,it)).filter(Boolean))];
+    return ps.length>1?`${ps.length} projects / cost centers`:ps.length?projName(ps[0]):(l.charge_to||"—");};
   const billItems=items.filter(i=>!i.liquidationId);
   const liqItems=items.filter(i=>i.liquidationId).map(i=>({...i,l:liqById.get(i.liquidationId)}));
   // Checked liquidations not already in another live run.
@@ -355,7 +358,7 @@ export default function PaymentRun({payables=[],payPays=[],prs=[],swos=[],exps=[
                 <input type="checkbox" checked={on} onChange={()=>setDraft(d=>{const n={...d};if(on)delete n[k];else n[k]=String(l.amount);return n;})} aria-label={`Include ${l.liq_no}`}/>
                 <div style={{flex:1,minWidth:0,fontSize:".78rem"}}>
                   <div style={{fontWeight:700}}>{l.payee} <span style={{fontWeight:500,color:C.muted}}>{l.liq_no} · {l.purpose}</span></div>
-                  <div style={{fontSize:".68rem",color:C.muted,marginTop:2}}>{l.project_id?projName(l.project_id):l.charge_to} · {l.items.length} receipt line(s) · checked by {l.checked_by||"—"}</div>
+                  <div style={{fontSize:".68rem",color:C.muted,marginTop:2}}>{liqCharge(l)} · {l.items.length} receipt line(s) · checked by {l.checked_by||"—"}</div>
                 </div>
                 <div style={{fontWeight:700,fontSize:".8rem",whiteSpace:"nowrap"}}>{php2(l.amount)}</div>
               </div>
@@ -417,7 +420,7 @@ export default function PaymentRun({payables=[],payPays=[],prs=[],swos=[],exps=[
               </div>
               {liqItems.map(({liquidationId,amount,l})=>(
                 <div key={liquidationId} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:".74rem",color:C.muted,marginTop:5,flexWrap:"wrap",alignItems:"center"}}>
-                  <span>{l?<><b style={{color:C.ink}}>{l.payee}</b> · {l.liq_no} · {l.purpose} · {l.project_id?projName(l.project_id):l.charge_to}</>:"liquidation not loaded"}</span>
+                  <span>{l?<><b style={{color:C.ink}}>{l.payee}</b> · {l.liq_no} · {l.purpose} · {liqCharge(l)}</>:"liquidation not loaded"}</span>
                   <span style={{display:"flex",gap:8,alignItems:"center",whiteSpace:"nowrap"}}>
                     {php2(amount)}
                     {l?.status==="Paid"?chip(`Refilled ${l.paid_date||""}`,C.ok)
