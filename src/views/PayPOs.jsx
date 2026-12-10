@@ -39,7 +39,8 @@ const ppDelivered = (p, prs) => poReceivedRatio(p.poId || p.poNumber, prs) >= 1;
 
 // What can be paid on this bill today, or the one thing holding it.
 //   {payNow, amount, note}  or  {hold, who}
-const ppStatusOf = (p, ctx) => {
+// Also used by Orders › Purchasing (2026-12-10), so both screens say the same thing.
+export const ppStatusOf = (p, ctx) => {
   const { prs, swos, payPays, payables, isManager, today } = ctx;
   const bal = payBalance(p);
   const approved = ((p.approvalStatus) || "Approved") === "Approved";
@@ -74,7 +75,7 @@ const ppStatusOf = (p, ctx) => {
   const advApplies = supplierDocsStatus(p, docsCtx).applies;
   const adv = ppR2(Math.min(bal, room, advApplies ? Infinity : (capInfo ? capInfo.room : Infinity)));
   if (adv > 1 && !supplierPayBlock(p, today, docsCtx, adv)) {
-    return { payNow: true, amount: adv, advance: true, note: adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} after delivery and the invoice` : "Advance (within 30% of the PO)" };
+    return { payNow: true, amount: adv, advance: true, note: adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} ${delivered ? "once the supplier's invoice is in (Procurement)" : "after delivery and the supplier's invoice"}` : "Advance (within 30% of the PO)" };
   }
   // One reason, the first that blocks.
   const s = supplierDocsStatus(p, docsCtx);

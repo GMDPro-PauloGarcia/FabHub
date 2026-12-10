@@ -10571,7 +10571,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       // edit / delete / retention actions the Bills rows had.
       onEditBill={b=>openBillForm({...b},b.id)} onDeleteBill={canonRole(role)==="Manager"?b=>delPayable(b.id):null}
       onReleaseRetention={openRetentionRelease} canReleaseRetention={b=>(Number(b.retentionHeld)||0)>0&&payApproved(b)&&(!payNeedsVerify(b)||(Number(b.verificationPct)||0)>=100)}
-      enteredByMe={enteredByMe}
+      enteredByMe={enteredByMe} drs={drs} suppliers={suppliers} isManager={canonRole(role)==="Manager"}
       // "Pay" on a supplier line: supplier bills open "Pay several bills" for that supplier;
       // a subcontractor bill opens the single-payment form (retention is per bill).
       onPaySupplier={roleCanInsert("payable_payments")?bills=>{
@@ -10579,7 +10579,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         if(sup.length){
           const mine=sup.filter(b=>(b.vendor||"")===(sup[0].vendor||""));
           const cs=cashPayPrefill(cashPositions,mine.map(b=>b.id),payPays);
-          setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(mine.map(b=>[b.id,String(Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:cs?.date||today,method:"Check",bank:cs?.bank||"",ref:cs?.checkNo||"",cs});
+          // payAmount: what the bill can take today (a part-received PO is capped), else its balance.
+          setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(mine.map(b=>[b.id,String(b.payAmount!=null?b.payAmount:Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:cs?.date||today,method:"Check",bank:cs?.bank||"",ref:cs?.checkNo||"",cs});
         }
         else openPayModal(bills[0]);
       }:null}
