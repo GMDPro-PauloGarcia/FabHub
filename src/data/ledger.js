@@ -406,6 +406,22 @@ export const reconcileLedger=({movements=[],payables=[],payPays=[],billings=[],c
 // Rows that paid money out with no expense document yet are returned in `gaps`
 // (a supplier payment with no bill linked, a rent / utility / gov't payment with
 // no PRV, a payment with no Type), never counted, so nothing is counted twice.
+// Each liquidation line carries its own project / cost center (items[].project_id,
+// Paulo 2026-12-10: "per line item may tagged project and account"); older lines
+// without one fall back to the liquidation's project. Mirrors the line check in
+// liquidations_guard and project_liquidations(). Keep them in sync.
+export const liqLineProject=(q,it)=>(it&&it.project_id)||(q&&q.project_id)||null;
+// A COGS code (5xxx) on GMD OPEX (or another cost center that isn't stock /
+// tools), or an OPEX code (6xxx) on a client project, is usually a wrong
+// project or a wrong code (LQ-2026-0003: Biore monitor / tablet on 5020 under
+// GMD OPEX). A warning for the requester and the checker, never a block.
+export const liqTagMismatch=(code,deal)=>{
+  const c=String(code||"");if(!/^\d{4}$/.test(c)||!deal) return "";
+  const name=String(deal.contact||deal.client||"");
+  if(deal.isCostCenter&&c[0]==="5"&&!/stock|tool|warehouse/i.test(name)) return `Production cost code on ${name||"a cost center"}: is this for a client project?`;
+  if(!deal.isCostCenter&&c[0]==="6") return "OPEX code on a client project: is this GMD's own spending?";
+  return "";
+};
 export const LIQ_EXPENSE_STATUSES=["Checked","Approved","Paid"];
 export const INTEREST_ACCOUNT="6950";
 export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liquidations=[],prs=[],deals=[]}={})=>{
@@ -450,7 +466,7 @@ export const expenseLedger=({payables=[],exps=[],cashPositions={},loans=[],liqui
   }));
   (liquidations||[]).forEach(q=>{
     if(!LIQ_EXPENSE_STATUSES.includes(q.status)) return;
-    (q.items||[]).forEach((it,i)=>push({src:"liq",id:`${q.id}#${i}`,date:it.date||q.created_at,code:it.account_code||it.acct_code||"",projectId:q.project_id||null,
+    (q.items||[]).forEach((it,i)=>push({src:"liq",id:`${q.id}#${i}`,date:it.date||q.created_at,code:it.account_code||it.acct_code||"",projectId:liqLineProject(q,it),
       supplier:String(it.supplier||q.payee||"").trim(),amount:num(it.amount),ref:q.liq_no||"Liquidation",note:String(it.description||q.purpose||"")}));
   });
   rows.forEach(r=>{ const d=r.projectId&&nameOf.get(r.projectId); r.isCostCenter=!!(d&&d.isCostCenter); });

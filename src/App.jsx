@@ -19,7 +19,7 @@ import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin, CASH_PICKUP_LIMIT, CASH_PICKUP_TERMS} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, poPayCapRoom, isCoaAdmin, CASH_PICKUP_LIMIT, CASH_PICKUP_TERMS} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 import ProjectCosts from './views/ProjectCosts';
 
@@ -10065,6 +10065,16 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         :`Subcontractor payables of ${lim} or more need a Work Order, so Operations can confirm the work before it's paid. Create the Work Order first, then log each subcontractor billing against it.`,"error",12000);
       return;
     }
+    // Subcontractor work under the WO limit with no Work Order (PRV-2026-0001,
+    // 2026-12-09): it saves, but can't be approved until the PM / Operations
+    // certifies it on Subcon Billing with the accomplishment report (and the
+    // signed COC for 100%) — payables_subcon_cert_guard. Say so before saving.
+    if(!editPayId&&isSubconPayable(data)&&!String(data.poNumber||"").trim()){
+      const dl=deals.find(d=>d.id===data.projectId);
+      if(!(await uiConfirm({title:"Subcontractor work with no Work Order",tone:"warning",
+        message:`Account ${data.accountCode} is a subcontractor account, so this bill can't be approved or paid until the project PM, Operations or a Manager certifies the work on Projects › Subcon Billing, with the subcontractor's accomplishment report attached (and the signed Certificate of Completion for 100%).${dl&&!dl.isCostCenter?`\n\nIt's charged to a client project (${dl.ceNo||dl.name||"project"}): site work by a subcontractor should go on a Work Order, so it has a contract, retention and the Cost Control signature.`:""}`,
+        confirmLabel:"Save anyway"}))) return;
+    }
     // Duplicate guard (new payables only) — the AP ledger has no unique key, so the
     // same supplier invoice can be entered twice and double-paid. Warn before saving
     // a likely repeat: same vendor + same amount, matched on invoice number when both
@@ -10187,6 +10197,18 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const payIsSubcon=isSubconPayable; // category Subcontractor, or account 5070 / 5100 (or the old 5200 default)
   const payNeedsVerify=p=>p&&!!(p.poId||p.poNumber); // only PO/WO-sourced payables are gated
   const subconCertified=p=>!!(p&&p.verified&&String(p.verifiedBy||"").trim()&&(Number(p.verificationPct)||0)>0);
+  // Received for a bill (2026-12-09): a supplier PO bill once its PO lines are received
+  // (Warehouse board / Site Receiving set Delivered or qty delivered); a subcon bill once
+  // certified. The bill's own `verified` flag is no longer set by any screen, so it
+  // counts only for bills verified before; reading it alone put every PO bill in
+  // "Awaiting receipt" (Bills showed ₱0 owed and 0 overdue next to 190 overdue bills).
+  const billReceived=p=>{
+    if(!payNeedsVerify(p)||p.verified) return true;
+    if(payIsSubcon(p)) return subconCertified(p);
+    const no=String(p.poNumber||p.poId||"").trim();
+    const lines=prs.filter(x=>x.poNumber===no&&x.status!=="Cancelled");
+    return lines.length>0&&lines.every(l=>l.status==="Delivered"||(Number(l.qtyDelivered)||0)>=(Number(l.qty)||0));
+  };
   const verifyPayable=async (id)=>{
     const p=payables.find(x=>x.id===id); if(!p) return;
     // Subcon work is certified by the project PM / Operations on the Subcon
@@ -10245,7 +10267,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   };
   // Approve an advance on a supplier bill (Paulo, 2026-12-09): Paolo, Mar or Paulo,
   // never a bill they entered. The server stamps it (approve_supplier_advance,
-  // migration 20261213010000); the payment gate refuses an advance without it.
+  // migration 20261213015000); the payment gate refuses an advance without it.
   const canApproveAdvance=p=>canApprovePayables&&payApproved(p)&&!enteredByMe(p)&&!p?.advanceApprovedBy;
   const approveSupplierAdvance=async(p,amount)=>{
     if(!isSupabaseReady()){toastEmit("No server connection: approvals are made online only.","error",8000);return false;}
@@ -10303,7 +10325,18 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   const approvePayable=async(id)=>{
     const p=payables.find(x=>x.id===id); if(!p) return;
     const why=payableApproveBlock(p);
-    if(why){toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}`,"error",9000);return;}
+    if(why){
+      // Uncertified subcon bill: send the approver to where it gets certified
+      // instead of a dead-end toast (PRV-2026-0001, 2026-12-09).
+      if(payIsSubcon(p)&&!subconCertified(p)&&canApprovePayables&&!enteredByMe(p)&&!payApproved(p)&&pageOn("subconcert")){
+        const ok=await uiConfirm({title:"Certify the work first",tone:"warning",
+          message:`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}\n\nThe project PM, Operations or a Manager certifies it on Projects › Subcon Billing: enter the % done and what was inspected, attach the subcontractor's accomplishment report, and the signed Certificate of Completion for 100%. Then approve it here.`,
+          confirmLabel:"Open Subcon Billing"});
+        if(ok) setPage("subconcert");
+        return;
+      }
+      toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: ${why}`,"error",9000);return;
+    }
     if(!(await uiConfirm(`Approve ${p.vendor||"this payable"}${p.apNumber?` (${p.apNumber})`:""} for ₱${Number(p.amount||0).toLocaleString("en-PH",{minimumFractionDigits:2})}? This clears it for payment.`))) return;
     if(!(await setPayableDecision(p,"Approved"))) return;
     toastEmit(`✅ Approved — ${p.vendor||"payable"} is now cleared for payment.`,"success");
@@ -10379,15 +10412,21 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
       const docsBlock=e.kind==="Retention release"?null:supplierPayBlock(p,common.date,advCtx,r2(e.amount));
       if(docsBlock){toastEmit("🚫 No payment: "+docsBlock,"error",10000);return false;}
       if(!payApproved(p)){toastEmit(`${p.vendor||"This payable"}${p.apNumber?` (${p.apNumber})`:""} isn't approved yet — Paolo Gomez, Mar or Paulo must approve it before payment.`,"error",7000);return false;}
-      // 3-way match (GMD Monitoring Flow): a materials PO bill is paid only once
-      // the PO is fully delivered. A Manager can still pay it, and so can anyone
-      // paying it from an approved payment run (the Manager saw the warning when
-      // approving). App-side check: delivery lives on the PO lines.
-      if(e.kind!=="Retention release"&&!payIsSubcon(p)&&canonRole(role)!=="Manager"&&!common.runCleared&&!isAdvance){
-        const lines=(prs||[]).filter(x=>x.poNumber&&x.poNumber===(p.poId||p.poNumber)&&x.status!=="Cancelled");
-        const qty=lines.reduce((s2,i)=>s2+(Number(i.qty)||0),0),got=lines.reduce((s2,i)=>s2+(Number(i.qtyDelivered)||0),0);
-        const full=lines.every(i=>i.status==="Delivered")||(qty>0&&got>=qty);
-        if(lines.length&&!full){toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: PO ${p.poId||p.poNumber} isn't fully delivered. Pay it through an approved payment run, or ask a Manager.`,"error",9000);return false;}
+      // Pay up to what has been received (2026-12-10): on a PO not fully received,
+      // everything paid on its supplier bills stays within the received value plus
+      // 30% of the rest (poPayCapRoom). Managers are exempt (logged by the server).
+      // Mirrors the RECEIPT_BLOCK in payable_payments_docs_gate (migration
+      // 20261213010000). An advance the docs rule allows is held to 30% instead.
+      const advExempt=isAdvance&&supplierDocsStatus(p,advCtx).applies;
+      if(e.kind!=="Retention release"&&!payIsSubcon(p)&&canonRole(role)!=="Manager"&&!advExempt){
+        const poNo=String(p.poId||p.poNumber||"").trim();
+        const c=poPayCapRoom(poNo,advCtx);
+        if(c.ratio<1){
+          const poBills=new Set(payables.filter(b=>String(b.poNumber||b.poId||"").trim()===poNo&&!payIsSubcon(b)).map(b=>b.id));
+          const inBatch=list.filter(o=>o!==e&&poBills.has(o.payableId)&&o.kind!=="Retention release").reduce((s2,o)=>s2+r2(o.amount),0);
+          const room=Math.max(0,c.room-inBatch);
+          if(r2(e.amount)>room+1){toastEmit(`${p.vendor||"This bill"}${p.apNumber?` (${p.apNumber})`:""}: PO ${poNo} is ${Math.round(c.ratio*100)}% received. Up to ₱${room.toLocaleString("en-PH",{minimumFractionDigits:2})} can be paid on it now; the rest after Warehouse / Site Receiving records the delivery, or by a Manager.`,"error",10000);return false;}
+        }
       }
     }
     if(!common.date){toastEmit("Enter the payment date.","error");return false;}
@@ -10547,23 +10586,28 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   // "+ PO" / "+ WO" on Purchasing open the existing forms with the supplier filled in.
   // Procurement and Managers only: Finance pays, so it doesn't raise orders from here.
   const canRaiseOrders=canRaiseOrder(role);
-  const purchasingPage=()=>(
+  const purchasingPage=()=>(<>
     <PurchasingHub prs={prs} swos={swos} payables={payables} payPays={payPays} deals={deals} exps={exps} role={role} today={today}
       canApproveBills={canApprovePayables}
       onApproveBills={canApprovePayables?approvePayables:null} approveBlock={b=>payableApproveBlock(b)}
       onNewPO={canRaiseOrders?sup=>{setPoDraft({supplier:sup||"",lines:[]});setPage("procurement");}:null}
       onNewWO={canRaiseOrders?sub=>{setWoDraft({subcontractor:sub||""});setPage("subconwo");}:null}
       onGo={id=>{if(id==="bills"){setPage("finance");setFinTab(billsTab);}else setPage(id);}}
-      onPayBill={roleCanInsert("payable_payments")?b=>{setPage("finance");setFinTab(billsTab);openPayModal(b);}:null}
+      onPayBill={roleCanInsert("payable_payments")?b=>openPayModal(b):null}
+      // Bill tools (2026-12-09, Paulo: PO / WO bills are worked from Purchasing): the same
+      // edit / delete / retention actions the Bills rows had.
+      onEditBill={b=>openBillForm({...b},b.id)} onDeleteBill={canonRole(role)==="Manager"?b=>delPayable(b.id):null}
+      onReleaseRetention={openRetentionRelease} canReleaseRetention={b=>(Number(b.retentionHeld)||0)>0&&payApproved(b)&&(!payNeedsVerify(b)||(Number(b.verificationPct)||0)>=100)}
+      enteredByMe={enteredByMe} drs={drs} suppliers={suppliers} isManager={canonRole(role)==="Manager"}
       // "Pay" on a supplier line: supplier bills open "Pay several bills" for that supplier;
       // a subcontractor bill opens the single-payment form (retention is per bill).
       onPaySupplier={roleCanInsert("payable_payments")?bills=>{
         const sup=bills.filter(b=>!payIsSubcon(b));
-        setPage("finance");setFinTab(billsTab);
         if(sup.length){
           const mine=sup.filter(b=>(b.vendor||"")===(sup[0].vendor||""));
           const cs=cashPayPrefill(cashPositions,mine.map(b=>b.id),payPays);
-          setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(mine.map(b=>[b.id,String(Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:cs?.date||today,method:"Check",bank:cs?.bank||"",ref:cs?.checkNo||"",cs});
+          // payAmount: what the bill can take today (a part-received PO is capped), else its balance.
+          setMultiPay({vendor:sup[0].vendor||"",sel:Object.fromEntries(mine.map(b=>[b.id,String(b.payAmount!=null?b.payAmount:Math.round(((Number(b.amount)||0)-(Number(b.paidAmount)||0))*100)/100)])),date:cs?.date||today,method:"Check",bank:cs?.bank||"",ref:cs?.checkNo||"",cs});
         }
         else openPayModal(bills[0]);
       }:null}
@@ -10578,7 +10622,225 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           retentionPct:r.isWO?(Number(wo.retentionPct)||0):0,
           notes:r.isWO?`Progress billing on Work Order ${r.no}`:`Supplier invoice for PO ${r.no}`});
       }:null}/>
-  );
+    {billPayModals()}
+  </>);
+  // Bill payment forms (Record payment / retention release, payment history, pay several
+  // bills). Rendered on the Bills page and on Purchasing, so paying a PO / WO bill from
+  // Purchasing opens the form there instead of jumping to Bills (2026-12-09).
+  const billPayModals=()=>{const fmtM=v=>"₱"+Number(v).toLocaleString("en-PH",{maximumFractionDigits:0});return <>
+              {/* Record-Payment modal: full / partial payment, subcontractor progress
+                  claim with retention, or retention release. Every save is a row in
+                  payable_payments (see recordPayments). */}
+              {(()=>{
+                const p=payables.find(x=>x.id===payPayId);
+                if(!p) return null;
+                const contract=Number(p.amount)||0;
+                const paid=Number(p.paidAmount)||0;
+                const balance=Math.max(0,Math.round((contract-paid)*100)/100);
+                const held=Number(p.retentionHeld)||0;
+                const sub=payIsSubcon(p);
+                const release=payPayKind==="Retention release";
+                const {pct:retPct,source:retSrc}=payableRetentionPct(p,swos);
+                const claimed=payableClaimed(p);
+                const leftToClaim=Math.max(0,Math.round((contract-claimed)*100)/100);
+                const entered=Math.round((Number(payPayAmt)||0)*100)/100;
+                // Subcontractor progress claim: the entered figure is the GROSS claim;
+                // retention is held back from it and the rest is paid now.
+                const retention=(sub&&!release&&!payPayDP)?Math.round(entered*retPct/100*100)/100:0;
+                const cash=release?held:Math.round((entered-retention)*100)/100;
+                const verifiedCap=(Number(p.verificationPct)||0)/100*contract;
+                const overVerified=sub&&!release&&payNeedsVerify(p)&&claimed+entered>verifiedCap+0.005;
+                const releaseBlocked=release&&payNeedsVerify(p)&&(Number(p.verificationPct)||0)<100;
+                const overLimit=release?false:(sub?entered>leftToClaim+0.005:entered>balance+0.005);
+                const noRef=payPayMethod==="Check"&&!String(payPayRef).trim();
+                const invalid=!(cash>0)||overLimit||!payPayBank||!payPayDate||noRef||releaseBlocked||(release&&!(held>0));
+                const pctPaidSoFar=contract>0?Math.round(paid/contract*100):0;
+                const history=paysOf(p.id).slice().sort((a,b)=>String(b.payDate).localeCompare(String(a.payDate)));
+                const close=()=>{setPayPayId(null);setPayPayAmt("");setPayPayMode("amount");setPayPayPct("");setPayPayBank("");setPayPayMethod("Online Transfer");setPayPayRef("");setPayPayDate("");setPayPayDP(false);setPayPayKind("Payment");setPayPayCs(null);};
+                const base=sub?contract:contract; // % is always of the full contract
+                const setFromPct=(v)=>{setPayPayPct(v);const q=Number(v)||0;setPayPayAmt(q>0?String(Math.round(base*q/100*100)/100):"");};
+                const chip={border:"1px solid #bfdbfe",background:"#eff6ff",color:"#1d4ed8",borderRadius:6,padding:"4px 10px",fontSize:".72rem",cursor:"pointer",fontWeight:700,fontFamily:"inherit"};
+                return(
+                  <Modal open={!!payPayId} onClose={close} title={release?"Release Retention":"Record Payment"}>
+                    <div style={{background:"#f8fafc",borderRadius:10,padding:"12px 14px",marginBottom:14,fontSize:".82rem"}}>
+                      <div style={{fontWeight:700,color:"#0f172a"}}>{p.vendor||"Payable"}</div>
+                      <div style={{color:"#64748b",marginTop:3}}>{p.apNumber||""}{p.poNumber?` · ${p.poNumber}`:""}{p.docType==="PRV"?" · Payment request":""}</div>
+                      <div style={{marginTop:6,display:"flex",gap:16,flexWrap:"wrap"}}>
+                        <span style={{color:"#64748b"}}>Contract <strong style={{color:"#0f172a"}}>{fmtM(contract)}</strong></span>
+                        <span style={{color:"#64748b"}}>Paid <strong style={{color:"#059669"}}>{fmtM(paid)} ({pctPaidSoFar}%)</strong></span>
+                        {held>0&&<span style={{color:"#64748b"}}>Retention held <strong style={{color:"#b45309"}}>{fmtM(held)}</strong></span>}
+                        <span style={{color:"#64748b"}}>Balance <strong style={{color:"#b91c1c"}}>{fmtM(balance)}</strong></span>
+                      </div>
+                      {sub&&payNeedsVerify(p)&&<div style={{marginTop:6,color:"#64748b"}}>Operations verified <strong style={{color:"#0f172a"}}>{Number(p.verificationPct)||0}%</strong> complete</div>}
+                    </div>
+                    {release?(
+                      <div style={{marginBottom:12,fontSize:".82rem",color:"#334155"}}>
+                        Pays out the full retention held: <strong>{fmtM(held)}</strong>.
+                        {releaseBlocked&&<div style={{marginTop:6,color:"#b91c1c",fontWeight:600}}>Operations must verify this work 100% complete before retention is released.</div>}
+                      </div>
+                    ):(
+                      <>
+                        <div style={{display:"flex",gap:6,marginBottom:12}}>
+                          {[["amount","₱ Amount"],["pct","% of contract"]].map(([m,l])=>(
+                            <button key={m} onClick={()=>{setPayPayMode(m);setPayPayPct("");if(m==="amount")setPayPayAmt(String(sub?leftToClaim:balance));else setPayPayAmt("");}} style={{flex:1,background:payPayMode===m?"#1e293b":"#fff",color:payPayMode===m?"#fff":"#475569",border:`1.5px solid ${payPayMode===m?"#1e293b":"#e2e8f0"}`,borderRadius:8,padding:"7px 10px",fontFamily:"inherit",fontSize:".78rem",fontWeight:700,cursor:"pointer"}}>{l}</button>
+                          ))}
+                        </div>
+                        {payPayMode==="amount"?(
+                          <>
+                            <Fld label={sub?"Progress claim, gross (₱)":"Payment amount (₱)"} required>
+                              <Inp type="number" value={payPayAmt} onChange={e=>setPayPayAmt(e.target.value)} placeholder="0"/>
+                            </Fld>
+                            <div style={{display:"flex",gap:6,marginBottom:6}}>
+                              <button onClick={()=>setPayPayAmt(String(sub?leftToClaim:balance))} style={chip}>{sub?"Rest of contract":"Full balance"}</button>
+                              <button onClick={()=>setPayPayAmt(String(Math.round((sub?leftToClaim:balance)/2*100)/100))} style={{...chip,background:"#f1f5f9",border:"1px solid #e2e8f0",color:"#475569"}}>Half</button>
+                            </div>
+                          </>
+                        ):(
+                          <>
+                            <Fld label="Progress payment (% of contract)" required>
+                              <Inp type="number" value={payPayPct} onChange={e=>setFromPct(e.target.value)} placeholder="e.g. 30"/>
+                              {entered>0&&<div style={{fontSize:".78rem",color:"#0f172a",marginTop:4,fontWeight:600}}>= {fmtM(entered)} <span style={{color:"#94a3b8",fontWeight:400}}>of {fmtM(contract)} contract</span></div>}
+                            </Fld>
+                            <div style={{display:"flex",gap:6,marginBottom:6,flexWrap:"wrap"}}>
+                              {[10,25,30,50].map(q=><button key={q} onClick={()=>setFromPct(String(q))} style={chip}>{q}%</button>)}
+                            </div>
+                          </>
+                        )}
+                        {sub&&retPct===0&&<div style={{fontSize:".74rem",color:"#64748b",margin:"6px 0"}}>No retention on this bill ({retSrc}).</div>}
+                        {sub&&retPct>0&&(
+                          <div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"10px 12px",margin:"8px 0",fontSize:".8rem",color:"#78350f"}}>
+                            <label style={{display:"flex",gap:8,alignItems:"center",cursor:"pointer",fontWeight:600}}>
+                              <input type="checkbox" checked={payPayDP} onChange={e=>setPayPayDP(e.target.checked)}/> This is the downpayment (no retention)
+                            </label>
+                            <div style={{marginTop:6,display:"flex",gap:14,flexWrap:"wrap"}}>
+                              <span>Retention {payPayDP?"0":retPct}% <span style={{color:"#a16207"}}>({payPayDP?"downpayment":retSrc})</span>: <strong>{fmtM(retention)}</strong></span>
+                              <span>Pay now: <strong>{fmtM(cash)}</strong></span>
+                            </div>
+                          </div>
+                        )}
+                        {overLimit&&<div style={{fontSize:".72rem",color:"#ef4444",marginTop:3,fontWeight:600}}>⚠ {fmtM(entered)} is more than {sub?`the ${fmtM(leftToClaim)} left to claim on this contract`:`the outstanding balance of ${fmtM(balance)}`}.</div>}
+                        {overVerified&&<div style={{fontSize:".72rem",color:"#b45309",marginTop:3,fontWeight:600}}>⚠ This brings claims to {contract>0?Math.round((claimed+entered)/contract*100):0}% of the contract, above the {Number(p.verificationPct)||0}% Operations has verified. Confirm the work is done before paying.</div>}
+                      </>
+                    )}
+                    <div style={{borderTop:`1px solid ${ERP.line}`,marginTop:12,paddingTop:12}}>
+                      <div style={{fontSize:".7rem",fontWeight:800,color:ERP.navy,textTransform:"uppercase",letterSpacing:".5px",marginBottom:8}}>Payment Details</div>
+                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                        <Fld label="Payment date" required hint={payPayCs?(payPayDate===payPayCs.date?`From the cash sheet ${payPayCs.date}.`:`The cash sheet has it on ${payPayCs.date}.`):undefined}><Inp type="date" value={payPayDate} onChange={e=>setPayPayDate(e.target.value)}/></Fld>
+                        <Fld label="Paid from (Bank / Account)" required>
+                          <Sel value={payPayBank} onChange={e=>setPayPayBank(e.target.value)}>
+                            <option value="">— Select —</option>
+                            {(BANKS||[]).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+                          </Sel>
+                        </Fld>
+                        <Fld label="Payment Method">
+                          <Sel value={payPayMethod} onChange={e=>setPayPayMethod(e.target.value)}>
+                            {["Online Transfer","Cash","Check"].map(m=><option key={m}>{m}</option>)}
+                          </Sel>
+                        </Fld>
+                        <Fld label={payPayMethod==="Check"?"Check no.":"Reference No."} required={payPayMethod==="Check"}><Inp value={payPayRef} onChange={e=>setPayPayRef(e.target.value)} placeholder={payPayMethod==="Check"?"e.g. 087856":"Transfer / OR no."}/></Fld>
+                      </div>
+                      {(!payPayBank||!payPayDate||noRef)&&<div style={{fontSize:".72rem",color:"#b45309",fontWeight:600}}>{!payPayDate?"Enter the payment date. ":""}{!payPayBank?"Select the bank/account. ":""}{noRef?"Enter the check number.":""}</div>}
+                    </div>
+                    <div style={{display:"flex",gap:10,marginTop:14}}>
+                      <Btn full variant="green" disabled={invalid} onClick={async()=>{if(invalid)return;
+                        const ok=await recordPayments([{payableId:p.id,amount:cash,retentionAmount:retention,kind:release?"Retention release":"Payment",withRetention:true}],{date:payPayDate,method:payPayMethod,bank:payPayBank,ref:payPayRef,note:sub&&!release&&payPayDP?"Downpayment (no retention)":""});
+                        if(ok) close();}}>{release?"Release Retention":"Record Payment"}</Btn>
+                      <Btn variant="ghost" onClick={close}>Cancel</Btn>
+                    </div>
+                    {history.length>0&&(
+                      <div style={{borderTop:`1px solid ${ERP.line}`,marginTop:14,paddingTop:10}}>
+                        <div style={{fontSize:".7rem",fontWeight:800,color:ERP.navy,textTransform:"uppercase",letterSpacing:".5px",marginBottom:6}}>Payment history</div>
+                        <PayHistoryList rows={history} onCancel={cancelPayablePayment} canCancel={roleCanInsert("payable_payments")}/>
+                      </div>
+                    )}
+                  </Modal>
+                );
+              })()}
+              {/* Payment history for one bill (read + cancel) */}
+              {(()=>{
+                const p=payables.find(x=>x.id===payHistId);
+                if(!p) return null;
+                const rows=paysOf(p.id).slice().sort((a,b)=>String(b.payDate).localeCompare(String(a.payDate)));
+                return(
+                  <Modal open={!!payHistId} onClose={()=>setPayHistId(null)} title="Payment history">
+                    <div style={{fontSize:".82rem",marginBottom:10}}>
+                      <div style={{fontWeight:700,color:"#0f172a"}}>{p.vendor||"Payable"}</div>
+                      <div style={{color:"#64748b",marginTop:3}}>{p.apNumber||""}{p.poNumber?` · ${p.poNumber}`:""} · Contract {fmtM(Number(p.amount)||0)} · Paid {fmtM(Number(p.paidAmount)||0)}{(Number(p.retentionHeld)||0)>0?` · Retention held ${fmtM(Number(p.retentionHeld))}`:""}</div>
+                    </div>
+                    {rows.length?<PayHistoryList rows={rows} onCancel={cancelPayablePayment} canCancel={roleCanInsert("payable_payments")}/>:<div style={{fontSize:".82rem",color:"#64748b"}}>No payments recorded yet.</div>}
+                    {(Number(p.retentionHeld)||0)>0&&payApproved(p)&&(!payNeedsVerify(p)||(Number(p.verificationPct)||0)>=100)&&<div style={{marginTop:12}}><Btn variant="ghost" onClick={()=>{setPayHistId(null);openRetentionRelease(p);}}>Release retention ({fmtM(Number(p.retentionHeld))})</Btn></div>}
+                  </Modal>
+                );
+              })()}
+              {/* One check / transfer paying several bills of the same vendor */}
+              {multiPay&&(()=>{
+                const norm=s=>String(s||"").trim().toLowerCase();
+                const vendors=[...new Set(payables.filter(p=>p.status!=="Paid"&&payApproved(p)&&!payIsSubcon(p)).map(p=>p.vendor||"").filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+                const open=payables.filter(p=>norm(p.vendor)===norm(multiPay.vendor)&&p.vendor&&(Number(p.amount)||0)-(Number(p.paidAmount)||0)>0.005);
+                const bal=p=>Math.round(((Number(p.amount)||0)-(Number(p.paidAmount)||0))*100)/100;
+                const payableNow=p=>payApproved(p)&&billReceived(p)&&!payIsSubcon(p);
+                const sel=multiPay.sel||{};
+                const picked=open.filter(p=>sel[p.id]!=null&&payableNow(p));
+                const total=picked.reduce((s,p)=>s+(Number(sel[p.id])||0),0);
+                const bad=picked.some(p=>!(Number(sel[p.id])>0)||Number(sel[p.id])>bal(p)+0.005);
+                const noRef=multiPay.method==="Check"&&!String(multiPay.ref||"").trim();
+                const invalid=!picked.length||bad||!multiPay.bank||!multiPay.date||noRef;
+                const set=patch=>setMultiPay(m=>({...m,...patch}));
+                return(
+                  <Modal open onClose={()=>setMultiPay(null)} title="Pay several bills at once">
+                    <div style={{fontSize:".8rem",color:"#475569",marginBottom:10}}>One check or transfer that covers several bills of the same supplier. Each bill gets its own line in its payment history, linked to this one payment. Subcontractor bills are paid one at a time because of retention.</div>
+                    <Fld label="Supplier" required>
+                      <Sel value={multiPay.vendor||""} onChange={e=>set({vendor:e.target.value,sel:{},cs:null})}>
+                        <option value="">— Select supplier —</option>
+                        {vendors.map(v=><option key={v} value={v}>{v}</option>)}
+                      </Sel>
+                    </Fld>
+                    {multiPay.vendor&&(
+                      <div style={{border:`1px solid ${ERP.line}`,borderRadius:8,overflowX:"auto",margin:"6px 0 10px"}}>
+                        <table style={{width:"100%",borderCollapse:"collapse",fontSize:".78rem"}}>
+                          <thead><tr style={{background:"#f8fafc",color:"#64748b",textAlign:"left"}}><th style={{padding:"6px 8px"}}></th><th style={{padding:"6px 8px"}}>Bill</th><th style={{padding:"6px 8px",textAlign:"right"}}>Balance</th><th style={{padding:"6px 8px",textAlign:"right"}}>Pay</th></tr></thead>
+                          <tbody>
+                            {open.map(p=>{const ok=payableNow(p);const on=sel[p.id]!=null;return(
+                              <tr key={p.id} style={{borderTop:`1px solid ${ERP.line}`,opacity:ok?1:.55}}>
+                                <td style={{padding:"6px 8px"}}><input type="checkbox" disabled={!ok} checked={on} aria-label={`Include ${p.apNumber||p.invoiceNumber||"bill"}`} onChange={e=>{const n={...sel};if(e.target.checked)n[p.id]=String(bal(p));else delete n[p.id];set({sel:n});}}/></td>
+                                <td style={{padding:"6px 8px"}}><div style={{fontWeight:600,color:"#0f172a"}}>{p.invoiceNumber||p.invoiceRef||p.poNumber||"—"}</div><div style={{color:"#94a3b8"}}>{p.apNumber||""}{!ok?(payIsSubcon(p)?" · subcontractor: pay singly":!payApproved(p)?" · not approved":" · not verified"):""}</div></td>
+                                <td style={{padding:"6px 8px",textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{fmtM(bal(p))}</td>
+                                <td style={{padding:"6px 8px",textAlign:"right"}}>{on?<input type="number" value={sel[p.id]} aria-label="Amount to pay" onChange={e=>set({sel:{...sel,[p.id]:e.target.value}})} style={{width:110,textAlign:"right",border:`1px solid ${Number(sel[p.id])>bal(p)+0.005?"#ef4444":"#e2e8f0"}`,borderRadius:6,padding:"4px 6px",fontFamily:"inherit"}}/>:"—"}</td>
+                              </tr>);})}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                      <Fld label="Payment date" required hint={multiPay.cs?(multiPay.date===multiPay.cs.date?`From the cash sheet ${multiPay.cs.date}.`:`The cash sheet has it on ${multiPay.cs.date}.`):undefined}><Inp type="date" value={multiPay.date||""} onChange={e=>set({date:e.target.value})}/></Fld>
+                      <Fld label="Paid from (Bank / Account)" required>
+                        <Sel value={multiPay.bank||""} onChange={e=>set({bank:e.target.value})}>
+                          <option value="">— Select —</option>
+                          {(BANKS||[]).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+                        </Sel>
+                      </Fld>
+                      <Fld label="Payment Method">
+                        <Sel value={multiPay.method||"Check"} onChange={e=>set({method:e.target.value})}>
+                          {["Check","Online Transfer","Cash"].map(m=><option key={m}>{m}</option>)}
+                        </Sel>
+                      </Fld>
+                      <Fld label={(multiPay.method||"Check")==="Check"?"Check no.":"Reference No."} required={(multiPay.method||"Check")==="Check"}><Inp value={multiPay.ref||""} onChange={e=>set({ref:e.target.value})} placeholder="e.g. 087856"/></Fld>
+                    </div>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",margin:"8px 0",fontSize:".85rem"}}>
+                      <span style={{color:"#64748b"}}>{picked.length} bill{picked.length===1?"":"s"} selected</span>
+                      <strong style={{color:"#0f172a"}}>Total {fmtM(total)}</strong>
+                    </div>
+                    {bad&&<div style={{fontSize:".72rem",color:"#ef4444",fontWeight:600}}>Each amount must be more than 0 and no more than that bill's balance.</div>}
+                    <div style={{display:"flex",gap:10,marginTop:10}}>
+                      <Btn full variant="green" disabled={invalid} onClick={async()=>{if(invalid)return;
+                        const ok=await recordPayments(picked.map(p=>({payableId:p.id,amount:Number(sel[p.id])})),{date:multiPay.date,method:multiPay.method||"Check",bank:multiPay.bank,ref:multiPay.ref});
+                        if(ok) setMultiPay(null);}}>Record payment for {picked.length||"—"} bill{picked.length===1?"":"s"}</Btn>
+                      <Btn variant="ghost" onClick={()=>setMultiPay(null)}>Cancel</Btn>
+                    </div>
+                  </Modal>
+                );
+              })()}
+  </>;};
   const openRetentionRelease=(p)=>{
     if(!p) return;
     setPayPayId(p.id);setPayPayKind("Retention release");setPayPayMode("amount");setPayPayPct("");
@@ -16660,14 +16922,19 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           // A PO/WO payable is a real liability only once the goods/works are
           // RECEIVED & verified — before that it's a commitment (Awaiting Receipt),
           // not an outstanding balance owed. Manual Other Payables owe immediately.
-          const receivedOpen=openPay.filter(p=>!payNeedsVerify(p)||p.verified);
-          const awaitingOpen=openPay.filter(p=>payNeedsVerify(p)&&!p.verified);
-          const outstandingReceived=receivedOpen.reduce((s,p)=>s+bal(p),0);
-          const awaitingReceipt=awaitingOpen.reduce((s,p)=>s+bal(p),0);
-          const totalOutstanding=outstandingReceived;
-          const grandTotal=outstandingReceived; // owed now — excludes not-yet-received items
-          const overdueCount=receivedOpen.filter(p=>p.dueDate&&p.dueDate<today).length;
-          const paidThisMonth=paid.filter(p=>p.paidDate?.startsWith(today.slice(0,7))).reduce((s,p)=>s+Number(p.amount||0),0);
+          // Summary cards (2026-12-09, Paulo: "owed" = every open bill, received or
+          // not). Received comes from the PO / WO (billReceived), not the bill's old
+          // `verified` flag, which nobody sets any more. Paid this month = payments
+          // recorded this month (payable_payments), not bills that reached Paid.
+          const owedOpen=payables.filter(payIsOpen);
+          const owedTotal=owedOpen.reduce((s,p)=>s+bal(p),0);
+          const owedOrders=owedOpen.filter(payNeedsVerify).reduce((s,p)=>s+bal(p),0);
+          const notRecvOpen=owedOpen.filter(p=>!billReceived(p));
+          const notRecvAmt=notRecvOpen.reduce((s,p)=>s+bal(p),0);
+          const overdueOpen=owedOpen.filter(p=>p.dueDate&&p.dueDate<today);
+          const overdueAmt=overdueOpen.reduce((s,p)=>s+bal(p),0);
+          const monthPays=payPays.filter(x=>x.status!=="Cancelled"&&String(x.payDate||"").startsWith(today.slice(0,7)));
+          const paidThisMonth=monthPays.reduce((s,x)=>s+(Number(x.amount)||0),0);
           // AP-log filter (All / Unpaid / Partial / Paid) — mirrors Aerwin's chips.
           const apRows=[...payables].sort((a,b)=>String(a.apNumber||"~").localeCompare(String(b.apNumber||"~"))||String(a.dueDate||"9999").localeCompare(String(b.dueDate||"9999")));
           const apFilter=["Open","Partial","Paid","All"].includes(payFilter)?payFilter:"Open";
@@ -16700,10 +16967,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               </div>
               {/* Summary */}
               <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(auto-fit,minmax(190px,1fr))",gap:12,marginBottom:20}}>
-                <ErpStat tone="warn" label="Outstanding Payables" value={fmtM(outstandingReceived)} foot={receivedOpen.length+" received · owed now"}/>
-                <ErpStat tone="purple" label="Awaiting Receipt" value={fmtM(awaitingReceipt)} foot={awaitingOpen.length+" not yet received/verified"}/>
-                <ErpStat tone={overdueCount>0?"danger":"ok"} label="Overdue" value={overdueCount+" items"} foot="received & past due"/>
-                <ErpStat tone="ok" label="Paid This Month" value={fmtM(paidThisMonth)} foot="settled this month"/>
+                <ErpStat tone="warn" label="Owed (open bills)" value={fmtM(owedTotal)} foot={`${owedOpen.length} bills · POs / WOs ${fmtM(owedOrders)} · other ${fmtM(owedTotal-owedOrders)}`}/>
+                <ErpStat tone="purple" label="Billed, not received yet" value={fmtM(notRecvAmt)} foot={`${notRecvOpen.length} bills on a PO not received / WO not certified`}/>
+                <ErpStat tone={overdueOpen.length>0?"danger":"ok"} label="Overdue" value={fmtM(overdueAmt)} foot={`${overdueOpen.length} bills past their due date`}/>
+                <ErpStat tone="ok" label="Paid This Month" value={fmtM(paidThisMonth)} foot={`${monthPays.length} payment${monthPays.length===1?"":"s"} recorded`}/>
               </div>
               {/* AP home, per supplier (Finance, 2026-11-04): one line per supplier with
                   what is owed, its bills underneath, issued POs / WOs with no bill
@@ -16715,220 +16982,14 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                 onApprove={approvePayable} onPay={(id,amt,o)=>recordPayablePayment(id,amt,o)} onPayMany={recordPayments} onCancelPay={cancelPayablePayment}
                 onEdit={p=>openBillForm({...p},p.id)} onDelete={canonRole(role)==="Manager"?p=>delPayable(p.id):null}
                 onReleaseRetention={openRetentionRelease} canReleaseRetention={p=>(Number(p.retentionHeld)||0)>0&&payApproved(p)&&(!payNeedsVerify(p)||(Number(p.verificationPct)||0)>=100)}
-                onPayFull={openPayModal}/>
+                onPayFull={openPayModal}
+                // PO and WO bills are worked in Orders › Purchasing (Paulo, 2026-12-09);
+                // Bills keeps PRVs, no-PO bills and any bill Purchasing doesn't show
+                // (e.g. on a cancelled PO), so no open bill drops off both screens.
+                hideIds={new Set(buildOrders({prs,swos,payables}).filter(o=>o.status!=="Cancelled").flatMap(o=>(o.bills||[]).map(b=>b.id)))}
+                onOpenPurchasing={()=>setPage("purchasing")}/>
               </>}
-              {/* Record-Payment modal: full / partial payment, subcontractor progress
-                  claim with retention, or retention release. Every save is a row in
-                  payable_payments (see recordPayments). */}
-              {(()=>{
-                const p=payables.find(x=>x.id===payPayId);
-                if(!p) return null;
-                const contract=Number(p.amount)||0;
-                const paid=Number(p.paidAmount)||0;
-                const balance=Math.max(0,Math.round((contract-paid)*100)/100);
-                const held=Number(p.retentionHeld)||0;
-                const sub=payIsSubcon(p);
-                const release=payPayKind==="Retention release";
-                const {pct:retPct,source:retSrc}=payableRetentionPct(p,swos);
-                const claimed=payableClaimed(p);
-                const leftToClaim=Math.max(0,Math.round((contract-claimed)*100)/100);
-                const entered=Math.round((Number(payPayAmt)||0)*100)/100;
-                // Subcontractor progress claim: the entered figure is the GROSS claim;
-                // retention is held back from it and the rest is paid now.
-                const retention=(sub&&!release&&!payPayDP)?Math.round(entered*retPct/100*100)/100:0;
-                const cash=release?held:Math.round((entered-retention)*100)/100;
-                const verifiedCap=(Number(p.verificationPct)||0)/100*contract;
-                const overVerified=sub&&!release&&payNeedsVerify(p)&&claimed+entered>verifiedCap+0.005;
-                const releaseBlocked=release&&payNeedsVerify(p)&&(Number(p.verificationPct)||0)<100;
-                const overLimit=release?false:(sub?entered>leftToClaim+0.005:entered>balance+0.005);
-                const noRef=payPayMethod==="Check"&&!String(payPayRef).trim();
-                const invalid=!(cash>0)||overLimit||!payPayBank||!payPayDate||noRef||releaseBlocked||(release&&!(held>0));
-                const pctPaidSoFar=contract>0?Math.round(paid/contract*100):0;
-                const history=paysOf(p.id).slice().sort((a,b)=>String(b.payDate).localeCompare(String(a.payDate)));
-                const close=()=>{setPayPayId(null);setPayPayAmt("");setPayPayMode("amount");setPayPayPct("");setPayPayBank("");setPayPayMethod("Online Transfer");setPayPayRef("");setPayPayDate("");setPayPayDP(false);setPayPayKind("Payment");setPayPayCs(null);};
-                const base=sub?contract:contract; // % is always of the full contract
-                const setFromPct=(v)=>{setPayPayPct(v);const q=Number(v)||0;setPayPayAmt(q>0?String(Math.round(base*q/100*100)/100):"");};
-                const chip={border:"1px solid #bfdbfe",background:"#eff6ff",color:"#1d4ed8",borderRadius:6,padding:"4px 10px",fontSize:".72rem",cursor:"pointer",fontWeight:700,fontFamily:"inherit"};
-                return(
-                  <Modal open={!!payPayId} onClose={close} title={release?"Release Retention":"Record Payment"}>
-                    <div style={{background:"#f8fafc",borderRadius:10,padding:"12px 14px",marginBottom:14,fontSize:".82rem"}}>
-                      <div style={{fontWeight:700,color:"#0f172a"}}>{p.vendor||"Payable"}</div>
-                      <div style={{color:"#64748b",marginTop:3}}>{p.apNumber||""}{p.poNumber?` · ${p.poNumber}`:""}{p.docType==="PRV"?" · Payment request":""}</div>
-                      <div style={{marginTop:6,display:"flex",gap:16,flexWrap:"wrap"}}>
-                        <span style={{color:"#64748b"}}>Contract <strong style={{color:"#0f172a"}}>{fmtM(contract)}</strong></span>
-                        <span style={{color:"#64748b"}}>Paid <strong style={{color:"#059669"}}>{fmtM(paid)} ({pctPaidSoFar}%)</strong></span>
-                        {held>0&&<span style={{color:"#64748b"}}>Retention held <strong style={{color:"#b45309"}}>{fmtM(held)}</strong></span>}
-                        <span style={{color:"#64748b"}}>Balance <strong style={{color:"#b91c1c"}}>{fmtM(balance)}</strong></span>
-                      </div>
-                      {sub&&payNeedsVerify(p)&&<div style={{marginTop:6,color:"#64748b"}}>Operations verified <strong style={{color:"#0f172a"}}>{Number(p.verificationPct)||0}%</strong> complete</div>}
-                    </div>
-                    {release?(
-                      <div style={{marginBottom:12,fontSize:".82rem",color:"#334155"}}>
-                        Pays out the full retention held: <strong>{fmtM(held)}</strong>.
-                        {releaseBlocked&&<div style={{marginTop:6,color:"#b91c1c",fontWeight:600}}>Operations must verify this work 100% complete before retention is released.</div>}
-                      </div>
-                    ):(
-                      <>
-                        <div style={{display:"flex",gap:6,marginBottom:12}}>
-                          {[["amount","₱ Amount"],["pct","% of contract"]].map(([m,l])=>(
-                            <button key={m} onClick={()=>{setPayPayMode(m);setPayPayPct("");if(m==="amount")setPayPayAmt(String(sub?leftToClaim:balance));else setPayPayAmt("");}} style={{flex:1,background:payPayMode===m?"#1e293b":"#fff",color:payPayMode===m?"#fff":"#475569",border:`1.5px solid ${payPayMode===m?"#1e293b":"#e2e8f0"}`,borderRadius:8,padding:"7px 10px",fontFamily:"inherit",fontSize:".78rem",fontWeight:700,cursor:"pointer"}}>{l}</button>
-                          ))}
-                        </div>
-                        {payPayMode==="amount"?(
-                          <>
-                            <Fld label={sub?"Progress claim, gross (₱)":"Payment amount (₱)"} required>
-                              <Inp type="number" value={payPayAmt} onChange={e=>setPayPayAmt(e.target.value)} placeholder="0"/>
-                            </Fld>
-                            <div style={{display:"flex",gap:6,marginBottom:6}}>
-                              <button onClick={()=>setPayPayAmt(String(sub?leftToClaim:balance))} style={chip}>{sub?"Rest of contract":"Full balance"}</button>
-                              <button onClick={()=>setPayPayAmt(String(Math.round((sub?leftToClaim:balance)/2*100)/100))} style={{...chip,background:"#f1f5f9",border:"1px solid #e2e8f0",color:"#475569"}}>Half</button>
-                            </div>
-                          </>
-                        ):(
-                          <>
-                            <Fld label="Progress payment (% of contract)" required>
-                              <Inp type="number" value={payPayPct} onChange={e=>setFromPct(e.target.value)} placeholder="e.g. 30"/>
-                              {entered>0&&<div style={{fontSize:".78rem",color:"#0f172a",marginTop:4,fontWeight:600}}>= {fmtM(entered)} <span style={{color:"#94a3b8",fontWeight:400}}>of {fmtM(contract)} contract</span></div>}
-                            </Fld>
-                            <div style={{display:"flex",gap:6,marginBottom:6,flexWrap:"wrap"}}>
-                              {[10,25,30,50].map(q=><button key={q} onClick={()=>setFromPct(String(q))} style={chip}>{q}%</button>)}
-                            </div>
-                          </>
-                        )}
-                        {sub&&retPct===0&&<div style={{fontSize:".74rem",color:"#64748b",margin:"6px 0"}}>No retention on this bill ({retSrc}).</div>}
-                        {sub&&retPct>0&&(
-                          <div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:8,padding:"10px 12px",margin:"8px 0",fontSize:".8rem",color:"#78350f"}}>
-                            <label style={{display:"flex",gap:8,alignItems:"center",cursor:"pointer",fontWeight:600}}>
-                              <input type="checkbox" checked={payPayDP} onChange={e=>setPayPayDP(e.target.checked)}/> This is the downpayment (no retention)
-                            </label>
-                            <div style={{marginTop:6,display:"flex",gap:14,flexWrap:"wrap"}}>
-                              <span>Retention {payPayDP?"0":retPct}% <span style={{color:"#a16207"}}>({payPayDP?"downpayment":retSrc})</span>: <strong>{fmtM(retention)}</strong></span>
-                              <span>Pay now: <strong>{fmtM(cash)}</strong></span>
-                            </div>
-                          </div>
-                        )}
-                        {overLimit&&<div style={{fontSize:".72rem",color:"#ef4444",marginTop:3,fontWeight:600}}>⚠ {fmtM(entered)} is more than {sub?`the ${fmtM(leftToClaim)} left to claim on this contract`:`the outstanding balance of ${fmtM(balance)}`}.</div>}
-                        {overVerified&&<div style={{fontSize:".72rem",color:"#b45309",marginTop:3,fontWeight:600}}>⚠ This brings claims to {contract>0?Math.round((claimed+entered)/contract*100):0}% of the contract, above the {Number(p.verificationPct)||0}% Operations has verified. Confirm the work is done before paying.</div>}
-                      </>
-                    )}
-                    <div style={{borderTop:`1px solid ${ERP.line}`,marginTop:12,paddingTop:12}}>
-                      <div style={{fontSize:".7rem",fontWeight:800,color:ERP.navy,textTransform:"uppercase",letterSpacing:".5px",marginBottom:8}}>Payment Details</div>
-                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                        <Fld label="Payment date" required hint={payPayCs?(payPayDate===payPayCs.date?`From the cash sheet ${payPayCs.date}.`:`The cash sheet has it on ${payPayCs.date}.`):undefined}><Inp type="date" value={payPayDate} onChange={e=>setPayPayDate(e.target.value)}/></Fld>
-                        <Fld label="Paid from (Bank / Account)" required>
-                          <Sel value={payPayBank} onChange={e=>setPayPayBank(e.target.value)}>
-                            <option value="">— Select —</option>
-                            {(BANKS||[]).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-                          </Sel>
-                        </Fld>
-                        <Fld label="Payment Method">
-                          <Sel value={payPayMethod} onChange={e=>setPayPayMethod(e.target.value)}>
-                            {["Online Transfer","Cash","Check"].map(m=><option key={m}>{m}</option>)}
-                          </Sel>
-                        </Fld>
-                        <Fld label={payPayMethod==="Check"?"Check no.":"Reference No."} required={payPayMethod==="Check"}><Inp value={payPayRef} onChange={e=>setPayPayRef(e.target.value)} placeholder={payPayMethod==="Check"?"e.g. 087856":"Transfer / OR no."}/></Fld>
-                      </div>
-                      {(!payPayBank||!payPayDate||noRef)&&<div style={{fontSize:".72rem",color:"#b45309",fontWeight:600}}>{!payPayDate?"Enter the payment date. ":""}{!payPayBank?"Select the bank/account. ":""}{noRef?"Enter the check number.":""}</div>}
-                    </div>
-                    <div style={{display:"flex",gap:10,marginTop:14}}>
-                      <Btn full variant="green" disabled={invalid} onClick={async()=>{if(invalid)return;
-                        const ok=await recordPayments([{payableId:p.id,amount:cash,retentionAmount:retention,kind:release?"Retention release":"Payment",withRetention:true}],{date:payPayDate,method:payPayMethod,bank:payPayBank,ref:payPayRef,note:sub&&!release&&payPayDP?"Downpayment (no retention)":""});
-                        if(ok) close();}}>{release?"Release Retention":"Record Payment"}</Btn>
-                      <Btn variant="ghost" onClick={close}>Cancel</Btn>
-                    </div>
-                    {history.length>0&&(
-                      <div style={{borderTop:`1px solid ${ERP.line}`,marginTop:14,paddingTop:10}}>
-                        <div style={{fontSize:".7rem",fontWeight:800,color:ERP.navy,textTransform:"uppercase",letterSpacing:".5px",marginBottom:6}}>Payment history</div>
-                        <PayHistoryList rows={history} onCancel={cancelPayablePayment} canCancel={roleCanInsert("payable_payments")}/>
-                      </div>
-                    )}
-                  </Modal>
-                );
-              })()}
-              {/* Payment history for one bill (read + cancel) */}
-              {(()=>{
-                const p=payables.find(x=>x.id===payHistId);
-                if(!p) return null;
-                const rows=paysOf(p.id).slice().sort((a,b)=>String(b.payDate).localeCompare(String(a.payDate)));
-                return(
-                  <Modal open={!!payHistId} onClose={()=>setPayHistId(null)} title="Payment history">
-                    <div style={{fontSize:".82rem",marginBottom:10}}>
-                      <div style={{fontWeight:700,color:"#0f172a"}}>{p.vendor||"Payable"}</div>
-                      <div style={{color:"#64748b",marginTop:3}}>{p.apNumber||""}{p.poNumber?` · ${p.poNumber}`:""} · Contract {fmtM(Number(p.amount)||0)} · Paid {fmtM(Number(p.paidAmount)||0)}{(Number(p.retentionHeld)||0)>0?` · Retention held ${fmtM(Number(p.retentionHeld))}`:""}</div>
-                    </div>
-                    {rows.length?<PayHistoryList rows={rows} onCancel={cancelPayablePayment} canCancel={roleCanInsert("payable_payments")}/>:<div style={{fontSize:".82rem",color:"#64748b"}}>No payments recorded yet.</div>}
-                    {(Number(p.retentionHeld)||0)>0&&payApproved(p)&&(!payNeedsVerify(p)||(Number(p.verificationPct)||0)>=100)&&<div style={{marginTop:12}}><Btn variant="ghost" onClick={()=>{setPayHistId(null);openRetentionRelease(p);}}>Release retention ({fmtM(Number(p.retentionHeld))})</Btn></div>}
-                  </Modal>
-                );
-              })()}
-              {/* One check / transfer paying several bills of the same vendor */}
-              {multiPay&&(()=>{
-                const norm=s=>String(s||"").trim().toLowerCase();
-                const vendors=[...new Set(payables.filter(p=>p.status!=="Paid"&&payApproved(p)&&!payIsSubcon(p)).map(p=>p.vendor||"").filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-                const open=payables.filter(p=>norm(p.vendor)===norm(multiPay.vendor)&&p.vendor&&(Number(p.amount)||0)-(Number(p.paidAmount)||0)>0.005);
-                const bal=p=>Math.round(((Number(p.amount)||0)-(Number(p.paidAmount)||0))*100)/100;
-                const payableNow=p=>payApproved(p)&&(!payNeedsVerify(p)||p.verified)&&!payIsSubcon(p);
-                const sel=multiPay.sel||{};
-                const picked=open.filter(p=>sel[p.id]!=null&&payableNow(p));
-                const total=picked.reduce((s,p)=>s+(Number(sel[p.id])||0),0);
-                const bad=picked.some(p=>!(Number(sel[p.id])>0)||Number(sel[p.id])>bal(p)+0.005);
-                const noRef=multiPay.method==="Check"&&!String(multiPay.ref||"").trim();
-                const invalid=!picked.length||bad||!multiPay.bank||!multiPay.date||noRef;
-                const set=patch=>setMultiPay(m=>({...m,...patch}));
-                return(
-                  <Modal open onClose={()=>setMultiPay(null)} title="Pay several bills at once">
-                    <div style={{fontSize:".8rem",color:"#475569",marginBottom:10}}>One check or transfer that covers several bills of the same supplier. Each bill gets its own line in its payment history, linked to this one payment. Subcontractor bills are paid one at a time because of retention.</div>
-                    <Fld label="Supplier" required>
-                      <Sel value={multiPay.vendor||""} onChange={e=>set({vendor:e.target.value,sel:{},cs:null})}>
-                        <option value="">— Select supplier —</option>
-                        {vendors.map(v=><option key={v} value={v}>{v}</option>)}
-                      </Sel>
-                    </Fld>
-                    {multiPay.vendor&&(
-                      <div style={{border:`1px solid ${ERP.line}`,borderRadius:8,overflowX:"auto",margin:"6px 0 10px"}}>
-                        <table style={{width:"100%",borderCollapse:"collapse",fontSize:".78rem"}}>
-                          <thead><tr style={{background:"#f8fafc",color:"#64748b",textAlign:"left"}}><th style={{padding:"6px 8px"}}></th><th style={{padding:"6px 8px"}}>Bill</th><th style={{padding:"6px 8px",textAlign:"right"}}>Balance</th><th style={{padding:"6px 8px",textAlign:"right"}}>Pay</th></tr></thead>
-                          <tbody>
-                            {open.map(p=>{const ok=payableNow(p);const on=sel[p.id]!=null;return(
-                              <tr key={p.id} style={{borderTop:`1px solid ${ERP.line}`,opacity:ok?1:.55}}>
-                                <td style={{padding:"6px 8px"}}><input type="checkbox" disabled={!ok} checked={on} aria-label={`Include ${p.apNumber||p.invoiceNumber||"bill"}`} onChange={e=>{const n={...sel};if(e.target.checked)n[p.id]=String(bal(p));else delete n[p.id];set({sel:n});}}/></td>
-                                <td style={{padding:"6px 8px"}}><div style={{fontWeight:600,color:"#0f172a"}}>{p.invoiceNumber||p.invoiceRef||p.poNumber||"—"}</div><div style={{color:"#94a3b8"}}>{p.apNumber||""}{!ok?(payIsSubcon(p)?" · subcontractor: pay singly":!payApproved(p)?" · not approved":" · not verified"):""}</div></td>
-                                <td style={{padding:"6px 8px",textAlign:"right",fontVariantNumeric:"tabular-nums"}}>{fmtM(bal(p))}</td>
-                                <td style={{padding:"6px 8px",textAlign:"right"}}>{on?<input type="number" value={sel[p.id]} aria-label="Amount to pay" onChange={e=>set({sel:{...sel,[p.id]:e.target.value}})} style={{width:110,textAlign:"right",border:`1px solid ${Number(sel[p.id])>bal(p)+0.005?"#ef4444":"#e2e8f0"}`,borderRadius:6,padding:"4px 6px",fontFamily:"inherit"}}/>:"—"}</td>
-                              </tr>);})}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-                      <Fld label="Payment date" required hint={multiPay.cs?(multiPay.date===multiPay.cs.date?`From the cash sheet ${multiPay.cs.date}.`:`The cash sheet has it on ${multiPay.cs.date}.`):undefined}><Inp type="date" value={multiPay.date||""} onChange={e=>set({date:e.target.value})}/></Fld>
-                      <Fld label="Paid from (Bank / Account)" required>
-                        <Sel value={multiPay.bank||""} onChange={e=>set({bank:e.target.value})}>
-                          <option value="">— Select —</option>
-                          {(BANKS||[]).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
-                        </Sel>
-                      </Fld>
-                      <Fld label="Payment Method">
-                        <Sel value={multiPay.method||"Check"} onChange={e=>set({method:e.target.value})}>
-                          {["Check","Online Transfer","Cash"].map(m=><option key={m}>{m}</option>)}
-                        </Sel>
-                      </Fld>
-                      <Fld label={(multiPay.method||"Check")==="Check"?"Check no.":"Reference No."} required={(multiPay.method||"Check")==="Check"}><Inp value={multiPay.ref||""} onChange={e=>set({ref:e.target.value})} placeholder="e.g. 087856"/></Fld>
-                    </div>
-                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",margin:"8px 0",fontSize:".85rem"}}>
-                      <span style={{color:"#64748b"}}>{picked.length} bill{picked.length===1?"":"s"} selected</span>
-                      <strong style={{color:"#0f172a"}}>Total {fmtM(total)}</strong>
-                    </div>
-                    {bad&&<div style={{fontSize:".72rem",color:"#ef4444",fontWeight:600}}>Each amount must be more than 0 and no more than that bill's balance.</div>}
-                    <div style={{display:"flex",gap:10,marginTop:10}}>
-                      <Btn full variant="green" disabled={invalid} onClick={async()=>{if(invalid)return;
-                        const ok=await recordPayments(picked.map(p=>({payableId:p.id,amount:Number(sel[p.id])})),{date:multiPay.date,method:multiPay.method||"Check",bank:multiPay.bank,ref:multiPay.ref});
-                        if(ok) setMultiPay(null);}}>Record payment for {picked.length||"—"} bill{picked.length===1?"":"s"}</Btn>
-                      <Btn variant="ghost" onClick={()=>setMultiPay(null)}>Cancel</Btn>
-                    </div>
-                  </Modal>
-                );
-              })()}
+              {billPayModals()}
             </div>
           );
         })()}
@@ -30157,7 +30218,7 @@ function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCard
               </div>
               </>}
 
-              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} cashPositions={cashPositions} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
+              {hqTab==="costs"&&canSeeCosts&&<ProjectCosts dealId={selDeal} projectLabel={[deal?.ceNo,deal?.contact||deal?.client].filter(Boolean).join(" ")} cashPositions={cashPositions} prs={prs} swos={swos} payables={payables} exps={exps} showAmounts={canSeeMargin||COST_LIST_AMOUNT_USERS.includes(session?.username)} isMobile={isMobile}/>}
 
               {hqTab==="finance"&&canSeeFinance&&<>
               {/* ── Finance Snapshot ── */}

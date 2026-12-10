@@ -103,19 +103,32 @@ end $$;
 revoke execute on function public.approve_supplier_advance(text) from public, anon;
 grant execute on function public.approve_supplier_advance(text) to authenticated;
 
--- The payment gate: the advance path now needs the bill's advance approval.
+-- The payment gate: 20261213010000_pay_up_to_received's version (receipt cap,
+-- subcon skip, older bills capped too) plus the advance approval. Renumbered from
+-- 20261213010000 (pay_up_to_received used the same number, 2026-12-10), so this
+-- runs after it and must keep its RECEIPT_BLOCK: keep the two in one function.
 create or replace function public.payable_payments_docs_gate()
-returns trigger language plpgsql security definer set search_path to 'public' as $function$
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
 declare p public.payables; r jsonb; v_due date; v_missing text[]; v_adv boolean := false; v_is_adv boolean;
+        v_ratio numeric; v_cap numeric; v_paid numeric;
 begin
   if public.app_role() = '' then return new; end if;
   if coalesce(new.status,'Active') <> 'Active' or coalesce(new.kind,'Payment') <> 'Payment' then return new; end if;
   select * into p from public.payables where id = new.payable_id;
   if not found then return new; end if;
+  if public.is_subcon_payable(p.category, p.account_code) then return new; end if;
   r := public.supplier_docs_check(p);
-  if not (r->>'applies')::boolean then return new; end if;
   select coalesce(array_agg(x), '{}') into v_missing from jsonb_array_elements_text(r->'missing') x;
-  if v_missing <@ array['Delivery Receipt (PO received)', 'Invoice copy', 'Invoice no.', 'Invoice date']::text[]
+  -- Bills the docs rule doesn't cover (older than its go-live, overridden, not
+  -- category Supplier) skip the docs / terms checks but still get the receipt cap.
+  if not (r->>'applies')::boolean then
+    v_missing := '{}';
+    r := r || jsonb_build_object('ok', true, 'due_date', null);
+  elsif v_missing <@ array['Delivery Receipt (PO received)', 'Invoice copy', 'Invoice no.', 'Invoice date']::text[]
      and public.po_advance_ok(p.po_number, new.amount) then
     v_adv := true;
   end if;
@@ -128,6 +141,33 @@ begin
     raise exception 'TERMS_BLOCK: % (%) is not due until % (% terms). A Manager can override with a reason.',
       coalesce(nullif(p.ap_number,''), p.id), p.vendor, to_char(v_due,'Mon DD, YYYY'),
       coalesce(nullif(r->>'terms',''),'invoice-date') using errcode = '42501';
+  end if;
+  -- Pay up to what has been received (20261213010000). Only when the docs passed
+  -- in full (an advance is already held to 30% by po_advance_ok).
+  if not v_adv and coalesce(btrim(p.po_number),'') <> '' then
+    v_ratio := public.po_received_ratio(p.po_number);
+    if v_ratio < 1 then
+      v_cap := public.po_pay_cap(p.po_number);
+      select coalesce(sum(x.amount),0) into v_paid
+        from public.payable_payments x join public.payables b on b.id = x.payable_id
+       where b.po_number = p.po_number and not public.is_subcon_payable(b.category, b.account_code)
+         and coalesce(x.status,'Active') = 'Active' and coalesce(x.kind,'Payment') = 'Payment'
+         and x.id is distinct from new.id;
+      if v_paid + coalesce(new.amount,0) > v_cap + 1 then
+        if not public.is_mgr() then
+          raise exception 'RECEIPT_BLOCK: PO % is % received. Up to ₱% can be paid on it now (₱% already paid). The rest is paid after Warehouse / Site Receiving records the delivery, or by a Manager.',
+            p.po_number, round(v_ratio * 100) || '%', to_char(greatest(v_cap - v_paid, 0), 'FM999,999,990.00'),
+            to_char(v_paid, 'FM999,999,990.00') using errcode = '42501';
+        end if;
+        insert into public.audit_log (table_name, record_id, action, snapshot, reason, performed_by, performed_at)
+        values ('payable_payments', new.id::text, 'pay_over_received',
+                jsonb_build_object('payable_id', p.id, 'ap_number', p.ap_number, 'po_number', p.po_number,
+                                   'vendor', p.vendor, 'amount', new.amount, 'paid_before', v_paid,
+                                   'cap', v_cap, 'received_ratio', v_ratio),
+                format('Manager paid PO %s beyond what is received (%s%% received)', p.po_number, round(v_ratio * 100)),
+                nullif(public.app_username(), ''), now());
+      end if;
+    end if;
   end if;
   v_is_adv := v_adv and (not (r->>'ok')::boolean or (v_due is not null and new.pay_date < v_due));
   if v_is_adv then
@@ -152,8 +192,10 @@ begin
   return new;
 end $function$;
 
+revoke execute on function public.payable_payments_docs_gate() from public, anon, authenticated;
+
 -- ROLLBACK
--- Restore payable_payments_docs_gate() from 20261130010000_procurement_rules.sql
+-- Restore payable_payments_docs_gate() from 20261213010000_pay_up_to_received.sql
 -- (the version without the ADVANCE_APPROVAL block), then:
 --   create or replace function public.payables_advance_guard() returns trigger language plpgsql as $$ begin return new; end $$;
 --   create or replace function public.approve_supplier_advance(p_payable text) returns text language sql as $$ select null::text $$;

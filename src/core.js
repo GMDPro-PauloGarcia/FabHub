@@ -2168,7 +2168,7 @@ export const isCoaAdmin=username=>COA_ADMINS.includes(String(username||"").trim(
 export const SUPPLIER_ADVANCE_PCT=30;
 // Every advance needs a named approver (Paulo, 2026-12-09). Mirrors the
 // ADVANCE_APPROVAL check in payable_payments_docs_gate and approve_supplier_advance
-// (migration 20261213010000_supplier_advance_approval.sql). Keep in sync.
+// (migration 20261213015000_supplier_advance_approval.sql). Keep in sync.
 export const ADVANCE_APPROVAL_MSG="this would be an advance before delivery / the supplier's invoice / the due date. Paolo, Mar or Paulo approve the advance first (Pay now › Approve advance).";
 const ADVANCE_WAIVABLE=new Set(["Delivery Receipt (PO received)","Invoice copy","Invoice no.","Invoice date"]);
 export const poAdvanceRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
@@ -2178,6 +2178,35 @@ export const poAdvanceRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
   const billIds=new Set(payables.filter(b=>String(b.poNumber||b.poId||"").trim()===po&&!isSubconPayable(b)).map(b=>b.id));
   const paid=payPays.filter(x=>billIds.has(x.payableId)&&x.status!=="Cancelled"&&(x.kind||"Payment")==="Payment").reduce((s,x)=>s+(Number(x.amount)||0),0);
   return Math.max(0,Math.round((total*SUPPLIER_ADVANCE_PCT/100-paid)*100)/100);
+};
+// Pay up to what has been received (Paulo, 2026-12-10). Mirrors
+// po_received_ratio() / po_pay_cap() and the RECEIPT_BLOCK in
+// payable_payments_docs_gate (migration 20261213010000). Keep them in sync.
+// ratio = value received / PO value over live lines (a Delivered line counts in
+// full); 1 when every line is received or the PO has no lines.
+export const poReceivedRatio=(poNo,prs=[])=>{
+  const po=String(poNo||"").trim();
+  if(!po) return 1;
+  const lines=prs.filter(x=>x.poNumber===po&&!["Cancelled","Void"].includes(x.status));
+  if(!lines.length) return 1;
+  const rows=lines.map(x=>{const q=Number(x.qty)||0;return {q,c:Number(x.estimatedCost??x.estUnitCost)||0,got:x.status==="Delivered"?q:Math.min(q,Math.max(Number(x.qtyDelivered)||0,0))};});
+  if(rows.every(r=>r.got>=r.q)) return 1;
+  const val=rows.reduce((s,r)=>s+r.q*r.c,0);
+  if(val<=0) return 0;
+  return Math.min(1,rows.reduce((s,r)=>s+r.got*r.c,0)/val);
+};
+// On a PO not fully received, all payments on its supplier bills stay within
+// billed × (ratio + 30% × (1 − ratio)). Returns {ratio, cap, paid, room}.
+export const poPayCapRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
+  const po=String(poNo||"").trim();
+  const ratio=poReceivedRatio(po,prs);
+  if(!po||ratio>=1) return {ratio:1,cap:Infinity,paid:0,room:Infinity};
+  const bills=payables.filter(b=>String(b.poNumber||b.poId||"").trim()===po&&!isSubconPayable(b));
+  const billed=bills.filter(b=>!["Cancelled","Void"].includes(b.status)&&b.approvalStatus!=="Rejected").reduce((s,b)=>s+(Number(b.amount)||0),0);
+  const cap=Math.round(billed*(ratio+SUPPLIER_ADVANCE_PCT/100*(1-ratio))*100)/100;
+  const ids=new Set(bills.map(b=>b.id));
+  const paid=payPays.filter(x=>ids.has(x.payableId)&&x.status!=="Cancelled"&&(x.kind||"Payment")==="Payment").reduce((s,x)=>s+(Number(x.amount)||0),0);
+  return {ratio,cap,paid,room:Math.max(0,Math.round((cap-paid)*100)/100)};
 };
 // Why a supplier payment dated payDate would be refused (null = allowed).
 export const supplierPayBlock=(p,payDate,ctx,amount)=>{

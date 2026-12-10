@@ -13,7 +13,7 @@
 // and the payment itself is recordPayments, so the database guards still decide.
 // Subcontractor bills open the full payment form (retention, certified %).
 import React, { useMemo, useState } from "react";
-import { supplierDocsStatus, supplierPayBlock, poAdvanceRoom, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
+import { supplierDocsStatus, supplierPayBlock, poAdvanceRoom, poReceivedRatio, poPayCapRoom, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
 import { payBalance, payIsOpen, vendorKey } from "../data/ledger";
 
 const ppR2 = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -33,17 +33,14 @@ const ppCodeFor = (p, ccIds, activeCodes) => {
   return code;
 };
 
-// Is the PO behind a supplier bill fully received? Same test as recordPayments.
-const ppDelivered = (p, prs) => {
-  const lines = prs.filter(x => x.poNumber && x.poNumber === (p.poId || p.poNumber) && x.status !== "Cancelled");
-  if (!lines.length) return true;
-  const qty = lines.reduce((s, i) => s + (Number(i.qty) || 0), 0), got = lines.reduce((s, i) => s + (Number(i.qtyDelivered) || 0), 0);
-  return lines.every(i => i.status === "Delivered") || (qty > 0 && got >= qty);
-};
+// Is the PO behind a supplier bill fully received? Same test as the database
+// (po_received_ratio) and recordPayments.
+const ppDelivered = (p, prs) => poReceivedRatio(p.poId || p.poNumber, prs) >= 1;
 
 // What can be paid on this bill today, or the one thing holding it.
 //   {payNow, amount, note}  or  {hold, who}
-const ppStatusOf = (p, ctx) => {
+// Also used by Orders › Purchasing (2026-12-10), so both screens say the same thing.
+export const ppStatusOf = (p, ctx) => {
   const { prs, swos, payPays, payables, isManager, today } = ctx;
   const bal = payBalance(p);
   const approved = ((p.approvalStatus) || "Approved") === "Approved";
@@ -67,15 +64,23 @@ const ppStatusOf = (p, ctx) => {
   const delivered = ppDelivered(p, prs);
   const fullBlock = supplierPayBlock(p, today, docsCtx, bal);
   if (!fullBlock && (delivered || isManager)) return { payNow: true, amount: bal, note: delivered ? "" : "PO not fully received (Manager)" };
+  // Part received: pay up to the received value + 30% of the rest (poPayCapRoom).
+  const capInfo = delivered ? null : poPayCapRoom(p.poNumber || p.poId, docsCtx);
+  if (!fullBlock && capInfo) {
+    const amt = ppR2(Math.min(bal, capInfo.room));
+    if (amt > 1) return { payNow: true, amount: amt, partial: true, note: `${Math.round(capInfo.ratio * 100)}% received: paying what's received + 30% of the rest${amt < bal - 0.005 ? `. ${ppPesoK(bal - amt)} after the rest is received` : ""}` };
+  }
   const room = poAdvanceRoom(p.poNumber || p.poId, docsCtx);
-  const adv = ppR2(Math.min(bal, room));
+  // Bills outside the docs rule get no separate advance: the receipt cap holds them.
+  const advApplies = supplierDocsStatus(p, docsCtx).applies;
+  const adv = ppR2(Math.min(bal, room, advApplies ? Infinity : (capInfo ? capInfo.room : Infinity)));
   // An advance needs Paolo, Mar or Paulo (approve_supplier_advance, Paulo 2026-12-09):
   // test it as if approved, then hold it for the approver when it isn't.
   const pa = { ...p, advanceApprovedBy: p.advanceApprovedBy || "?" };
   if (adv > 1 && !supplierPayBlock(pa, today, docsCtx, adv)) {
     if (!p.advanceApprovedBy && supplierPayBlock(p, today, docsCtx, adv)) return { hold: `Advance of ${ppPesoK(adv)} needs approval`, who: "Paolo, Mar or Paulo", advanceAsk: adv };
     const by = p.advanceApprovedBy ? ` · approved by ${p.advanceApprovedBy}` : "";
-    return { payNow: true, amount: adv, advance: true, note: (adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} after delivery and the invoice` : "Advance (within 30% of the PO)") + by };
+    return { payNow: true, amount: adv, advance: true, note: (adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} ${delivered ? "once the supplier's invoice is in (Procurement)" : "after delivery and the supplier's invoice"}` : "Advance (within 30% of the PO)") + by };
   }
   // One reason, the first that blocks.
   const s = supplierDocsStatus(p, docsCtx);
@@ -87,7 +92,7 @@ const ppStatusOf = (p, ctx) => {
     return { hold: `No ${m.map(x => x.toLowerCase()).join(", ")}`, who: "Procurement (supplier's invoice)" };
   }
   if (fullBlock && s.dueDate && today < s.dueDate) return { hold: `Due ${s.dueDate}`, who: s.terms ? `${s.terms} terms` : "" };
-  if (!delivered) return { hold: "PO not fully received", who: "Warehouse / Site Receiving, or a Manager" };
+  if (!delivered) return { hold: capInfo && capInfo.room <= 1 ? `Paid up to what's received (${Math.round(capInfo.ratio * 100)}%)` : "PO not fully received", who: "Warehouse / Site Receiving, or a Manager" };
   return { hold: fullBlock || "Can't be paid here", who: "" };
 };
 
