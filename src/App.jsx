@@ -17,7 +17,7 @@ import {T} from './theme';
 import {Icon,NavIcon} from './icons';
 import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
-import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
+import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_SWATCHES} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
 import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, supplierDocsStatus, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin, CASH_PICKUP_LIMIT, CASH_PICKUP_TERMS} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
@@ -19664,53 +19664,6 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               <span style={{fontSize:".9rem",color:"#64748b",transform:open?"rotate(180deg)":"none",transition:"transform .15s"}}>▾</span>
             </button>
             {open&&<div style={{marginTop:10}}><PermissionsMatrix Wrap={Wrap} isMobile={isMobile} embedded/></div>}
-          </div>
-        );
-      })()}
-      {/* Demo Data Loader */}
-      {(()=>{
-        const demoDealsExist=deals.some(d=>d.id?.startsWith("demo-"));
-        const loadDemo=async ()=>{
-          if(!(await uiConfirm("Load demo data? This will add sample deals, projects, inventory, checklist tasks, and financials alongside any existing data."))) return;
-          // Deals
-          upDeals(ds=>{const ids=new Set(ds.map(d=>d.id));return[...ds,...SEED_DEALS.filter(d=>!ids.has(d.id))];});
-          // Projects
-          Object.entries(SEED_PROJECTS).forEach(([id,p])=>{setProjs(ps=>{const n={...ps,[id]:{...emptyProject(),...ps[id],...p}};persist(KEYS.projects,n);return n;});});
-          // Expenses
-          upExps(es=>{const ids=new Set(es.map(e=>e.id));return[...es,...SEED_EXP.filter(e=>!ids.has(e.id))];});
-          // Inflows
-          upInfs(is=>{const ids=new Set(is.map(i=>i.id));return[...is,...SEED_INF.filter(i=>!ids.has(i.id))];});
-          // Checklist
-          upChecklist(cs=>{const ids=new Set(cs.map(c=>c.id));return[...cs,...SEED_CHECKLIST.filter(c=>!ids.has(c.id))];});
-          // Inventory
-          upInventory(iv=>{const ids=new Set(iv.map(i=>i.id));return[...iv,...SEED_INVENTORY.filter(i=>!ids.has(i.id))];});
-          // DRFs
-          upDrfs(ds=>{const ids=new Set(ds.map(d=>d.id));return[...ds,...SEED_DRF.filter(d=>!ids.has(d.id))];});
-          toastEmit("✅ Demo data loaded — 10 deals, 4 active projects, 8 inventory items, 10 tasks, 2 DRFs, and sample financials.","success");
-        };
-        const clearDemo=async ()=>{
-          if(!(await uiConfirm("Remove all demo data? This cannot be undone."))) return;
-          upDeals(ds=>ds.filter(d=>!d.id?.startsWith("demo-")));
-          setProjs(ps=>{const n=Object.fromEntries(Object.entries(ps).filter(([k])=>!k.startsWith("demo-")));persist(KEYS.projects,n);return n;});
-          upExps(es=>es.filter(e=>!e.id?.startsWith("demo-")));
-          upInfs(is=>is.filter(i=>!i.id?.startsWith("demo-")));
-          upChecklist(cs=>cs.filter(c=>!c.id?.startsWith("demo-")));
-          upInventory(iv=>iv.filter(i=>!i.id?.startsWith("demo-")));
-          upDrfs(ds=>ds.filter(d=>!d.id?.startsWith("demo-")));
-          toastEmit("🗑 Demo data removed.","info");
-        };
-        return(
-          <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:14,padding:20,marginTop:24}}>
-            <div style={{fontWeight:800,color:"#92400e",fontSize:".95rem",marginBottom:6}}>🧪 Demo Data</div>
-            <div style={{fontSize:".78rem",color:"#78350f",marginBottom:14}}>Load realistic sample data across all departments — deals, projects, inventory, financials, checklist tasks, and design requests — to explore the system without affecting real records.</div>
-            {demoDealsExist?(
-              <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-                <span style={{background:"#d1fae5",color:"#065f46",fontSize:".75rem",fontWeight:700,padding:"4px 12px",borderRadius:20}}>✅ Demo data is loaded</span>
-                <button onClick={clearDemo} style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:8,padding:"8px 16px",fontFamily:"inherit",fontSize:".8rem",color:"#dc2626",cursor:"pointer",fontWeight:700}}>🗑 Remove Demo Data</button>
-              </div>
-            ):(
-              <button onClick={loadDemo} style={{background:"#f59e0b",border:"none",borderRadius:9,padding:"10px 22px",fontFamily:"inherit",fontWeight:800,fontSize:".88rem",color:"#fff",cursor:"pointer"}}>🧪 Load Demo Data</button>
-            )}
           </div>
         );
       })()}
