@@ -22,7 +22,7 @@ import {LedgerHost,linkBtn} from "./Ledgers";
 // receipt was never proven.
 
 const PHC={ink:"#0f172a",muted:"#475569",faint:"#64748b",line:"#e2e8f0",navy:"#0B2545",blue:"#1d4ed8",ok:"#047857",warn:"#b45309",bad:"#b91c1c"};
-const PH_WAIT={approve:"Cost Control / a Manager",approveBill:"a bill approver",warehouse:"Warehouse",pm:"the PM",finance:"Finance",subcon:"the subcontractor",supplier:"the supplier"};
+const PH_WAIT={approve:"Cost Control / a Manager",approveBill:"a bill approver",warehouse:"Warehouse",pm:"the PM",finance:"Finance",procurement:"Procurement",subcon:"the subcontractor",supplier:"the supplier"};
 // What each FabHub role acts on. Approving / issuing a PO or WO: a Manager or the
 // Procurement Manager. Approving a bill: a Manager or Finance (not Mark).
 const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["procurement"],Procurement:["procurement"],
@@ -83,7 +83,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[]}){
     else if(pendingBills.length){next=`Approve ${pendingBills.length>1?`${pendingBills.length} bills`:"the bill"}`;owner="approveBill";status="Bill to approve";}
     else if(isWO&&billed>0&&billed>r2(Math.max(certPct,subconDpAllowPct(wo))/100*ordered)+1){next="Certify % of work done";owner="pm";status="Needs PM";}
     else if(payNow>1){next=`Pay ${php2(payNow)}`;owner="finance";status="To pay";}
-    else if(!isWO&&billed<ordered-1){next="Enter the supplier's invoice";owner="finance";status="Received";}
+    else if(!isWO&&billed<ordered-1){next="Enter the supplier's invoice";owner="procurement";status="Received";}
     else if(isWO&&billed<ordered-1){next=billed>0?"Waiting for the next billing":"Waiting for the first billing";owner="subcon";status=billed>0?"In progress":"Issued";}
     else{next="Waiting";status="Open";}
     return {key:o.kind+":"+o.no,isWO,type:isWO?"WO":"PO",no:o.no,vendor:o.vendor||"—",dealId:o.projectIds?.[0]||null,project,date:o.date||"",
