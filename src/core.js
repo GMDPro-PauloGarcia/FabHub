@@ -2166,6 +2166,10 @@ export const isCoaAdmin=username=>COA_ADMINS.includes(String(username||"").trim(
 // 30% of the PO's total, across all payments on that PO. Mirrors
 // po_advance_ok() in the payment docs gate, same migration.
 export const SUPPLIER_ADVANCE_PCT=30;
+// Every advance needs a named approver (Paulo, 2026-12-09). Mirrors the
+// ADVANCE_APPROVAL check in payable_payments_docs_gate and approve_supplier_advance
+// (migration 20261213015000_supplier_advance_approval.sql). Keep in sync.
+export const ADVANCE_APPROVAL_MSG="this would be an advance before delivery / the supplier's invoice / the due date. Paolo, Mar or Paulo approve the advance first (Pay now › Approve advance).";
 const ADVANCE_WAIVABLE=new Set(["Delivery Receipt (PO received)","Invoice copy","Invoice no.","Invoice date"]);
 export const poAdvanceRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
   const po=String(poNo||"").trim();
@@ -2211,7 +2215,13 @@ export const supplierPayBlock=(p,payDate,ctx,amount)=>{
   // Advance: within 30% of the PO it may be paid before delivery, the supplier's
   // invoice (no., date, copy) and the due date. The balance needs all of them.
   const adv=amount!=null&&(Number(amount)||0)<=poAdvanceRoom(p.poNumber||p.poId,ctx)+1;
-  if(adv&&s.missing.every(m=>ADVANCE_WAIVABLE.has(m))) return null;
+  if(adv&&s.missing.every(m=>ADVANCE_WAIVABLE.has(m))){
+    // Paulo, 2026-12-09: an advance (docs missing or not yet due) needs the bill's
+    // advance approved by Paolo, Mar or Paulo (approve_supplier_advance).
+    const isAdvance=!s.ok||(s.dueDate&&payDate&&payDate<s.dueDate);
+    if(isAdvance&&!p.advanceApprovedBy) return `${p.apNumber||p.vendor||"This bill"}: ${ADVANCE_APPROVAL_MSG}`;
+    return null;
+  }
   if(!s.ok) return `${p.apNumber||p.vendor||"This bill"} is missing: ${s.missing.join(", ")}. A Manager can override with a reason.`;
   if(s.dueDate&&payDate&&payDate<s.dueDate) return `${p.apNumber||p.vendor||"This bill"} is not due until ${s.dueDate} (${s.terms||"invoice-date"} terms). A Manager can override with a reason.`;
   return null;

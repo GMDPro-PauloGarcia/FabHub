@@ -9970,6 +9970,19 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         const{data,error}=await supabase.from("purchase_requests").select("status").eq("po_number",poNo);
         if(error) continue;
         if((data||[]).some(r=>["PO Issued","Partially Delivered","Delivered"].includes(r.status))){
+          // The server raises the PO's bill when the PO is issued, whoever issues
+          // it (po_raise_bill, migration 20261213020000): QS can't insert bills, so
+          // a bill raised from a Cost Control approver's device never saved (160 POs,
+          // Nov–Dec 2026). Ask the server, then show its bill; insert our own copy
+          // only if the function isn't there yet.
+          const{data:billId,error:rpcErr}=await supabase.rpc("po_raise_bill",{p_po:poNo});
+          if(!rpcErr){
+            if(billId){
+              const{data:row}=await supabase.from("payables").select("*").eq("id",billId).maybeSingle();
+              if(row){const b=payableFromSb(row);upPayables(ps=>ps.some(p=>p.id===b.id)?ps.map(p=>p.id===b.id?b:p):[b,...ps]);}
+            }
+            return;
+          }
           upPayables(ps=>ps.some(p=>p.poId===poNo&&liveBill(p))?ps:[rec,...ps]);
           sbUpsert("payables",payableToSb(rec),"id").catch(()=>{});
           return;
@@ -10250,6 +10263,20 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     if(data.approval_status!==decision){
       if(opts.errs){opts.errs.push(`${p.apNumber||p.vendor||"Bill"}: the server kept it as ${data.approval_status}`);return false;}
       toastEmit(`The server kept this bill as ${data.approval_status}.`,"warning",8000);return false;}
+    return true;
+  };
+  // Approve an advance on a supplier bill (Paulo, 2026-12-09): Paolo, Mar or Paulo,
+  // never a bill they entered. The server stamps it (approve_supplier_advance,
+  // migration 20261213015000); the payment gate refuses an advance without it.
+  const canApproveAdvance=p=>canApprovePayables&&payApproved(p)&&!enteredByMe(p)&&!p?.advanceApprovedBy;
+  const approveSupplierAdvance=async(p,amount)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection: approvals are made online only.","error",8000);return false;}
+    const ok=await uiConfirm({title:"Approve advance?",message:`${p.vendor||"Supplier"} · ${p.apNumber||""} on ${p.poNumber||p.poId||"the PO"}\n\nFinance may pay up to ₱${(Number(amount)||0).toLocaleString("en-PH",{minimumFractionDigits:2})} now, before the goods are received or the supplier's invoice is in (at most 30% of the PO). The balance still needs the receipt and the invoice.`,confirmLabel:"Approve advance"});
+    if(!ok) return false;
+    const{data,error}=await supabase.rpc("approve_supplier_advance",{p_payable:p.id});
+    if(error){await uiAlert({title:"Advance not approved",message:error.message});return false;}
+    upPayables(ps=>ps.map(x=>x.id===p.id?{...x,advanceApprovedBy:data||session?.name||"",advanceApprovedAt:new Date().toISOString()}:x));
+    toastEmit(`Advance approved: Finance can pay ${p.apNumber||p.vendor||"this bill"} now.`,"success",6000);
     return true;
   };
   // Why I can't approve this bill now (null = I can). One rule for Approve in
@@ -16923,7 +16950,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
               {/* ERP bar is already rendered once at the top of the finance page — no duplicate here. */}
               {finTab==="paypos"&&<PayPOs payables={payables} payPays={payPays} prs={prs} drs={drs} suppliers={suppliers} swos={swos} deals={deals}
                 chartOfAccounts={chartOfAccounts} banks={BANKS||[]} today={today} isManager={canonRole(role)==="Manager"} canPay={roleCanInsert("payable_payments")}
-                onPay={recordPayments} onPayForm={openPayModal} onHistory={openBillHistory}/>}
+                onPay={recordPayments} onPayForm={openPayModal} onHistory={openBillHistory}
+                canApproveAdvance={canApproveAdvance} onApproveAdvance={approveSupplierAdvance}/>}
               {(finTab==="payables"||finTab==="aplog")&&<>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:10}}>
                 <div>
