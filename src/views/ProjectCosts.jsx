@@ -28,7 +28,7 @@ const inCodeYear = d => String(d || "") >= CODE_RULE_START;
 const PAY_CLR = { "Paid": "#059669", "Partly paid": "#d97706", "Unpaid": "#dc2626", "No bill on file": "#94a3b8", "Not issued": "#94a3b8" };
 const chip = c => ({ fontSize: ".64rem", fontWeight: 700, color: c, background: c + "14", border: `1px solid ${c}44`, borderRadius: 20, padding: "1px 8px", whiteSpace: "nowrap" });
 
-export default function ProjectCosts({ dealId, cashPositions = {}, prs = [], swos = [], payables = [], exps = [], showAmounts = false, isMobile = false }) {
+export default function ProjectCosts({ dealId, projectLabel = "", cashPositions = {}, prs = [], swos = [], payables = [], exps = [], showAmounts = false, isMobile = false }) {
   const [open, setOpen] = useState(null);   // PO / WO number whose lines are shown
   const [liqs, setLiqs] = useState([]);
   const [liqErr, setLiqErr] = useState("");
@@ -151,6 +151,36 @@ export default function ProjectCosts({ dealId, cashPositions = {}, prs = [], swo
   const uncoded = data.ordered.filter(o => o.uncoded).length + data.bills.filter(billUncoded).length
     + liqs.filter(l => inCodeYear(l.created_at) && liqUncoded(l)).length;
   const nothing = !data.ordered.length && !data.bills.length && !data.legacy.length && !data.pending.length && !liqs.length && !cashRows.length;
+  // Export CSV (Paulo, 2026-12-10): the same rows as on screen, one per PO /
+  // WO / bill / expense / liquidation / cash-sheet row, then the waiting ones.
+  // Amounts only for showAmounts, like the screen. Read-only.
+  const exportCsv = () => {
+    const hdr = ["SECTION", "DATE", "REF", "SUPPLIER / PAYEE", "DESCRIPTION", "STATUS", "PAYMENT", "ACCOUNT CODE", "COUNTED IN TOTAL"];
+    if (showAmounts) hdr.push("AMOUNT", "BASIS");
+    const out = [hdr];
+    const push = (r, amt, basis) => out.push(showAmounts ? [...r, amt == null ? "" : (Number(amt) || 0).toFixed(2), basis] : r);
+    const items = o => (o.lines || []).map(l => `${l.itemName || l.item || "Item"} x${Number(l.qty) || 0} ${l.unit || ""}`.trim()).join("; ");
+    pos.forEach(o => push(["Purchase order", o.date || "", o.no, o.vendor || "", items(o) + (o.shared ? " (shared PO: this project's lines only)" : ""), o.status || "", o.payStatus || "", (o.codes || []).join(" / "), "Yes"], o.net, "VAT-ex"));
+    wos.forEach(o => push(["Work order", o.date || "", o.no, o.vendor || "", (o.items || []).map(w => w.scopeOfWork || w.description || "").filter(Boolean).join("; "), o.status || "", o.payStatus || "", (o.codes || []).join(" / "), "Yes"], o.net, "VAT-ex"));
+    data.bills.forEach(b => push(["Bill / PRV (no PO / WO)", b.date || "", b.p.apNumber || b.p.invoiceNumber || "", b.p.vendor || "", [b.p.category, b.p.invoiceNumber && b.p.apNumber ? `Inv ${b.p.invoiceNumber}` : "", b.p.notes].filter(Boolean).join(" · "), b.p.status || "", "", b.p.accountCode || "", "Yes"], b.net, "VAT-ex"));
+    data.legacy.forEach(x => push(["Older expense", x.date || "", "", x.e.payee || "", [x.e.category, x.e.note || x.e.description].filter(Boolean).join(" · "), "", "", x.e.accountCode || x.code || "", "Yes"], x.net, "VAT-ex"));
+    liqs.forEach(l => push(["Liquidation", String(l.created_at || "").slice(0, 10), l.liq_no || "", l.payee || l.requester_name || "", l.purpose || "", l.status || "", l.paid_date ? `Paid ${l.paid_date}` : "", liqCodes(l).join(" / "), "Yes (tab total only)"], l.amount, "Full"));
+    cashRows.forEach(r => push(["Cash sheet", r.date || "", "", r.payee || "", [r.kind, r.particulars].filter(Boolean).join(" · "), "", "Paid", r.code || "", "Yes (tab total only)"], r.amount, "Full"));
+    data.pending.forEach(o => push([o.kind === "PO" ? "PO waiting for approval" : "WO waiting for approval", o.date || "", o.no, o.vendor || "", items(o), o.status || "", "", "", "No"], null, ""));
+    if (showAmounts) {
+      out.push([]);
+      push(["Committed cost (POs, WOs, bills, older expenses)", "", "", "", "", "", "", "", ""], data.total, "VAT-ex");
+      if (liqTotal) push(["Liquidations", "", "", "", "", "", "", "", ""], liqTotal, "Full");
+      if (cashTotal) push(["Cash sheet", "", "", "", "", "", "", "", ""], cashTotal, "Full");
+      push(["TOTAL ON THIS PROJECT", "", "", "", "", "", "", "", ""], grand, "");
+    }
+    const csv = out.map(x => x.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + csv);
+    const name = String(projectLabel || dealId || "project").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
+    a.download = `GMD_Project_Costs_${name}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
   const code = (c, missing) => missing
     ? <span style={chip("#dc2626")} title="No account code">no code</span>
     : c ? <span style={chip("#475569")}>{c}</span> : null;
@@ -158,7 +188,10 @@ export default function ProjectCosts({ dealId, cashPositions = {}, prs = [], swo
   return (
     <div style={box}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <div style={{ fontWeight: 700, color: "#0f172a", fontSize: ".82rem" }}>🧾 POs &amp; costs on this project</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ fontWeight: 700, color: "#0f172a", fontSize: ".82rem" }}>🧾 POs &amp; costs on this project</div>
+          {!nothing && <button onClick={exportCsv} style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: 6, padding: "3px 10px", fontSize: ".7rem", fontWeight: 700, color: "#334155", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>⬇ Export CSV</button>}
+        </div>
         {showAmounts && <div style={{ fontSize: ".8rem", color: "#0f172a", textAlign: "right" }}>
           Total on this project: <b>{pcPeso(grand)}</b>
           {(liqTotal > 0 || cashTotal > 0) && <div style={{ fontSize: ".68rem", color: "#64748b" }}>Committed cost {pcPeso(data.total)}{liqTotal > 0 ? ` + liquidations ${pcPeso(liqTotal)}` : ""}{cashTotal > 0 ? ` + cash sheet ${pcPeso(cashTotal)}` : ""}</div>}
