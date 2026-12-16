@@ -8,7 +8,8 @@
 -- over, so 100 %. Tested on production in a rolled-back transaction
 -- 2026-12-16: 225 cards (127 Close-Out, 98 Completed) → 100, 0 left, none
 -- lowered, no card on another stage touched, the guard still refuses a direct
--- write afterwards; nothing kept.
+-- write afterwards; nothing kept. Applied 2026-12-16 (weekday exception by
+-- Paulo): 225 cards.
 --
 -- One-off: every project card whose deal is 12 · Close-Out or 14 · Completed,
 -- not a standby umbrella (mother PO: no work of its own) and not a cost
