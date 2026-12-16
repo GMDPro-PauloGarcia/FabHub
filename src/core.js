@@ -1468,6 +1468,13 @@ export const scheduleSummary = (terms) => {
 // its own; its sub-projects carry the billing. Anything billed or collected on the
 // mother PO is usually a copy of a sub-project's and double-counts Collected.
 export const isMotherPO = (deal) => !!deal?.standbyPO;
+// Projects still in production or on site: the ones a PM gives a progress %.
+// One rule for Operations › Progress and Manager Home's "How far along"
+// (2026-12-16: Home counted 12 · Close-Out as active, 201 vs the page's 54).
+// Close-Out / Completed are done (100 %, migration 20261216020000), lost deals
+// and mother POs (no work of their own) and cost centers are left out.
+export const PROGRESS_DONE_STAGES = ["12 · Close-Out","14 · Completed",...LOST_STAGES];
+export const onProgressList = (deal) => !!deal && !PROGRESS_DONE_STAGES.includes(deal.stage) && !isMotherPO(deal) && !deal.isCostCenter;
 // A deal "has a BOQ" exactly as the database counts it (boq_has_content(),
 // migration 20261006010000): any items OR any sections. A deal can't become a
 // mother PO while it has one (trg_deals_boq_guard), and only a Manager can clear
