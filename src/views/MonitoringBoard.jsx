@@ -2,7 +2,7 @@ import React,{useState,useEffect,useMemo} from "react";
 import {today as TODAY,addDaysLocalISO,useIsMobile} from "../shared";
 import {projDisplayName,costSummary,milestoneBalance} from "../core";
 import {supabase,isSupabaseReady} from "../supabaseClient";
-import {num,r2,php2,payBalance,payIsOpen,deliveryOf} from "../data/ledger";
+import {num,r2,php2,payBalance,payIsOpen,deliveryOf,isCutoverPay} from "../data/ledger";
 import {runFriday,latestCash} from "./PaymentRun";
 import {expected2307,key2307,quarterOf} from "./Bir2307";
 import {LedgerHost} from "./Ledgers";
@@ -72,7 +72,7 @@ export default function MonitoringBoard({payables=[],payPays=[],prs=[],swos=[],e
       value:overdue.length?`${maxDays} days`:"None",foot:`${overdue.length} bill(s) · ${php2(overdue.reduce((s,p)=>s+payBalance(p),0))}${undated?` · ${undated} with no due date`:""}`,
       list:overdue.sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))).slice(0,8).map(p=>({k:p.id,l:`${p.vendor} ${p.apNumber||""}`,r:`due ${p.dueDate} · ${php2(payBalance(p))}`,supplier:p.vendor}))};
     const since=addDaysLocalISO(today,-90);
-    const paidIds=new Set(payPays.filter(x=>x.status!=="Cancelled"&&String(x.payDate||"")>=since).map(x=>x.payableId));
+    const paidIds=new Set(payPays.filter(x=>x.status!=="Cancelled"&&!isCutoverPay(x)&&String(x.payDate||"")>=since).map(x=>x.payableId));
     const unmatched=payables.filter(p=>paidIds.has(p.id)&&(p.poId||p.poNumber)&&p.category!=="Subcontractor").filter(p=>{
       const lines=prs.filter(x=>x.poNumber===(p.poId||p.poNumber));return lines.length&&deliveryOf(lines)!=="Delivered";});
     out.match={label:"Invoices paid without full match",light:unmatched.length?"act":"ok",value:String(unmatched.length),foot:"PO bills paid in the last 90 days, PO not fully delivered",
@@ -139,7 +139,7 @@ export default function MonitoringBoard({payables=[],payPays=[],prs=[],swos=[],e
     out.escalations=esc;
     // Off-cycle payments (last 7 days, not in an approved / released run)
     const inRun=new Set(runs.filter(r=>["Approved","Released"].includes(r.status)).flatMap(r=>(r.items||[]).map(i=>i.payableId)));
-    out.offCycle=payPays.filter(x=>x.status!=="Cancelled"&&String(x.payDate||"")>=addDaysLocalISO(today,-7)&&!inRun.has(x.payableId)).length;
+    out.offCycle=payPays.filter(x=>x.status!=="Cancelled"&&!isCutoverPay(x)&&String(x.payDate||"")>=addDaysLocalISO(today,-7)&&!inRun.has(x.payableId)).length;
     return out;
   },[payables,payPays,prs,swos,exps,billings,deals,wonDeals,budgets,inventory,stocklog,progressOf,cashPositions,today,run,runs,rows2307]);
 

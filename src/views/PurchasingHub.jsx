@@ -44,6 +44,9 @@ const PH_WAIT={procurement:"Procurement",approve:"Cost Control / a Manager",appr
 const PH_ROLE_KEYS={Manager:["approve","approveBill","pm"],ProcurementManager:["procurement"],Procurement:["procurement"],
   Finance:["approveBill","finance"],FinanceAssistant:["finance"],Accounting:["finance"],Warehouse:["warehouse"],ProjectMover:["pm"],Operations:["pm"]};
 const PH_CUTOVER=/^Closed at AP cutover/i;
+// 15 Dec 2026 cutover: an issued PO with no bill, not on Finance's sheet, was paid
+// outside FabHub. Its lines carry this note; status and receipts are untouched.
+const PH_PAID_CUTOVER=/^Closed at AP cutover 2026-12-15/i;
 const phLineVal=l=>num(l.actUnitCost)||num(l.estUnitCost);
 // A bill waiting for a decision: not approved, not rejected (a rejected bill is
 // edited and re-submitted first), something left to pay.
@@ -67,7 +70,8 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[],payPays=[],d
     const wo=isWO?woByNo.get(o.no):null;
     const ordered=r2(o.amount);
     const bills=o.bills||[];
-    const billed=r2(o.billed), paid=r2(o.paid);
+    const paidCutover=!isWO&&!bills.length&&(o.items||[]).some(l=>PH_PAID_CUTOVER.test(String(l.deliveryNote||"")));
+    const billed=r2(o.billed), paid=paidCutover?ordered:r2(o.paid);
     const pendingBills=bills.filter(b=>(b.approvalStatus||"Approved")!=="Approved"&&payBalance(b)>0);
     // Each open bill: what can be paid today, or what holds it (same as Pay now).
     const billSt=new Map(bills.filter(payIsOpen).map(b=>[b.id,ppStatusOf(b,stCtx)]));
@@ -81,7 +85,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[],payPays=[],d
       const live=(o.items||[]).filter(l=>l.status!=="Cancelled");
       const tot=live.reduce((s,l)=>s+phLineVal(l)*num(l.qty),0);
       const got=live.reduce((s,l)=>{const q=num(l.qty);const d=l.status==="Delivered"?q:Math.min(num(l.qtyDelivered),q);return s+phLineVal(l)*d;},0);
-      cutover=live.some(l=>PH_CUTOVER.test(String(l.deliveryNote||"")));
+      cutover=live.some(l=>PH_CUTOVER.test(String(l.deliveryNote||""))&&!PH_PAID_CUTOVER.test(String(l.deliveryNote||"")));
       recPct=tot>0?Math.round(got/tot*100):(o.delivery==="Delivered"?100:0);
       received=r2(recPct/100*ordered);
       recNote=cutover?"Closed at cutover, not proven":o.delivery;
@@ -112,7 +116,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[],payPays=[],d
       if(isWO&&deal&&!dealDpClear(deal,deals)&&!dealDpAwarded(deal,deals)){next="Project not awarded: no WO before award";owner="approve";status="Blocked";}
       else if(isWO&&PO_TIERS_ON){next=wo?.ccApprovedBy?`Finance (Paolo Gomez) signs & issues · Cost Control ✓ ${wo.ccApprovedBy}`:"Cost Control (Rodney / Marian) signs, then Finance (Paolo Gomez)";owner="approve";status="Not issued";}
       else{next=`Approve & issue the ${isWO?"WO":"PO"}`;owner="approve";status="Not issued";}
-    }else if(done){next="Done";status="Paid";}
+    }else if(done){next=paidCutover?"Paid outside FabHub (cutover 15 Dec)":"Done";status="Paid";}
     else if(!isWO&&o.delivery!=="Delivered"&&payNow>1){next=`Pay ${php2(payNow)} now · receive the rest`;owner="finance";status=o.delivery==="Partly delivered"?"Partly received":"Issued";}
     else if(!isWO&&o.delivery!=="Delivered"){next=o.delivery==="Partly delivered"?"Receive the rest of the delivery":"Receive the delivery";owner="warehouse";status=o.delivery==="Partly delivered"?"Partly received":"Issued";}
     else if(pendingBills.length){next=`Approve ${pendingBills.length>1?`${pendingBills.length} bills`:"the bill"}`;owner="approveBill";status="Bill to approve";}

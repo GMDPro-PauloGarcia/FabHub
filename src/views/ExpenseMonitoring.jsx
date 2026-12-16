@@ -1,7 +1,7 @@
 import React,{useState,useMemo} from "react";
 import {today as TODAY,Modal,Fld,Inp,Sel,uiAlert,uiPrompt,cashCanEdit,cashDayLocked,cashLinkPatch,addDaysLocalISO} from "../shared";
 import {projDisplayName} from "../core";
-import {num,r2,php2,vendorKey,bankOf,bankLabel,cashMovements,reconcileLedger,payBalance,payIsOpen,NO_BILL_KINDS,PRV_KINDS,isPrvKind,prvCategory,managerOnlyKind} from "../data/ledger";
+import {num,r2,php2,vendorKey,bankOf,bankLabel,cashMovements,reconcileLedger,payBalance,payIsOpen,isCutoverPay,NO_BILL_KINDS,PRV_KINDS,isPrvKind,prvCategory,managerOnlyKind} from "../data/ledger";
 import {chip,linkBtn,LedgerHost} from "./Ledgers";
 
 // ─── EXPENSE MONITORING (Accounting) ───────────────────────────────────────
@@ -240,7 +240,7 @@ export function LinkModal({m,r={status:"none"},onClose,payables,payPays,cashPosi
   },[payables,q,vk,m.amount,cutoff,sel,prvMode]);
   const picked=payables.filter(p=>sel.has(p.id));
   // What's already recorded in AP on the picked bills near this date.
-  const nearPaid=(payPays||[]).filter(x=>x.status!=="Cancelled"&&sel.has(x.payableId)&&Math.abs((new Date(x.payDate+"T00:00:00")-new Date(m.date+"T00:00:00"))/86400000)<=7)
+  const nearPaid=(payPays||[]).filter(x=>x.status!=="Cancelled"&&!isCutoverPay(x)&&sel.has(x.payableId)&&Math.abs((new Date(x.payDate+"T00:00:00")-new Date(m.date+"T00:00:00"))/86400000)<=7)
     .reduce((s,x)=>s+num(x.amount),0);
   const toRecord=r2(m.amount-nearPaid);
   const openPicked=picked.filter(payIsOpen);
