@@ -31,6 +31,12 @@ const dayDiff=(a,b)=>{
 
 export const payBalance=p=>Math.max(0,r2(num(p.amount)-num(p.paidAmount)));
 export const payIsOpen=p=>!["Paid","Cancelled","Void"].includes(p.status)&&payBalance(p)>0;
+// A payment recorded at the 15 Dec 2026 PO / WO cutover (method "Cutover"):
+// the bill was settled outside FabHub before then, per Finance's sheet. It
+// settles the bill but is not a bank movement of that date, so it stays out of
+// every cash-by-date figure (Transaction History, paid this month, off-cycle).
+export const CUTOVER_METHOD="Cutover";
+export const isCutoverPay=x=>String(x?.method||"")===CUTOVER_METHOD;
 export const activePays=(payPays,payableId)=>(payPays||[]).filter(x=>x.payableId===payableId&&x.status!=="Cancelled");
 
 // ── Purchase orders (purchase_requests line items grouped by PO number) ──
@@ -267,7 +273,7 @@ export const managerOnlyKind=(k,date)=>MANAGER_ONLY_KINDS.includes(String(k||"")
 // payment is claimed by one row at most.
 export const reconcileLedger=({movements=[],payables=[],payPays=[],billings=[],clientOf=null})=>{
   const payById=new Map((payables||[]).map(p=>[p.id,p]));
-  const live=(payPays||[]).filter(x=>x.status!=="Cancelled"&&r2(x.amount)>0);
+  const live=(payPays||[]).filter(x=>x.status!=="Cancelled"&&r2(x.amount)>0&&!isCutoverPay(x));
   const claimed=new Set();
   // Batches (one check paying several bills) count as one movement.
   const groups=[];

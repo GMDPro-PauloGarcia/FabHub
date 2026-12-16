@@ -11,7 +11,7 @@ import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
 import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
-import {buildOrders,payIsOpen,payBalance,cashPayPrefill} from "./data/ledger";
+import {buildOrders,payIsOpen,payBalance,cashPayPrefill,isCutoverPay} from "./data/ledger";
 import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
@@ -16920,7 +16920,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           const notRecvAmt=notRecvOpen.reduce((s,p)=>s+bal(p),0);
           const overdueOpen=owedOpen.filter(p=>p.dueDate&&p.dueDate<today);
           const overdueAmt=overdueOpen.reduce((s,p)=>s+bal(p),0);
-          const monthPays=payPays.filter(x=>x.status!=="Cancelled"&&String(x.payDate||"").startsWith(today.slice(0,7)));
+          const monthPays=payPays.filter(x=>x.status!=="Cancelled"&&!isCutoverPay(x)&&String(x.payDate||"").startsWith(today.slice(0,7)));
           const paidThisMonth=monthPays.reduce((s,x)=>s+(Number(x.amount)||0),0);
           // AP-log filter (All / Unpaid / Partial / Paid) — mirrors Aerwin's chips.
           const apRows=[...payables].sort((a,b)=>String(a.apNumber||"~").localeCompare(String(b.apNumber||"~"))||String(a.dueDate||"9999").localeCompare(String(b.dueDate||"9999")));
