@@ -244,9 +244,8 @@ export default function PaymentRun({payables=[],payPays=[],prs=[],swos=[],exps=[
     const{entries,form,g}=payFor;
     if(form.method==="Check"&&!form.ref.trim()){await uiAlert("Enter the check number.");return;}
     setBusy(true);
-    // runCleared: kept for the record only. Since 2026-12-10 a run no longer
-    // lets a PO that isn't fully received through: the database caps it at what
-    // is received + 30% of the rest (migration 20261213010000) and can't see runs.
+    // runCleared: kept for the record only. recordPayments has no receipt-based
+    // cap since 2026-12-10 (Finance decides the amount), so a run needs no bypass.
     const ok=await onPayMany(entries,{date:form.date,method:form.method,bank:form.bank,ref:form.ref.trim(),note:`Payment run ${release}: ${g.name}`,runCleared:true});
     setBusy(false);
     if(ok) setPayFor(null);

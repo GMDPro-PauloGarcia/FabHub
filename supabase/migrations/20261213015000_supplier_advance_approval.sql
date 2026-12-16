@@ -103,6 +103,7 @@ end $$;
 revoke execute on function public.approve_supplier_advance(text) from public, anon;
 grant execute on function public.approve_supplier_advance(text) to authenticated;
 
+-- Superseded 2026-12-16 by 20261216010000_remove_receipt_pay_cap (no receipt cap).
 -- The payment gate: 20261213010000_pay_up_to_received's version (receipt cap,
 -- subcon skip, older bills capped too) plus the advance approval. Renumbered from
 -- 20261213010000 (pay_up_to_received used the same number, 2026-12-10), so this

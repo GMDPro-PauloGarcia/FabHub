@@ -1,3 +1,9 @@
+-- STATUS (2026-12-16): applied to production 2026-12-11 by the PR #542 session, after
+-- PR #545 had removed this cap and deleted this file (Paulo, 2026-12-10: "finance will
+-- dictate what amount will be paid"). Its cap was taken out again by
+-- 20261216010000_remove_receipt_pay_cap.sql. Kept so the history matches production:
+-- po_received_ratio / po_pay_cap exist in the database, unused.
+--
 -- Pay a supplier for what has been received (Paulo, 2026-12-10: "build on this").
 --
 -- Before: the app refused any payment beyond the 30% advance until the whole PO
