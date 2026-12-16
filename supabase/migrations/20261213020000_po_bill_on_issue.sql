@@ -21,12 +21,16 @@
 -- 4. trg_payables_one_po_bill  BEFORE INSERT on payables: an app-raised auto bill
 --                           ("Auto-created from PO …") for a PO that already has a live bill
 --                           is skipped (older app versions still insert their own).
--- 5. One-off backfill: every PO issued from 2026-09 (the bulk-approved backlog and everything
---                           since) with an issued line and NO bill at all. Each new bill's
---                           notes say it was backfilled and to check the cash sheet before
---                           paying, because some were paid outside FabHub.
---                           audit_log record_id 'po-bill-backfill-20261213' lists every bill.
---                           POs from Jun–Aug 2026 (pre-AP, 205 of 215 received) are left out.
+-- 5. Cutover (Paulo, 2026-12-10: "whatever is going to be paid Dec 1 onwards. That is the
+--                           only LIVE PO we have"): a NEW bill is raised only for a PO dated
+--                           2026-12-01 or later (po_bill_cutover()). Older POs were mostly
+--                           paid outside FabHub; Finance's list decides which of them get a
+--                           bill (a separate one-off). Editing or receiving an old PO never
+--                           raises one, and an app-raised "Auto-created" bill for an old PO is
+--                           skipped too. An existing bill still follows its PO as before.
+-- 6. One-off: every PO dated from 2026-12-01 with an issued line and NO bill gets its bill
+--                           (notes say to check the cash sheet first: some were paid from it,
+--                           e.g. Asvesti PO-1848). audit_log record_id 'po-bill-backfill-20261216'.
 --
 -- Payment rules are unchanged: a backfilled bill on a PO not received can be paid only as the
 -- ≤30% advance; the balance needs the receipt and the supplier's invoice (or a Manager's
@@ -39,9 +43,10 @@
 --   drop function if exists public.payables_one_po_bill();
 --   drop function if exists public.po_raise_bill(text);
 --   drop function if exists public.po_po_total(text);
+--   drop function if exists public.po_bill_cutover();
 --   Backfilled bills with no payment: update public.payables set status = 'Cancelled'
 --     where id::text in (select jsonb_array_elements_text(snapshot->'bill_ids')
---                          from public.audit_log where record_id = 'po-bill-backfill-20261213')
+--                          from public.audit_log where record_id = 'po-bill-backfill-20261216')
 --       and coalesce(paid_amount, 0) = 0;
 
 create or replace function public.po_po_total(p_po text)
@@ -59,6 +64,18 @@ returns numeric language sql stable security definer set search_path = pg_catalo
   select round(a.aft + case when a.vat then a.aft * 0.12 else 0 end, 2) from a
 $$;
 revoke execute on function public.po_po_total(text) from public, anon, authenticated;
+
+-- POs dated before this get no new bill from the server or the app (see 5 above).
+create or replace function public.po_bill_cutover() returns date
+language sql immutable set search_path = pg_catalog, public as $$ select date '2026-12-01' $$;
+revoke execute on function public.po_bill_cutover() from public, anon;
+grant execute on function public.po_bill_cutover() to authenticated;
+
+create or replace function public.po_date_of(p_po text) returns date
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select min(coalesce(r.po_date, r.created_at::date)) from public.purchase_requests r where r.po_number = p_po
+$$;
+revoke execute on function public.po_date_of(text) from public, anon, authenticated;
 
 create or replace function public.po_raise_bill(p_po text, p_note text default null)
 returns text language plpgsql security definer set search_path = pg_catalog, public as $$
@@ -90,6 +107,8 @@ begin
     end if;
     return v_bill.id::text;
   end if;
+  -- Cutover: no new bill for a PO dated before 2026-12-01 (Finance's list decides those).
+  if coalesce(public.po_date_of(p_po), current_date) < public.po_bill_cutover() then return null; end if;
 
   select r.supplier, r.account_code into v_l
     from public.purchase_requests r
@@ -137,6 +156,14 @@ create or replace trigger trg_po_raise_bill after insert or update of status on 
 create or replace function public.payables_one_po_bill()
 returns trigger language plpgsql security definer set search_path = pg_catalog, public as $$
 begin
+  -- An app-raised bill for a PO from before the cutover (an old app editing an
+  -- old PO): skipped, like the server (see 5 above).
+  if public.app_role() <> '' and coalesce(new.notes, '') like 'Auto-created from PO %'
+     and nullif(trim(coalesce(new.po_number, '')), '') is not null
+     and not exists (select 1 from public.payables x where x.id = new.id)
+     and coalesce(public.po_date_of(new.po_number), current_date) < public.po_bill_cutover() then
+    return null;
+  end if;
   if coalesce(new.notes, '') like 'Auto-created from PO %'
      and nullif(trim(coalesce(new.po_number, '')), '') is not null
      and not exists (select 1 from public.payables x where x.id = new.id)
@@ -152,42 +179,34 @@ revoke execute on function public.payables_one_po_bill() from public, anon, auth
 create or replace trigger trg_payables_one_po_bill before insert on public.payables
   for each row execute function public.payables_one_po_bill();
 
--- 5. One-off backfill
+-- 6. One-off: POs dated from the cutover with an issued line and no bill at all.
 do $$
 declare
-  v_po   record;
-  v_id   text;
-  v_ids  jsonb := '[]'::jsonb;
-  v_n    int := 0;
-  v_sum  numeric := 0;
+  v_po  record;
+  v_id  text;
+  v_ids jsonb := '[]'::jsonb;
+  v_amt numeric := 0;
 begin
-  if exists (select 1 from public.audit_log where record_id = 'po-bill-backfill-20261213') then
-    return;   -- already run
-  end if;
+  if exists (select 1 from public.audit_log where record_id = 'po-bill-backfill-20261216') then return; end if;
   for v_po in
-    select r.po_number,
-           max(r.approved_by) ab
+    select r.po_number
       from public.purchase_requests r
-     where coalesce(r.po_number, '') <> ''
+     where r.po_number like 'PO-%'
      group by r.po_number
     having bool_or(r.status in ('PO Issued', 'Partially Delivered', 'Delivered'))
-       and min(coalesce(r.po_date::date, r.created_at::date)) >= date '2026-09-01'
-       and not exists (select 1 from public.payables p
-                        where p.po_number = r.po_number or p.po_id = r.po_number)
+       and min(coalesce(r.po_date, r.created_at::date)) >= public.po_bill_cutover()
+       and not exists (select 1 from public.payables b where b.po_number = r.po_number or b.po_id = r.po_number)
      order by r.po_number
   loop
     v_id := public.po_raise_bill(v_po.po_number,
-              'Backfilled 2026-12-13 (' ||
-              case when v_po.ab ilike 'Bulk%' then v_po.ab else 'bill was never raised' end ||
-              '): check the cash sheet for an earlier payment before paying');
+              'Raised 2026-12-16 (bill was never raised): check the cash sheet for a payment before paying');
     if v_id is not null then
       v_ids := v_ids || to_jsonb(v_id);
-      v_n := v_n + 1;
-      v_sum := v_sum + (select amount from public.payables where id = v_id);
+      v_amt := v_amt + coalesce((select amount from public.payables where id = v_id), 0);
     end if;
   end loop;
   insert into public.audit_log (table_name, record_id, action, performed_by, performed_at, reason, snapshot)
-  values ('payables', 'po-bill-backfill-20261213', 'po_bill_backfill', 'system', now(),
-          format('%s bills raised for issued POs with no bill, ₱%s', v_n, to_char(v_sum, 'FM999,999,990.00')),
-          jsonb_build_object('bill_ids', v_ids, 'count', v_n, 'amount', v_sum));
+  values ('payables', 'po-bill-backfill-20261216', 'po_bill_backfill', 'system', now(),
+          'Bills raised for POs dated from 2026-12-01 that had none (Paulo, 2026-12-10; applied 2026-12-16)',
+          jsonb_build_object('bill_ids', v_ids, 'count', jsonb_array_length(v_ids), 'amount', v_amt));
 end $$;
