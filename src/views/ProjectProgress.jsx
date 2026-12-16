@@ -1,7 +1,7 @@
 import React,{useState,useMemo} from "react";
 import {toastEmit,useIsMobile} from "../shared";
 import ProgressReportModal from "./ProgressReportModal";
-import {projDisplayName,isConstructionDeal,PUNCHLIST_MIN_PCT,LOST_STAGES,isMotherPO,FAB_PROGRESS_STEPS,PROGRESS_STEP_CLR,progressStepLabel} from "../core";
+import {projDisplayName,isConstructionDeal,PUNCHLIST_MIN_PCT,onProgressList,FAB_PROGRESS_STEPS,PROGRESS_STEP_CLR,progressStepLabel} from "../core";
 
 // ─── PROGRESS (Operations › Progress) ───────────────────────────────────────
 // Agreed with Paulo 2026-11-07: instead of PM Updates, Blockers and Scope
@@ -38,8 +38,8 @@ const pgNorm=s=>String(s||"").replace(/\s*\([^)]*\)\s*$/,"").trim().toLowerCase(
 // for retention; Completed), dead deals, and mother POs (a standby umbrella has
 // no work of its own; its sub-projects carry the progress). Before 2026-11-21
 // only Completed was hidden, so 95 closed-out jobs sat here as "Not set".
-const PG_DONE_STAGES=["12 · Close-Out","14 · Completed",...LOST_STAGES];
-const pgOnProgressPage=d=>!PG_DONE_STAGES.includes(d.stage)&&!isMotherPO(d);
+// Same rule as Manager Home: onProgressList (src/core.js).
+const pgOnProgressPage=onProgressList;
 const pgToday=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,10); // Manila
 const pgDaysLate=due=>{if(!due) return 0;const t=pgToday();return due<t?Math.round((new Date(t)-new Date(due))/86400000):0;};
 const pgAgo=t=>{if(!t) return "";const d=Math.floor((Date.now()-new Date(t).getTime())/86400000);return d<=0?"today":d===1?"yesterday":`${d} days ago`;};
