@@ -2,7 +2,7 @@ import React,{useState,useEffect,useCallback,useMemo} from "react";
 import {today as TODAY,Modal,Fld,Inp,ProjectSelect,AccountSelect,uiAlert,uiPrompt,uiConfirm,useIsMobile} from "../shared";
 import {projDisplayName} from "../core";
 import {supabase,isSupabaseReady,sbUploadFile,sbGetPublicUrl} from "../supabaseClient";
-import {num,r2,php2,vendorKey} from "../data/ledger";
+import {num,r2,php2,vendorKey,liqLineProject,liqTagMismatch} from "../data/ledger";
 import {chip,linkBtn} from "./Ledgers";
 
 // ─── LIQUIDATIONS (refills with receipts) ──────────────────────────────────
@@ -21,6 +21,19 @@ import {chip,linkBtn} from "./Ledgers";
 // it or returns the liquidation; Checked saves only with every line coded, in
 // the same update (liquidations_guard lets Finance change lines while
 // Submitted). Expense Reports books each line on its account_code.
+// Project per line (Paulo, 2026-12-10: "per line item may tagged project and
+// account"): every receipt line carries its own project / cost center
+// (items[].project_id) next to its account code, so one card statement or
+// petty-cash refill can cover several projects and still land on each. No
+// default (Paulo, 2026-12-10: "per project per item"): every line starts blank
+// and is picked on its own, so nothing is tagged by accident. The database
+// still requires liquidations.project_id; the app sends the project carrying
+// the most money. Finance confirms or changes both at Check (a line saved
+// before this, with no project of its own, starts blank there too).
+// liquidations_guard refuses a line without a project or an account code
+// (migration
+// 20261212030000_liquidation_line_project_account.sql). Readers use
+// liqLineProject (src/data/ledger.js). Keep them in sync.
 
 const C={ink:"#0f172a",muted:"#64748b",faint:"#94a3b8",line:"#e2e8f0",ok:"#059669",warn:"#d97706",bad:"#dc2626",navy:"#0B2545",blue:"#2563eb"};
 export const LIQ_STATUS={
@@ -38,7 +51,7 @@ export const LIQ_STATUS={
 const FIN_ROLES=["Manager","Finance","FinanceAssistant"];
 const btnS=(clr,ghost)=>({background:ghost?"#fff":clr,color:ghost?clr:"#fff",border:`1px solid ${clr}`,borderRadius:8,padding:"7px 12px",fontSize:".76rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"});
 export const liqFromSb=r=>({...r,items:Array.isArray(r.items)?r.items:[],amount:num(r.amount)});
-const blankLine=()=>({date:TODAY,supplier:"",description:"",amount:"",account_code:"",receipt_path:"",no_receipt:""});
+const blankLine=(project_id="")=>({date:TODAY,supplier:"",description:"",amount:"",account_code:"",project_id,receipt_path:"",no_receipt:""});
 const lineEmpty=it=>!num(it.amount)&&!String(it.description||"").trim()&&!String(it.supplier||"").trim()&&!it.receipt_path;
 
 // ── Paste a list (Paulo, 2026-12-09: "can I just upload a list and not enter it
@@ -129,16 +142,22 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   const projOpts=useMemo(()=>deals.filter(d=>d&&d.id&&!d.isCostCenter).map(d=>({value:d.id,label:projDisplayName(d)})).sort((a,b)=>a.label.localeCompare(b.label)),[deals]);
   const ccOpts=useMemo(()=>costCenters.filter(d=>d&&d.id).map(d=>({value:d.id,label:d.contact||d.client||"Cost center"})),[costCenters]);
   // A pasted Project cell → the one project / cost center whose name, CE no. or
-  // JO no. contains it; anything else is left for the form's "Charged to".
+  // JO no. contains it; anything else starts on the default project and is flagged on the line.
   const allOpts=useMemo(()=>[...ccOpts.map(o=>({...o,cc:true})),...projOpts],[ccOpts,projOpts]);
-  const optLabel=id=>{const o=allOpts.find(x=>x.value===id);return o?(o.cc?"🏷 ":"")+o.label:"";};
+  const projChoices=<>
+    {ccOpts.length>0&&<optgroup label="GMD cost centers (not a client project)">{ccOpts.map(o=><option key={o.value} value={o.value}>🏷 {o.label}</option>)}</optgroup>}
+    <optgroup label="Projects">{projOpts.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup></>;
   const findProject=t=>{
     const s=String(t||"").trim().toLowerCase();if(s.length<3) return "";
     const exact=allOpts.filter(o=>o.label.toLowerCase()===s);if(exact.length===1) return exact[0].value;
     const hit=allOpts.filter(o=>{const d=dealById.get(o.value)||{};return [o.label,d.ceNo,d.client,d.contact].some(x=>String(x||"").toLowerCase().includes(s));});
     return hit.length===1?hit[0].value:"";
   };
-  const chargeLabel=r=>{if(!r.project_id) return r.charge_to||"—";const d=dealById.get(r.project_id);return d?(d.isCostCenter?"🏷 "+(d.contact||d.client):projDisplayName(d)):"Project";};
+  const projLabel=id=>{const d=id&&dealById.get(id);return d?(d.isCostCenter?"🏷 "+(d.contact||d.client):projDisplayName(d)):"Project";};
+  const lineProjects=r=>[...new Set((r.items||[]).map(it=>liqLineProject(r,it)).filter(Boolean))];
+  const chargeLabel=r=>{const ps=lineProjects(r);if(ps.length>1) return `${ps.length} projects / cost centers`;
+    const id=ps[0]||r.project_id;return id?projLabel(id):(r.charge_to||"—");};
+  const mismatchOf=(code,pid)=>liqTagMismatch(code,pid&&dealById.get(pid));
   const mineRow=r=>r.requested_by===me;
   const ownForCheck=r=>mineRow(r)||String(r.payee||"").trim().toLowerCase()===myName.trim().toLowerCase();
 
@@ -149,7 +168,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     all:rows,
   };
   const ql=q.trim().toLowerCase();
-  const shown=(lists[tab]||[]).filter(r=>!ql||[r.liq_no,r.payee,r.purpose,r.requester_name,chargeLabel(r)].some(x=>String(x||"").toLowerCase().includes(ql)));
+  const shown=(lists[tab]||[]).filter(r=>!ql||[r.liq_no,r.payee,r.purpose,r.requester_name,chargeLabel(r),...lineProjects(r).map(projLabel)].some(x=>String(x||"").toLowerCase().includes(ql)));
 
   // ── save helpers (insert / update only) ─────────────────────────────────
   const fail=async(title,e)=>{await uiAlert({title,message:e?.message||String(e||"Try again.")});};
@@ -165,14 +184,14 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   const startNew=()=>setForm({payee:myName,purpose:"",project_id:"",charge_to:"",items:[blankLine()]});
   useEffect(()=>{if(newSeq>lastNewSeq){lastNewSeq=newSeq;setForm({payee:myName,purpose:"",project_id:"",charge_to:"",items:[blankLine()]});}},[newSeq,myName]);
   const startEdit=r=>setForm({id:r.id,status:r.status,payee:r.payee,purpose:r.purpose,project_id:r.project_id||"",charge_to:r.charge_to||"",
-    items:(r.items||[]).map(it=>({...blankLine(),...it,amount:String(it.amount??"")}))});
+    items:(r.items||[]).map(it=>({...blankLine(),...it,project_id:it.project_id||"",amount:String(it.amount??"")}))});
   const setF=(k,v)=>setForm(f=>({...f,[k]:v}));
   // Manager / Finance only (App passes onCreateCostCenter just to them).
   const newCostCenter=async()=>{
     const name=await uiPrompt("Name the new cost center (e.g. GMD Office Renovation 2026). Use it for GMD's own spending, not a client project.");
     if(!name||!String(name).trim()) return;
     const id=await onCreateCostCenter(String(name).trim());
-    if(id&&typeof id==="string") setF("project_id",id);
+    if(id&&typeof id==="string") await uiAlert(`Cost center "${String(name).trim()}" added. Pick it on the lines it applies to.`);
   };
   const applyPaste=async()=>{
     const{lines,skipped}=parsePastedList(paste);
@@ -183,15 +202,15 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
       const code=codes.has(l.account_code)?l.account_code:"";if(l.account_code&&!code) badCode++;
       const pid=l.projectText?findProject(l.projectText):"";if(l.projectText&&!pid) badProj++;
       if(!l.date) noDate++;
-      return {...blankLine(),date:l.date||today,supplier:l.supplier,description:l.description,amount:l.amount,account_code:code,
-        ...(pid?{project_id:pid}:{}),...(l.projectText&&!pid?{project_text:l.projectText}:{})};
+      return {...blankLine(pid),date:l.date||today,supplier:l.supplier,description:l.description,amount:l.amount,account_code:code,
+        ...(l.projectText&&!pid?{project_text:l.projectText}:{})};
     });
     setForm(f=>({...f,items:[...f.items.filter(it=>!lineEmpty(it)),...add]}));
     setPaste(null);
     const notes=[`${add.length} line${add.length===1?"":"s"} added (${php2(add.reduce((s2,l)=>s2+num(l.amount),0))}).`];
     if(skipped.length) notes.push(`${skipped.length} row${skipped.length===1?"":"s"} skipped: ${skipped.slice(0,6).map(x=>`row ${x.row} (${x.why})`).join(", ")}${skipped.length>6?"…":""}. A card credit or refund isn't a receipt line: leave it out.`);
     if(badCode) notes.push(`${badCode} account code${badCode===1?"":"s"} not on the Chart of Accounts: pick them on the lines.`);
-    if(badProj) notes.push(`${badProj} project${badProj===1?"":"s"} not recognised: those lines use "Charged to" above, or fix the name and paste again.`);
+    if(badProj) notes.push(`${badProj} project${badProj===1?"":"s"} not recognised: pick them on the lines.`);
     if(noDate) notes.push(`${noDate} line${noDate===1?"":"s"} had no readable date and got today's: check them.`);
     if(notes.length>1) await uiAlert({title:"List pasted",message:notes.join("\n\n")});
   };
@@ -211,49 +230,37 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     const f=form;
     const items=f.items.filter(it=>num(it.amount)>0||String(it.description||"").trim()).map(it=>({
       date:it.date||today,supplier:String(it.supplier||"").trim(),description:String(it.description||"").trim(),
-      amount:r2(it.amount),account_code:String(it.account_code||"").trim(),receipt_path:it.receipt_path||"",
-      no_receipt:it.receipt_path?"":(String(it.no_receipt||"").trim()||(f.card?CARD_NO_RECEIPT:"")),
-      _project:it.project_id||""}));
+      amount:r2(it.amount),account_code:String(it.account_code||"").trim(),project_id:it.project_id||"",receipt_path:it.receipt_path||"",
+      no_receipt:it.receipt_path?"":(String(it.no_receipt||"").trim()||(f.card?CARD_NO_RECEIPT:""))}));
     // Same checks as liquidations_guard, so the person sees them before saving.
     if(String(f.purpose||"").trim().length<3){await uiAlert("Say what the money was for.");return;}
-    if(!f.project_id&&items.some(it=>!it._project)){await uiAlert("Pick the project or cost center this is charged to (lines without their own project use it).");return;}
     if(!items.length){await uiAlert("Add at least one receipt line.");return;}
     for(let i=0;i<items.length;i++){
       const it=items[i];
       if(!(it.amount>0)){await uiAlert(`Line ${i+1}: enter an amount above zero.`);return;}
       if(it.description.length<3){await uiAlert(`Line ${i+1}: say what it was for.`);return;}
+      if(!it.project_id){await uiAlert(`Line ${i+1}: pick the project or cost center it is for.`);return;}
       if(accounts.length&&!it.account_code){await uiAlert(`Line ${i+1}: pick the account code (what kind of expense it is). Finance checks it.`);return;}
       if(!it.receipt_path&&it.no_receipt.length<3){await uiAlert(`Line ${i+1}: attach the receipt, or say why there is none.`);return;}
     }
-    // One liquidation per project / cost center: a pasted list can cover several.
-    const groups=new Map();
-    items.forEach(({_project,...it})=>{const pid=_project||f.project_id;if(!groups.has(pid)) groups.set(pid,[]);groups.get(pid).push(it);});
-    const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:f.project_id||null,charge_to:"",items:groups.get(f.project_id)||[]};
+    const warn=items.map((it,i)=>{const m=mismatchOf(it.account_code,it.project_id);return m?`Line ${i+1} (${it.description}): ${m}`:"";}).filter(Boolean);
+    if(warn.length&&!(await uiConfirm({title:"Check the project and account",confirmLabel:"Submit anyway",
+      message:`${warn.slice(0,8).join("\n")}${warn.length>8?`\n…and ${warn.length-8} more`:""}\n\nFix the line's project or account if it's wrong. Submit anyway if it's right; Finance checks it.`}))) return;
+    // The database still keeps one project on the liquidation: the one carrying
+    // the most money. Lines keep their own.
+    const byProj=new Map();items.forEach(it=>byProj.set(it.project_id,(byProj.get(it.project_id)||0)+it.amount));
+    const head=[...byProj.entries()].sort((a,b)=>b[1]-a[1])[0][0];
+    const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:head,charge_to:"",items};
     if(f.id){
-      if(groups.size>1||!groups.has(f.project_id)){await uiAlert("Some lines are charged to another project. An existing liquidation keeps one project: remove those lines and submit them as a new liquidation.");return;}
       const ok=await patch(f.id,{...body,...(f.status==="Returned"?{status:"Submitted"}:{})});
       if(ok) setForm(null);
       return;
     }
-    if(groups.size>1){
-      const list=[...groups.entries()].map(([pid,its])=>`• ${optLabel(pid)||"Project"}: ${its.length} line${its.length===1?"":"s"}, ${php2(its.reduce((s2,it)=>s2+num(it.amount),0))}`).join("\n");
-      if(!(await uiConfirm({title:`Submit ${groups.size} liquidations?`,message:`This list covers ${groups.size} projects / cost centers, so it goes in as one liquidation each:\n\n${list}`}))) return;
-    }
     setBusy(true);
-    const made=[],failed=[];
-    for(const [pid,its] of groups){
-      const{data,error}=await supabase.from("liquidations").insert({...body,project_id:pid,items:its}).select("*").maybeSingle();
-      if(error||!data) failed.push({pid,its,error}); else made.push(liqFromSb(data));
-    }
+    const{data,error}=await supabase.from("liquidations").insert(body).select("*").maybeSingle();
     setBusy(false);
-    if(made.length) setRows(rs=>[...made,...rs]);
-    if(failed.length){
-      // Keep only what didn't go in, so a retry can't submit a line twice.
-      const keep=new Set(failed.map(x=>x.pid));
-      setForm(fx=>({...fx,items:fx.items.filter(it=>keep.has(it.project_id||fx.project_id))}));
-      await fail(made.length?`${made.length} submitted, ${failed.length} not`:"Not submitted",failed[0].error||"Try again.");
-      return;
-    }
+    if(error||!data){await fail("Not submitted",error||"Try again.");return;}
+    setRows(rs=>[liqFromSb(data),...rs]);
     setForm(null);
     setTab("mine");
   };
@@ -266,13 +273,15 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     rows.filter(r=>["Checked","Approved","Paid"].includes(r.status)).sort((a,b)=>String(a.checked_at||"").localeCompare(String(b.checked_at||""))).forEach(r=>(r.items||[]).forEach(it=>{if(it.account_code&&it.supplier) m.set(vendorKey(it.supplier),String(it.account_code));}));
     return k=>(k&&m.get(vendorKey(k)))||"";
   },[payables,rows]);
-  const[coding,setCoding]=useState(null);   // {r, codes[]}
-  const check=r=>setCoding({r,codes:r.items.map(it=>String(it.account_code||codeHint(it.supplier)||""))});
+  const[coding,setCoding]=useState(null);   // {r, codes[], projs[]}
+  const check=r=>setCoding({r,codes:r.items.map(it=>String(it.account_code||codeHint(it.supplier)||"")),projs:r.items.map(it=>it.project_id||"")});
   const saveCheck=async()=>{
-    const {r,codes}=coding;
+    const {r,codes,projs}=coding;
     const miss=codes.findIndex(c=>!c);
     if(miss>=0){await uiAlert(`Line ${miss+1}: pick its account.`);return;}
-    const items=r.items.map((it,i)=>({...it,account_code:codes[i]}));
+    const missP=projs.findIndex(p=>!p);
+    if(missP>=0){await uiAlert(`Line ${missP+1}: pick its project or cost center.`);return;}
+    const items=r.items.map((it,i)=>({...it,account_code:codes[i],project_id:projs[i]}));
     const ok=await patch(r.id,{status:"Checked",items});
     if(ok) setCoding(null);
   };
@@ -350,7 +359,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               <div style={{marginTop:8,borderTop:"1px solid #f1f5f9",paddingTop:6}}>
                 {r.items.map((it,i)=>(
                   <div key={i} style={{display:"flex",justifyContent:"space-between",gap:10,fontSize:".74rem",color:C.muted,padding:"3px 0",flexWrap:"wrap"}}>
-                    <span>{it.date||""} · {it.supplier?it.supplier+" · ":""}<span style={{color:C.ink}}>{it.description}</span> · {it.account_code?<span style={{color:C.ink}}>{acctName(it.account_code)}</span>:<span style={{color:C.bad}}>no account code</span>} · {it.receipt_path?receiptLink(it.receipt_path):<span style={{color:C.warn}}>no receipt: {it.no_receipt}</span>}</span>
+                    <span>{it.date||""} · {it.supplier?it.supplier+" · ":""}<span style={{color:C.ink}}>{it.description}</span> · <span style={{color:C.navy}}>{projLabel(liqLineProject(r,it))}</span> · {it.account_code?<span style={{color:C.ink}}>{acctName(it.account_code)}</span>:<span style={{color:C.bad}}>no account code</span>}{mismatchOf(it.account_code,liqLineProject(r,it))&&<span style={{color:C.warn}} title={mismatchOf(it.account_code,liqLineProject(r,it))}> ⚠</span>} · {it.receipt_path?receiptLink(it.receipt_path):<span style={{color:C.warn}}>no receipt: {it.no_receipt}</span>}</span>
                     <span style={{whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{php2(it.amount)}</span>
                   </div>
                 ))}
@@ -360,9 +369,10 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
         );
       })}
 
-      {coding&&(()=>{const {r,codes}=coding;const setCode=(i,c)=>setCoding(x=>({...x,codes:x.codes.map((v,j)=>j===i?c:v)}));
+      {coding&&(()=>{const {r,codes,projs}=coding;const setCode=(i,c)=>setCoding(x=>({...x,codes:x.codes.map((v,j)=>j===i?c:v)}));
+        const setProj=(i,p)=>setCoding(x=>({...x,projs:x.projs.map((v,j)=>j===i?p:v)}));
         return <Modal open title={`Check ${r.liq_no||""} · ${php2(r.amount)}`} onClose={()=>!busy&&setCoding(null)} wide>
-          <div style={{fontSize:".76rem",color:C.muted,marginBottom:10}}>{r.payee} · {r.purpose} · {chargeLabel(r)}<br/>Open each receipt, check it matches, and confirm every line's account (correct it, or Return the liquidation). Expense Reports books each line on this code.</div>
+          <div style={{fontSize:".76rem",color:C.muted,marginBottom:10}}>{r.payee} · {r.purpose} · {chargeLabel(r)}<br/>Open each receipt, check it matches, and confirm every line's project and account (correct them, or Return the liquidation). Expense Reports and the project's costs book each line on these.</div>
           <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:10,background:"#f8fafc",border:`1px solid ${C.line}`,borderRadius:8,padding:"6px 8px"}}>
             <span style={{fontSize:".72rem",color:C.muted,fontWeight:700}}>Same account for all lines:</span>
             <div style={{flex:"1 1 220px"}}><AccountSelect value="" coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— apply to all —" onChange={c=>c&&setCoding(x=>({...x,codes:x.codes.map(()=>c)}))} style={{fontSize:".78rem",padding:"6px 24px 6px 9px"}}/></div>
@@ -373,14 +383,19 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
                 <span><b>{i+1}.</b> {it.date||""} · {it.supplier?it.supplier+" · ":""}<span style={{color:C.ink}}>{it.description}</span> · {it.receipt_path?receiptLink(it.receipt_path):<span style={{color:C.warn}}>no receipt: {it.no_receipt}</span>}</span>
                 <b style={{fontVariantNumeric:"tabular-nums"}}>{php2(it.amount)}</b>
               </div>
-              <div style={{marginTop:5}}><AccountSelect value={codes[i]} coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— Account? —" onChange={c=>setCode(i,c)}
-                style={{fontSize:".8rem",padding:"7px 26px 7px 10px",borderColor:codes[i]?C.line:C.bad}}/>
+              <div style={{marginTop:5,display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:6}}>
+                <ProjectSelect value={projs[i]} onChange={e=>setProj(i,e.target.value)} placeholder="Project or cost center…">{projChoices}</ProjectSelect>
+                <AccountSelect value={codes[i]} coa={chartOfAccounts} types={["COGS","Expense"]} noneLabel="— Account? —" onChange={c=>setCode(i,c)}
+                style={{fontSize:".8rem",padding:"7px 26px 7px 10px",borderColor:codes[i]?C.line:C.bad}}/></div>
+                {mismatchOf(codes[i],projs[i])&&<div style={{fontSize:".66rem",color:C.warn,marginTop:2,fontWeight:600}}>⚠ {mismatchOf(codes[i],projs[i])}</div>}
+                {it.project_id&&projs[i]!==it.project_id&&<div style={{fontSize:".66rem",color:C.warn,marginTop:2}}>Requester picked {projLabel(it.project_id)}.</div>}
+                {!it.project_id&&r.project_id&&<div style={{fontSize:".66rem",color:C.faint,marginTop:2}}>Entered before per-line projects: the liquidation said {projLabel(r.project_id)}. Pick this line's project.</div>}
                 {it.account_code&&codes[i]!==it.account_code&&<div style={{fontSize:".66rem",color:C.warn,marginTop:2}}>Requester picked {acctName(it.account_code)}.</div>}
-                {!it.account_code&&codes[i]&&codes[i]===codeHint(it.supplier)&&<div style={{fontSize:".66rem",color:C.faint,marginTop:2}}>Requester left it blank. Suggested: last account used for {it.supplier}.</div>}</div>
+                {!it.account_code&&codes[i]&&codes[i]===codeHint(it.supplier)&&<div style={{fontSize:".66rem",color:C.faint,marginTop:2}}>Requester left it blank. Suggested: last account used for {it.supplier}.</div>}
             </div>))}
           <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:12}}>
             <button disabled={busy} onClick={()=>setCoding(null)} style={btnS(C.muted,true)}>Cancel</button>
-            <button disabled={busy||codes.some(c=>!c)} onClick={saveCheck} style={btnS(C.ok)}>{busy?"Saving…":"Receipts match · Checked"}</button>
+            <button disabled={busy||codes.some(c=>!c)||projs.some(p=>!p)} onClick={saveCheck} style={btnS(C.ok)}>{busy?"Saving…":"Receipts match · Checked"}</button>
           </div>
         </Modal>;})()}
 
@@ -391,15 +406,9 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               <Inp value={form.payee} onChange={e=>setF("payee",e.target.value)} readOnly={!isFin}/>
             </Fld>
             <Fld label="What was it for?" required><Inp value={form.purpose} onChange={e=>setF("purpose",e.target.value)} placeholder="e.g. PRF cash purchases 11.10, site meals, pull-out"/></Fld>
-            <div style={{gridColumn:mob?undefined:"1 / -1"}}>
-              <Fld label="Charged to" required hint={form.charge_to&&!form.project_id?`Was "${form.charge_to}" (old list). Pick the project or cost center.`:`A client project, or a GMD cost center for GMD's own spending (office, tools, renovation).${onCreateCostCenter?"":" Not listed? Ask a Manager or Finance to add a cost center."}`}>
-                <ProjectSelect value={form.project_id} onChange={e=>setF("project_id",e.target.value)} placeholder="Search project, CE no., JO no., client or cost center…">
-                  <option value="">— pick a project or cost center —</option>
-                  {ccOpts.length>0&&<optgroup label="GMD cost centers (not a client project)">{ccOpts.map(o=><option key={o.value} value={o.value}>🏷 {o.label}</option>)}</optgroup>}
-                  <optgroup label="Projects">{projOpts.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
-                </ProjectSelect>
-                {onCreateCostCenter&&<button type="button" onClick={newCostCenter} style={{...linkBtn,marginTop:6,fontSize:".74rem"}}>+ New cost center</button>}
-              </Fld>
+            <div style={{gridColumn:mob?undefined:"1 / -1",fontSize:".74rem",color:C.muted}}>
+              Pick the <b>project</b> (client job) or <b>cost center</b> (GMD's own spending) on <b>each receipt line</b>.{form.charge_to&&!form.project_id?` Was "${form.charge_to}" (old list).`:""}{onCreateCostCenter?"":" Not listed? Ask a Manager or Finance to add a cost center."}
+              {onCreateCostCenter&&<> <button type="button" onClick={newCostCenter} style={{...linkBtn,fontSize:".74rem"}}>+ New cost center</button></>}
             </div>
           </div>
           {!form.id&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:10,fontSize:".76rem",color:C.ink,cursor:"pointer"}}>
@@ -425,9 +434,15 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
                     <span style={{color:C.faint}}>or</span>
                     <input value={it.no_receipt} onChange={e=>setLine(i,"no_receipt",e.target.value)} placeholder={form.card?"Receipt with the VAT filer (card charge)":"No receipt because… (e.g. jeepney fare)"} style={{flex:"1 1 200px",border:"1.5px solid #e2e8f0",borderRadius:8,padding:"6px 9px",fontFamily:"inherit",fontSize:".76rem"}}/>
                   </>}
-                {(it.project_id||it.project_text)&&<span style={{marginLeft:"auto",color:it.project_id?C.navy:C.bad,fontWeight:600}}>
-                  {it.project_id?`Charged to ${optLabel(it.project_id)}`:`"${it.project_text}" not found: uses Charged to above`}
-                  {" "}<button style={{...linkBtn,color:C.muted}} title="Use Charged to above" onClick={()=>setForm(f=>({...f,items:f.items.map((x,j)=>{if(j!==i) return x;const{project_id,project_text,...rest}=x;return rest;})}))}>✕</button></span>}
+              </div>
+              <div style={{gridColumn:"1 / -1"}}>
+                <Fld label="Project / cost center" required>
+                  <ProjectSelect value={it.project_id||""} onChange={e=>setForm(f=>({...f,items:f.items.map((x,j)=>j===i?{...x,project_id:e.target.value,project_text:undefined}:x)}))} placeholder="Search project, CE no., JO no. or cost center…">
+                    <option value="">— pick —</option>{projChoices}
+                  </ProjectSelect>
+                </Fld>
+                {it.project_text&&<div style={{fontSize:".68rem",color:C.bad,marginTop:2}}>Pasted "{it.project_text}" wasn't found: pick the project.</div>}
+                {mismatchOf(it.account_code,it.project_id)&&<div style={{fontSize:".68rem",color:C.warn,marginTop:2,fontWeight:600}}>⚠ {mismatchOf(it.account_code,it.project_id)}</div>}
               </div>
             </div>
           ))}
@@ -439,7 +454,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
             <div style={{fontSize:".9rem",fontWeight:800,color:C.ink}}>Total {php2(formTotal)}</div>
           </div>
           {paste!=null&&<div style={{border:`1px dashed ${C.blue}`,borderRadius:10,padding:10,marginTop:10}}>
-            <div style={{fontSize:".74rem",color:C.muted,marginBottom:6}}>Copy the rows from Excel (or a CSV) and paste them here. Columns: <b>Date, Store, What, Amount, Account code, Project</b>. A header row can name them in any order; Account code and Project are optional (Project: name, CE no. or JO no.). Lines are added to the form; nothing is saved until Submit.</div>
+            <div style={{fontSize:".74rem",color:C.muted,marginBottom:6}}>Copy the rows from Excel (or a CSV) and paste them here. Columns: <b>Date, Store, What, Amount, Account code, Project</b>. A header row can name them in any order; Account code and Project are optional (Project: name, CE no. or JO no.). Lines are added to the form, each on its own project; nothing is saved until Submit.</div>
             <textarea value={paste} onChange={e=>setPaste(e.target.value)} rows={7} autoFocus placeholder={"11/03/2026\tShell\tDiesel, site visit\t2,450.00\t5180\tGMD OPEX"}
               style={{width:"100%",boxSizing:"border-box",border:"1.5px solid #e2e8f0",borderRadius:8,padding:8,fontFamily:"ui-monospace,monospace",fontSize:".74rem"}}/>
             <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:6}}>

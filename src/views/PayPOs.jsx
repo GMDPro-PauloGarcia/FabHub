@@ -13,7 +13,7 @@
 // and the payment itself is recordPayments, so the database guards still decide.
 // Subcontractor bills open the full payment form (retention, certified %).
 import React, { useMemo, useState } from "react";
-import { supplierDocsStatus, supplierPayBlock, poAdvanceRoom, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
+import { supplierDocsStatus, supplierPayBlock, poAdvanceRoom, poReceivedRatio, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
 import { payBalance, payIsOpen, vendorKey } from "../data/ledger";
 
 const ppR2 = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -33,18 +33,15 @@ const ppCodeFor = (p, ccIds, activeCodes) => {
   return code;
 };
 
-// Is the PO behind a supplier bill fully received? Same test as recordPayments.
-const ppDelivered = (p, prs) => {
-  const lines = prs.filter(x => x.poNumber && x.poNumber === (p.poId || p.poNumber) && x.status !== "Cancelled");
-  if (!lines.length) return true;
-  const qty = lines.reduce((s, i) => s + (Number(i.qty) || 0), 0), got = lines.reduce((s, i) => s + (Number(i.qtyDelivered) || 0), 0);
-  return lines.every(i => i.status === "Delivered") || (qty > 0 && got >= qty);
-};
+// Is the PO behind a supplier bill fully received? Same test as the database
+// (po_received_ratio) and recordPayments.
+const ppDelivered = (p, prs) => poReceivedRatio(p.poId || p.poNumber, prs) >= 1;
 
 // What can be paid on this bill today, or the one thing holding it.
 //   {payNow, amount, note}  or  {hold, who}
-const ppStatusOf = (p, ctx) => {
-  const { prs, swos, payPays, payables, isManager, today } = ctx;
+// Also used by Orders › Purchasing (2026-12-10), so both screens say the same thing.
+export const ppStatusOf = (p, ctx) => {
+  const { prs, swos, payPays, payables, today } = ctx;
   const bal = payBalance(p);
   const approved = ((p.approvalStatus) || "Approved") === "Approved";
   if (!approved) return { hold: p.approvalStatus === "Rejected" ? "Rejected by the approver" : "Not approved yet", who: "Paolo, Mar or Paulo" };
@@ -66,11 +63,18 @@ const ppStatusOf = (p, ctx) => {
   const docsCtx = { prs, drs: ctx.drs, suppliers: ctx.suppliers, payables, payPays };
   const delivered = ppDelivered(p, prs);
   const fullBlock = supplierPayBlock(p, today, docsCtx, bal);
-  if (!fullBlock && (delivered || isManager)) return { payNow: true, amount: bal, note: delivered ? "" : "PO not fully received (Manager)" };
+  // Once the supplier docs rule passes, Finance decides the amount (Paulo,
+  // 2026-12-10): no cap for a PO that isn't fully received, only a note.
+  if (!fullBlock) return { payNow: true, amount: bal, note: delivered ? "" : `PO ${Math.round(poReceivedRatio(p.poNumber || p.poId, prs) * 100)}% received: Finance decides the amount` };
   const room = poAdvanceRoom(p.poNumber || p.poId, docsCtx);
   const adv = ppR2(Math.min(bal, room));
-  if (adv > 1 && !supplierPayBlock(p, today, docsCtx, adv)) {
-    return { payNow: true, amount: adv, advance: true, note: adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} after delivery and the invoice` : "Advance (within 30% of the PO)" };
+  // An advance needs Paolo, Mar or Paulo (approve_supplier_advance, Paulo 2026-12-09):
+  // test it as if approved, then hold it for the approver when it isn't.
+  const pa = { ...p, advanceApprovedBy: p.advanceApprovedBy || "?" };
+  if (adv > 1 && !supplierPayBlock(pa, today, docsCtx, adv)) {
+    if (!p.advanceApprovedBy && supplierPayBlock(p, today, docsCtx, adv)) return { hold: `Advance of ${ppPesoK(adv)} needs approval`, who: "Paolo, Mar or Paulo", advanceAsk: adv };
+    const by = p.advanceApprovedBy ? ` · approved by ${p.advanceApprovedBy}` : "";
+    return { payNow: true, amount: adv, advance: true, note: (adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} ${delivered ? "once the supplier's invoice is in (Procurement)" : "after delivery and the supplier's invoice"}` : "Advance (within 30% of the PO)") + by };
   }
   // One reason, the first that blocks.
   const s = supplierDocsStatus(p, docsCtx);
@@ -82,12 +86,11 @@ const ppStatusOf = (p, ctx) => {
     return { hold: `No ${m.map(x => x.toLowerCase()).join(", ")}`, who: "Procurement (supplier's invoice)" };
   }
   if (fullBlock && s.dueDate && today < s.dueDate) return { hold: `Due ${s.dueDate}`, who: s.terms ? `${s.terms} terms` : "" };
-  if (!delivered) return { hold: "PO not fully received", who: "Warehouse / Site Receiving, or a Manager" };
   return { hold: fullBlock || "Can't be paid here", who: "" };
 };
 
 export default function PayPOs({ payables = [], payPays = [], prs = [], drs = [], suppliers = [], swos = [], deals = [], chartOfAccounts = [],
-  banks = [], today, isManager = false, canPay = false, onPay, onPayForm, onHistory }) {
+  banks = [], today, isManager = false, canPay = false, onPay, onPayForm, onHistory, canApproveAdvance, onApproveAdvance }) {
   const [show, setShow] = useState("now"); // now | waiting | all
   const [q, setQ] = useState("");
   const [sel, setSel] = useState({});      // bill id → amount (string)
@@ -129,7 +132,7 @@ export default function PayPOs({ payables = [], payPays = [], prs = [], drs = []
   const totNow = groups.reduce((s, g) => s + g.payNow, 0), nNow = groups.reduce((s, g) => s + g.bills.filter(b => b.st.payNow).length, 0);
   const totWait = groups.reduce((s, g) => s + g.waiting, 0), nWait = groups.reduce((s, g) => s + g.bills.filter(b => !b.st.payNow).length, 0);
   const holdCounts = {};
-  groups.forEach(g => g.bills.forEach(b => { if (!b.st.payNow) { const h = b.st.hold.startsWith("Due ") ? "Not due yet" : b.st.hold.startsWith("No ") && b.st.hold !== "No supplier TIN" ? "No supplier invoice" : b.st.hold; holdCounts[h] = (holdCounts[h] || 0) + 1; } }));
+  groups.forEach(g => g.bills.forEach(b => { if (!b.st.payNow) { const h = b.st.advanceAsk ? "Advance needs approval" : b.st.hold.startsWith("Due ") ? "Not due yet" : b.st.hold.startsWith("No ") && b.st.hold !== "No supplier TIN" ? "No supplier invoice" : b.st.hold; holdCounts[h] = (holdCounts[h] || 0) + 1; } }));
 
   const fOf = k => ({ date: today, bank: "", method: "Online Transfer", ref: "", ...(form[k] || {}) });
   const setF = (k, patch) => setForm(f => ({ ...f, [k]: { ...fOf(k), ...patch } }));
@@ -236,6 +239,12 @@ export default function PayPOs({ payables = [], payPays = [], prs = [], drs = []
                             <div style={{ fontSize: ".74rem" }}>
                               <span style={{ color: PP_AMBER, fontWeight: 700 }}>{st.hold}</span>
                               {st.who && <span style={{ color: PP_MUTED }}> · {st.who}</span>}
+                              {st.advanceAsk && onApproveAdvance && canApproveAdvance && canApproveAdvance(p) && (
+                                <button disabled={busy === "adv:" + p.id} onClick={async () => { setBusy("adv:" + p.id); try { await onApproveAdvance(p, st.advanceAsk); } finally { setBusy(""); } }}
+                                  style={{ marginLeft: 8, border: `1px solid ${PP_GREEN}`, color: PP_GREEN, background: "#fff", borderRadius: 6, padding: "3px 9px", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: ".74rem" }}>
+                                  {busy === "adv:" + p.id ? "Approving…" : "Approve advance"}
+                                </button>
+                              )}
                             </div>
                           )}
                         </td>

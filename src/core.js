@@ -2166,6 +2166,10 @@ export const isCoaAdmin=username=>COA_ADMINS.includes(String(username||"").trim(
 // 30% of the PO's total, across all payments on that PO. Mirrors
 // po_advance_ok() in the payment docs gate, same migration.
 export const SUPPLIER_ADVANCE_PCT=30;
+// Every advance needs a named approver (Paulo, 2026-12-09). Mirrors the
+// ADVANCE_APPROVAL check in payable_payments_docs_gate and approve_supplier_advance
+// (migration 20261213015000_supplier_advance_approval.sql). Keep in sync.
+export const ADVANCE_APPROVAL_MSG="this would be an advance before delivery / the supplier's invoice / the due date. Paolo, Mar or Paulo approve the advance first (Pay now › Approve advance).";
 const ADVANCE_WAIVABLE=new Set(["Delivery Receipt (PO received)","Invoice copy","Invoice no.","Invoice date"]);
 export const poAdvanceRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
   const po=String(poNo||"").trim();
@@ -2175,6 +2179,21 @@ export const poAdvanceRoom=(poNo,{prs=[],payables=[],payPays=[]}={})=>{
   const paid=payPays.filter(x=>billIds.has(x.payableId)&&x.status!=="Cancelled"&&(x.kind||"Payment")==="Payment").reduce((s,x)=>s+(Number(x.amount)||0),0);
   return Math.max(0,Math.round((total*SUPPLIER_ADVANCE_PCT/100-paid)*100)/100);
 };
+// Share of a PO received: value received / PO value over live lines (a Delivered
+// line counts in full); 1 when every line is received or the PO has no lines.
+// Display only (Pay now, Purchasing). It caps no payment: Paulo, 2026-12-10,
+// "finance will dictate what amount will be paid".
+export const poReceivedRatio=(poNo,prs=[])=>{
+  const po=String(poNo||"").trim();
+  if(!po) return 1;
+  const lines=prs.filter(x=>x.poNumber===po&&!["Cancelled","Void"].includes(x.status));
+  if(!lines.length) return 1;
+  const rows=lines.map(x=>{const q=Number(x.qty)||0;return {q,c:Number(x.estimatedCost??x.estUnitCost)||0,got:x.status==="Delivered"?q:Math.min(q,Math.max(Number(x.qtyDelivered)||0,0))};});
+  if(rows.every(r=>r.got>=r.q)) return 1;
+  const val=rows.reduce((s,r)=>s+r.q*r.c,0);
+  if(val<=0) return 0;
+  return Math.min(1,rows.reduce((s,r)=>s+r.got*r.c,0)/val);
+};
 // Why a supplier payment dated payDate would be refused (null = allowed).
 export const supplierPayBlock=(p,payDate,ctx,amount)=>{
   const s=supplierDocsStatus(p,ctx);
@@ -2182,7 +2201,13 @@ export const supplierPayBlock=(p,payDate,ctx,amount)=>{
   // Advance: within 30% of the PO it may be paid before delivery, the supplier's
   // invoice (no., date, copy) and the due date. The balance needs all of them.
   const adv=amount!=null&&(Number(amount)||0)<=poAdvanceRoom(p.poNumber||p.poId,ctx)+1;
-  if(adv&&s.missing.every(m=>ADVANCE_WAIVABLE.has(m))) return null;
+  if(adv&&s.missing.every(m=>ADVANCE_WAIVABLE.has(m))){
+    // Paulo, 2026-12-09: an advance (docs missing or not yet due) needs the bill's
+    // advance approved by Paolo, Mar or Paulo (approve_supplier_advance).
+    const isAdvance=!s.ok||(s.dueDate&&payDate&&payDate<s.dueDate);
+    if(isAdvance&&!p.advanceApprovedBy) return `${p.apNumber||p.vendor||"This bill"}: ${ADVANCE_APPROVAL_MSG}`;
+    return null;
+  }
   if(!s.ok) return `${p.apNumber||p.vendor||"This bill"} is missing: ${s.missing.join(", ")}. A Manager can override with a reason.`;
   if(s.dueDate&&payDate&&payDate<s.dueDate) return `${p.apNumber||p.vendor||"This bill"} is not due until ${s.dueDate} (${s.terms||"invoice-date"} terms). A Manager can override with a reason.`;
   return null;
