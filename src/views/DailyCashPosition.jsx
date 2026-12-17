@@ -802,12 +802,11 @@ function DailyCashPosition({
       const off=continuity.banks.filter(b=>Math.abs(b.diff)>=1);
       let reason="";
       if(off.length){
-        const list=off.map(b=>`• ${b.name}: Beginning ${peso(b.beg)}, expected ${peso(b.expected)} → ${b.diff>0?"+":"−"}${peso(Math.abs(b.diff))}`).join("\n");
+        const list=off.map(b=>`• ${b.name}: bank says ${peso(b.beg)}, sheet says ${peso(b.expected)} → ${peso(Math.abs(b.diff))} ${b.diff>0?"more":"less"} at the bank`).join("\n");
         const why=await uiPrompt({
-          title:`Beginning doesn't follow from ${fmtDate(prevDayKey)} on ${off.length} bank${off.length===1?"":"s"}`,tone:"warning",confirmLabel:"Save with this reason",
-          message:`${list}\n\nExpected = ${fmtDate(prevDayKey)} Ending − cheques cleared since then ± rows already in this morning's balance.\n\n`+
-            `If money moved that isn't on the sheet (a deposit, an auto-debit, a bank charge, interest), cancel and add it from the Bank match box: "+ Came in" or "+ Went out". If a cheque cleared, tick it; if one was ticked but the bank hasn't taken it, untick it.\n\n`+
-            `Only if a figure was typed wrong (here or on ${fmtDate(prevDayKey)}): say what was wrong. It is kept in the Audit Trail and shown at the weekly sign-off.`
+          title:`The bank doesn't agree with the sheet on ${off.length} bank${off.length===1?"":"s"}`,tone:"warning",confirmLabel:"Save with this reason",
+          message:`${list}\n\nIf money moved or a cheque cleared, cancel and use the buttons in the yellow box at the top.\n\n`+
+            `If a figure was typed wrong, say which one. Paolo Gomez sees it on Monday.`
         });
         if(why==null) return;
         reason=String(why).trim();
@@ -1144,17 +1143,15 @@ function DailyCashPosition({
         const btn={border:"1px solid #cbd5e1",background:"#fff",borderRadius:6,padding:"3px 8px",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,color:"#334155",cursor:readOnly?"default":"pointer"};
         if(!off.length) return bankMatchOn&&(
           <div style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:10,padding:"8px 14px",marginBottom:14,fontSize:".74rem",color:"#065f46"}}>
-            ✓ <b>Bank match:</b> every bank's Beginning follows from {fmtDate(continuity.prevDayKey)} (Ending − cheques cleared since then{beforeTotal?` ± ${beforeTotal} row${beforeTotal===1?"":"s"} already in this morning's balance`:""}).
+            ✓ <b>Bank match:</b> every bank agrees with the sheet.
           </div>);
         return (
           <div style={{background:"#fffbeb",border:`1.5px solid ${bankMatchOn?"#f59e0b":"#fde68a"}`,borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:".74rem",color:"#92400e",lineHeight:1.5}}>
-            <div>⚠ <b>Bank match: Beginning doesn't follow from {fmtDate(continuity.prevDayKey)} on {off.length} bank{off.length===1?"":"s"}.</b>{" "}
-              {bankMatchOn?"Explain each one before Save:":`(Required at Save from ${fmtDate(BANK_MATCH_START)}.)`}</div>
-            <div style={{fontSize:".68rem",color:"#b45309",margin:"2px 0 6px"}}>Expected = {fmtDate(continuity.prevDayKey)} Ending − cheques cleared since then ± rows already in this morning's balance. Type each Beginning from the bank this morning; a difference is money that moved without a row on the sheet.</div>
+            <div>⚠ <b>The bank doesn't agree with the sheet on {off.length} bank{off.length===1?"":"s"}.</b>{" "}
+              {bankMatchOn?"Pick what happened:":`(Required at Save from ${fmtDate(BANK_MATCH_START)}.)`}</div>
             {off.map(b=>{const h=chequeHints(b);return (
               <div key={b.bank} style={{borderTop:"1px dashed #fde68a",padding:"6px 0"}}>
-                <div><b>{b.name}</b>: Beginning {peso(b.beg)} · expected {peso(b.expected)}
-                  <span style={{fontSize:".66rem",color:"#b45309"}}> (Ending {peso(b.prevEnd)}{b.cleared?` − cleared ${peso(b.cleared)}`:""}{b.before?` ${b.before>0?"+":"−"} already entered ${peso(Math.abs(b.before))}`:""})</span>
+                <div title={`${fmtDate(continuity.prevDayKey)} Ending ${peso(b.prevEnd)}${b.cleared?` − cheques cleared ${peso(b.cleared)}`:""}${b.before?` ${b.before>0?"+":"−"} already entered ${peso(Math.abs(b.before))}`:""} = ${peso(b.expected)}`}><b>{b.name}</b>: bank says {peso(b.beg)} · sheet says {peso(b.expected)}
                   {" → "}<b style={{color:b.diff>0?"#047857":"#b91c1c"}}>{b.diff>0?"+":"−"}{peso(Math.abs(b.diff))} {b.diff>0?"more":"less"} at the bank</b></div>
                 <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
                   {h.tick.map(c=><button key={c.id} disabled={readOnly} style={btn} onClick={()=>setCheque(c.id,{cleared:true,clearedDate:selDate,reopened:null})}>✓ Cheque #{c.checkNo||"—"} {whoOf(c)} cleared</button>)}
@@ -1164,7 +1161,7 @@ function DailyCashPosition({
                     :<button disabled={readOnly} style={btn} onClick={()=>addBeforeRow("out",b.bank,-b.diff)}>+ Went out before this morning ({peso(-b.diff)})</button>}
                 </div>
               </div>);})}
-            <div style={{fontSize:".66rem",color:"#b45309",marginTop:4}}>"+ Came in" adds a collection (link it to the Billing payment); "+ Went out" adds a payment (give it a Type: bank charge, loan auto-debit, bill…). Both are flagged ⏮ so today's Ending doesn't count them twice. Only a typing mistake is saved with a reason instead; it's kept in the Audit Trail for the weekly sign-off.</div>
+            <div style={{fontSize:".66rem",color:"#b45309",marginTop:4}}>None of these? Then a figure was typed wrong: Save asks you to say which.</div>
           </div>);
       })()}
       {lateClears>0&&(
