@@ -502,6 +502,23 @@ function DailyCashPosition({
     return {prevDayKey,missing,missingTotal:missing.reduce((s,c)=>s+n(c.amount),0),unexplained};
     // eslint-disable-next-line
   },[prevDayKey,cashPositions,floatChecks,pos.banks,selDate]);
+  // ── Same payment already on the previous sheet (2026-12-17) ──
+  // In Sep 2026 about ₱2M of transfers were keyed on the day they were sent and
+  // again on the next sheet (the ₱246,542.80 project payroll is on 4, 5 and 7 Sep;
+  // Finance's sheet and the bank have it once), so FabHub's disbursements ran high.
+  // A row with the same bank, amount and payee (first 8 letters / digits) as a row
+  // on the previous sheet is flagged ⚠ and Save asks once; "They are separate
+  // payments" is kept on the row (repeatOk) and in the Audit Trail. Never blocks.
+  const repeatKey=(r)=>`${String(r.bank||"").toLowerCase()}|${n(r.amount).toFixed(2)}|${String(payeeOf(r)||particularsOf(r)||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8)}`;
+  const repeatRows=useMemo(()=>{
+    const prev=prevDayKey?cashPositions[prevDayKey]:null;
+    const out=new Set();
+    if(!prev) return out;
+    const prevKeys=new Set((prev.disbursements?.manual||[]).filter(r=>n(r.amount)>0).map(repeatKey));
+    manualDisb.forEach((r,ri)=>{if(n(r.amount)>0&&!r.repeatOk&&prevKeys.has(repeatKey(r))) out.add(ri);});
+    return out;
+    // eslint-disable-next-line
+  },[prevDayKey,cashPositions,manualDisb]);
   // ── Possible duplicate checks ────────────────────────────────────────────
   // SOFT warning (never blocks). Real Sept cases it catches:
   //  • the same ₱110,000 Marjorie Y. Santiago check entered twice — once with no
@@ -684,7 +701,7 @@ function DailyCashPosition({
 
   // Actually persist the current day (no prompts). Used by the button after
   // confirmation, and directly by the silent auto-save paths (unmount, date-switch).
-  const persistDay=(override=null,pastEdit=null)=>{
+  const persistDay=(override=null,pastEdit=null,repeatOkRows=null)=>{
     if(readOnlyRef.current) return;
     const at=new Date().toISOString();
     // Materialize the computed Ending & Book into the saved banks so the next day carries
@@ -703,12 +720,16 @@ function DailyCashPosition({
     // Record any continuity break that was saved through, with the reason given.
     if(override) entry.override=override;
     if(pastEdit) entry.pastEdit=pastEdit;
+    if(repeatOkRows&&repeatOkRows.size) entry.repeats={vsDay:prevDayKey,rows:[...repeatOkRows].map(ri=>{const r=manualDisb[ri]||{};return `${r.bank||""} ${payeeOf(r)||particularsOf(r)} ${n(r.amount).toFixed(2)}`.trim();})};
     else if(continuity.unexplained.length) entry.unexplained=continuity.unexplained.map(u=>({bank:u.name,diff:u.diff}));
     if(duplicates.length) entry.duplicates=duplicates.map(d=>({why:d.why,a:`#${d.a.checkNo||"—"} ${whoOf(d.a)} ${n(d.a.amount).toFixed(2)}`,b:`#${d.b.checkNo||"—"} ${whoOf(d.b)} ${n(d.b.amount).toFixed(2)}${d.bCleared?` (cleared ${d.bDay})`:""}`}));
     // Only log an edit if something actually changed; always log the first save.
     const priorAudit=Array.isArray(pos.audit)?pos.audit:[];
-    const audit=(!prior||changes.length>0||override||pastEdit)?[...priorAudit,entry]:priorAudit;
-    saveDayPos(selDate,{...pos,banks:banksOut,collections:{...pos.collections,total:collTotal},audit,savedAt:at});
+    const repeatsOk=!!(repeatOkRows&&repeatOkRows.size);
+    const audit=(!prior||changes.length>0||override||pastEdit||repeatsOk)?[...priorAudit,entry]:priorAudit;
+    const disbOut=repeatsOk?manualDisb.map((r,ri)=>repeatOkRows.has(ri)?{...r,repeatOk:true}:r):manualDisb;
+    if(repeatsOk) f("disbursements.manual",disbOut);
+    saveDayPos(selDate,{...pos,disbursements:{...pos.disbursements,manual:disbOut},banks:banksOut,collections:{...pos.collections,total:collTotal},audit,savedAt:at});
     setSaved(true);clearDirty();
     loadedSavedAtRef.current=at;   // this save is now the baseline for the open day
   };
@@ -725,6 +746,17 @@ function DailyCashPosition({
       await uiConfirm({title:"Pick a Type for every payment",tone:"warning",confirmLabel:"OK",cancelLabel:"Close",
         message:`${untypedDisb?`${untypedDisb} disbursement${untypedDisb===1?"":"s"}`:""}${untypedDisb&&untypedChecks?" and ":""}${untypedChecks?`${untypedChecks} cheque${untypedChecks===1?"":"s"}`:""} on ${fmtDate(selDate)} ${untypedDisb+untypedChecks===1?"has":"have"} no Type (the rows outlined in red).\n\nPick what each one is: a supplier / subcon bill, payroll, a loan, a government remittance, rent, a transfer between GMD banks… Then Save again. Nothing is lost: the sheet keeps what you typed.`});
       return;
+    }
+    let repeatOkRows=null;
+    if(repeatRows.size){
+      const idx=[...repeatRows];
+      const list=idx.slice(0,8).map(ri=>{const r=manualDisb[ri];return `• ${(BANKS.find(b=>b.id===r.bank)||{}).name||r.bank||""} · ${payeeOf(r)||particularsOf(r)||"—"} · ${peso(n(r.amount))}`;}).join("\n");
+      const separate=await uiConfirm({title:`${idx.length} payment${idx.length===1?" is":"s are"} already on the ${fmtDate(prevDayKey)} sheet`,tone:"warning",
+        confirmLabel:idx.length===1?"It is a separate payment":"They are separate payments",cancelLabel:"Go back and remove",
+        message:`${idx.length===1?"This row has":"These rows have"} the same bank, amount and payee as a row on ${fmtDate(prevDayKey)}:\n\n${list}${idx.length>8?`\n…and ${idx.length-8} more`:""}\n\n`+
+          `A payment goes on the sheet of the day the bank paid it, once. If the bank statement shows it once, go back and delete the copy (the row marked ⚠). If the bank really paid it twice, continue: your answer is kept in the Audit Trail.`});
+      if(!separate) return;
+      repeatOkRows=new Set(idx);
     }
     // Guard: if the store is stale (the last Supabase refresh failed, so we're
     // looking at the local cache), saving now would upsert unconfirmed figures on
@@ -811,7 +843,7 @@ function DailyCashPosition({
       if(await serverIsNewer()) return;
       pastEdit={reason:String(why).trim()};
     }
-    persistDay(override,pastEdit);
+    persistDay(override,pastEdit,repeatOkRows);
   };
   // Keep the unmount auto-save pointed at the current render's persistDay (it closes
   // over the latest pos/computed figures), so leaving the page never loses the day.
@@ -1397,7 +1429,7 @@ function DailyCashPosition({
               )}
               {manualDisb.map((row,ri)=>(
                 <tr key={row.id||ri} style={{background:ri%2?C.zebra:"#fff"}}>
-                  <td style={{...td,padding:2}}>{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{bankSelect(row.bank,v=>{const md=[...manualDisb];md[ri]={...md[ri],bank:v};f("disbursements.manual",md);})}</td>
+                  <td style={{...td,padding:2}}>{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{repeatRows.has(ri)&&<span title={`Same bank, amount and payee as a row on ${fmtDate(prevDayKey)}. If the bank paid it once, delete this copy.`} style={{display:"block",color:"#b45309",background:"#fef3c7",border:"1px solid #fde68a",borderRadius:4,fontWeight:800,fontSize:".6rem",padding:"1px 4px",margin:"0 0 2px",whiteSpace:"nowrap"}}>⚠ Also on {fmtDate(prevDayKey)}</span>}{bankSelect(row.bank,v=>{const md=[...manualDisb];md[ri]={...md[ri],bank:v};f("disbursements.manual",md);})}</td>
                   {/* Editing either field saves both, moving an old one-text row to the split format */}
                   <td style={{...td,padding:2}}>{textCell(payeeRaw(row),v=>{const md=[...manualDisb];md[ri]={...md[ri],payee:v,particulars:particularsRaw(md[ri])};f("disbursements.manual",md);},"Payee")}</td>
                   <td style={{...td,padding:2}}>{textCell(particularsRaw(row),v=>{const md=[...manualDisb];md[ri]={...md[ri],payee:payeeRaw(md[ri]),particulars:v};f("disbursements.manual",md);},"e.g. Office payroll Sept 20")}</td>

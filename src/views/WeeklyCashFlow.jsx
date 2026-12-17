@@ -1,6 +1,7 @@
 import React,{useState,useMemo} from "react";
-import {today,BANKS,payeeOf,particularsOf} from "../shared";
+import {today,BANKS} from "../shared";
 import {paymentClearDate, isCashPayment} from "../core";
+import {cashFlowItems} from "../data/ledger";
 
 // ─── WEEKLY CASH FLOW SUMMARY — Owners' Review (weekly roll-up of the daily data) ───
 // Aggregates a week of collections (billing payments that clear + manual collections)
@@ -68,9 +69,17 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
   // particulars split carry only `particulars`, which is treated as the payee.
   // Expenses group by payee; particulars (e.g. "Office payroll Sept 20") vary
   // row to row and would scatter one vendor across many lines.
-  const disbFor=(date)=>(cashPositions[date]?.disbursements?.manual||[]);
-  const disbLabel=(r)=>payeeOf(r)||particularsOf(r)||"Uncategorized";
-  const disbText=(r)=>`${payeeOf(r)} ${particularsOf(r)}`;
+  // From 2026-12-17 expenses also count cheques, on the day they cleared, and
+  // leave out money moved between GMD's own banks (both sides): cashFlowItems
+  // (src/data/ledger.js). Before, only the disbursement rows counted, so every
+  // BDO cheque was missing (Sep–Dec 2026: ₱34.1M shown vs ₱47.3M on Finance's sheet).
+  const flow=useMemo(()=>cashFlowItems(cashPositions),[cashPositions]);
+  const inRange=(d)=>!!d&&d>=from&&d<=to;
+  const outsByDate=useMemo(()=>{const m={};flow.forEach(x=>{if(x.dir!=="out"||x.transfer||!x.cashDate)return;(m[x.cashDate]=m[x.cashDate]||[]).push(x);});return m;},[flow]);
+  const transferInKeys=useMemo(()=>new Set(flow.filter(x=>x.dir==="in"&&x.transfer).map(x=>x.key)),[flow]);
+  const outsFor=(date)=>outsByDate[date]||[];
+  const outLabel=(x)=>(x.list==="check"?(x.payee||String(x.raw?.particulars||"").trim()):(x.payee||x.particulars))||"Uncategorized";
+  const outText=(x)=>`${x.payee||""} ${x.list==="check"?String(x.raw?.particulars||""):(x.particulars||"")}`;
   const billingCashFor=(date)=>{
     let s=0;
     (billings||[]).forEach(b=>{if(b.status==="Cancelled")return;(b.payments||[]).forEach(p=>{if(isCashPayment(p)&&paymentClearDate(p)===date)s+=Number(p.amount||0);});});
@@ -79,7 +88,7 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
   const hasSheet=(date)=>!!cashPositions[date];
   const collectionsFor=(date)=>{
     if(!hasSheet(date)) return billingCashFor(date);
-    return (cashPositions[date]?.collections?.manualCollections||[]).reduce((s,r)=>s+n(r.amount),0);
+    return (cashPositions[date]?.collections?.manualCollections||[]).reduce((s,r,i)=>transferInKeys.has(`${date}#in#${r.id||i}`)?s:s+n(r.amount),0);
   };
   // Cash-sheet rows linked to a loan on the Loans tab (key = cashMovements' key).
   const loanKeys=useMemo(()=>{const k=new Set();(loans||[]).forEach(l=>[...(l.draws||[]),...(l.payments||[])].forEach(x=>x.cashKey&&k.add(x.cashKey)));return k;},[loans]);
@@ -87,10 +96,10 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
   // ── Daily trend ──
   const daily=useMemo(()=>dates.map(d=>{
     const coll=collectionsFor(d);
-    const exp=disbFor(d).reduce((s,r)=>s+n(r.amount),0);
+    const exp=outsFor(d).reduce((s,x)=>s+x.amount,0);
     return{date:d,coll,exp,net:coll-exp};
     // eslint-disable-next-line
-  }),[dates,billings,cashPositions]);
+  }),[dates,billings,cashPositions,flow]);
   const totColl=daily.reduce((s,r)=>s+r.coll,0);
   const totExp=daily.reduce((s,r)=>s+r.exp,0);
   const netChange=totColl-totExp;
@@ -110,17 +119,31 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
   const loanProceeds=useMemo(()=>{let s=0;
     dates.forEach(d=>(cashPositions[d]?.collections?.manualCollections||[]).forEach((r,i)=>{
       const t=String(r.particulars??r.note??"");
+      if(transferInKeys.has(`${d}#in#${r.id||i}`)) return;
       if(loanKeys.has(`${d}#in#${r.id||i}`)||(CF_LOAN_IN.test(t)&&!CF_NOT_LOAN.test(t)))s+=n(r.amount);}));
     return s;
     // eslint-disable-next-line
-  },[dates,cashPositions,loanKeys]);
+  },[dates,cashPositions,loanKeys,transferInKeys]);
   const loanRepayment=useMemo(()=>{let s=0;
-    dates.forEach(d=>disbFor(d).forEach((r,i)=>{
-      const t=disbText(r);
-      if(loanKeys.has(`${d}#out#${r.id||i}`)||/^loan/i.test(String(r.noBill||""))||(CF_LOAN_OUT.test(t)&&!CF_NOT_LOAN.test(t)))s+=n(r.amount);}));
+    dates.forEach(d=>outsFor(d).forEach(x=>{
+      const t=outText(x);
+      if(loanKeys.has(x.key)||/^loan/i.test(String(x.noBill||""))||(CF_LOAN_OUT.test(t)&&!CF_NOT_LOAN.test(t)))s+=x.amount;}));
     return s;
     // eslint-disable-next-line
-  },[dates,cashPositions,loanKeys]);
+  },[dates,flow,loanKeys]);
+  // Memos: cheques in the expenses, cheques still out, transfers left out.
+  const chequesCleared=useMemo(()=>flow.filter(x=>x.dir==="out"&&x.list==="check"&&!x.transfer&&inRange(x.cashDate)).reduce((s,x)=>s+x.amount,0),
+    // eslint-disable-next-line
+    [flow,from,to]);
+  const chequesOpen=useMemo(()=>flow.filter(x=>x.dir==="out"&&x.list==="check"&&inRange(x.date)&&(!x.cashDate||x.cashDate>to)).reduce((s,x)=>s+x.amount,0),
+    // eslint-disable-next-line
+    [flow,from,to]);
+  const transfersOut=useMemo(()=>flow.filter(x=>x.dir==="out"&&x.transfer&&inRange(x.cashDate)).reduce((s,x)=>s+x.amount,0),
+    // eslint-disable-next-line
+    [flow,from,to]);
+  const transfersIn=useMemo(()=>flow.filter(x=>x.dir==="in"&&x.transfer&&inRange(x.cashDate)).reduce((s,x)=>s+x.amount,0),
+    // eslint-disable-next-line
+    [flow,from,to]);
   // Reconciliation memo: client payments recorded in Billing for days that have a
   // cash sheet. Not added to collections (the sheet already has them); shown so
   // Finance can spot a payment that is in Billing but missing from the sheet.
@@ -133,12 +156,12 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
   // ── Expenses by category (Chart of Account) ──
   const byCat=useMemo(()=>{
     const map={};
-    dates.forEach(d=>disbFor(d).forEach(r=>{const nm=disbLabel(r);map[nm]=(map[nm]||0)+n(r.amount);}));
+    dates.forEach(d=>outsFor(d).forEach(x=>{const nm=outLabel(x);map[nm]=(map[nm]||0)+x.amount;}));
     const arr=Object.entries(map).map(([name,amount])=>({name,amount})).filter(r=>r.amount>0).sort((a,b)=>b.amount-a.amount);
     const total=arr.reduce((s,r)=>s+r.amount,0);
     return{arr,total};
     // eslint-disable-next-line
-  },[dates,cashPositions]);
+  },[dates,flow]);
 
   const fmtDate=(d)=>{const[,m,dd]=d.split("-");return`${Number(m)}/${Number(dd)}`;};
   const fmtRange=()=>{const[fy,fm,fd]=from.split("-").map(Number);const[ty,tm,td]=to.split("-").map(Number);
@@ -166,11 +189,15 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
       ["Memo: Loan Proceeds Included Above",loanProceeds.toFixed(2)],
       ["Memo: Loan Repayment Included Above",loanRepayment.toFixed(2)],
       ["Net Operating Cash Flow (excl. loan proceeds & repayment)",netOperating.toFixed(2)],
+      ["Memo: Cheques cleared (included in expenses above)",chequesCleared.toFixed(2)],
+      [`Memo: Cheques written in the ${perLc}, not cleared by its end (not counted yet)`,chequesOpen.toFixed(2)],
+      ["Memo: Transfers out to another GMD bank (not an expense)",transfersOut.toFixed(2)],
+      ["Memo: Transfers in from another GMD bank (not a collection)",transfersIn.toFixed(2)],
       ["Memo: Client payments in Billing on these days (already in the cash sheet, not added)",billingOnSheetDays.toFixed(2)],[],
       ["DAILY CASH FLOW TREND"],["Date","Collections","Expenses","Net"]];
     daily.forEach(r=>rows.push([r.date,r.coll.toFixed(2),r.exp.toFixed(2),r.net.toFixed(2)]));
     rows.push(["TOTAL",totColl.toFixed(2),totExp.toFixed(2),netChange.toFixed(2)],[],
-      ["EXPENSES BY PAYEE (FROM DAILY DISBURSEMENTS)"],["Payee","Amount","% of Total"]);
+      ["EXPENSES BY PAYEE (DISBURSEMENTS AND CLEARED CHEQUES)"],["Payee","Amount","% of Total"]);
     byCat.arr.forEach(r=>rows.push([r.name,r.amount.toFixed(2),byCat.total>0?(r.amount/byCat.total*100).toFixed(1)+"%":"0%"]));
     rows.push(["TOTAL",byCat.total.toFixed(2),"100.0%"]);
     const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
@@ -193,6 +220,10 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
     ["Memo: Loan Proceeds Included Above",loanProceeds,false,C.blue],
     ["Memo: Loan Repayment Included Above",loanRepayment,false,C.blue],
     ["Net Operating Cash Flow (excl. loan proceeds & repayment)",netOperating,true,netOperating>=0?"#047857":"#dc2626"],
+    ["Memo: Cheques cleared (included in expenses above)",chequesCleared,false,C.blue],
+    [`Memo: Cheques written in the ${perLc}, not cleared by its end (not counted yet)`,chequesOpen,false,"#64748b"],
+    ["Memo: Transfers out to another GMD bank (not an expense)",transfersOut,false,"#64748b"],
+    ["Memo: Transfers in from another GMD bank (not a collection)",transfersIn,false,"#64748b"],
     ["Memo: Client payments in Billing on these days (already in the cash sheet, not added)",billingOnSheetDays,false,"#64748b"],
   ];
 
@@ -291,7 +322,7 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
                 </tbody>
               </table>
               <div style={{fontSize:".68rem",color:"#64748b",marginTop:6,lineHeight:1.4}}>
-                Collections come from the Daily Cash Position (what reached the banks){noSheetDays?`; ${noSheetDays} day${noSheetDays>1?"s":""} with no cash sheet use the payments recorded in Billing`:""}. Loan rows count as loan money when linked on the Loans tab or named as bank-loan proceeds / amortisation; SSS and Pag-IBIG salary loans are payroll.
+                Collections come from the Daily Cash Position (what reached the banks){noSheetDays?`; ${noSheetDays} day${noSheetDays>1?"s":""} with no cash sheet use the payments recorded in Billing`:""}. Expenses include cheques on the day they cleared; transfers between GMD's own banks are left out of both. Loan rows count as loan money when linked on the Loans tab or named as bank-loan proceeds / amortisation; SSS and Pag-IBIG salary loans are payroll.
               </div>
             </div>
           </div>
@@ -334,7 +365,7 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
         {/* Two-column: category table + pie */}
         <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1.35fr 1fr",gap:0,marginTop:6}}>
           <div>
-            {sectionHdr("Expenses by Payee (from Daily Disbursements)")}
+            {sectionHdr("Expenses by Payee (disbursements and cleared cheques)")}
             <div style={{padding:"10px 12px 12px",overflowX:"auto"}}>
               <table style={{borderCollapse:"collapse",width:"100%"}}>
                 <thead><tr><th style={{...th,textAlign:"left"}}>Payee</th><th style={th}>Amount (PHP)</th><th style={{...th,width:90}}>% of Total</th></tr></thead>
@@ -363,7 +394,7 @@ function WeeklyCashFlow({cashPositions={},billings=[],loans=[],setPage,mode="wee
         </div>
 
         <div style={{padding:"8px 14px 12px",fontSize:".66rem",color:"#94a3b8",fontStyle:"italic",lineHeight:1.5,borderTop:`1px solid ${C.grid}`}}>
-          Collections = billing payments that clear in the {perLc} + manual collections. Expenses = disbursements recorded in the Daily Cash Position sheet, grouped by payee/particulars. Loan proceeds &amp; repayments are included in the totals and called out separately as memo items; Net Operating Cash Flow removes them.
+          Collections = the cash sheet's collections (billing payments that clear, on days with no sheet). Expenses = the cash sheet's disbursement rows plus cheques on the day they cleared (the bank's date), grouped by payee. A cheque not yet cleared is not counted; money moved between GMD's own banks (tagged "Bank transfer", named as a fund transfer / "BPI to BDO", or an equal out and in on the same day) is left out of both. Loan proceeds &amp; repayments are included in the totals and called out separately as memo items; Net Operating Cash Flow removes them.
         </div>
       </div>
     </div>
