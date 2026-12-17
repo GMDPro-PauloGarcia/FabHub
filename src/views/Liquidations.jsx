@@ -402,7 +402,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
         const mine=mineRow(r);
         const canEdit=(mine||isFin)&&["Submitted","Returned"].includes(r.status);
         const canCheck=isFin&&r.status==="Submitted"&&!ownForCheck(r);
-        const canReturn=isFin&&["Submitted","Checked"].includes(r.status);
+        const canReturn=isFin&&["Submitted","Checked"].includes(r.status)&&!(r.is_card&&linkedOf(r.id)>0);
         const canCancel=(isMgr&&["Submitted","Returned","Checked"].includes(r.status))||(mine&&["Submitted","Returned"].includes(r.status));
         return(
           <div key={r.id} style={{background:"#fff",border:`1px solid ${r.status==="Returned"&&mine?"#fecaca":C.line}`,borderRadius:12,padding:"10px 12px",marginBottom:8}}>
