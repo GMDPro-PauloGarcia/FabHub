@@ -24958,8 +24958,35 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
     setMode("list");
   };
 
+  // Project filter is a search box (Paulo, 2026-12-17: "Can this be a search bar
+  // instead of a drop down?"). It lists only projects that have PO lines (142 of
+  // the 333 open deals on 2026-12-17; the old dropdown offered all 333, so most
+  // picks showed nothing), newest PO first, with the PO count. Lines with no
+  // project (stock) get their own entry, and a project since lost stays
+  // findable, marked with its stage.
+  const PO_NO_PROJ="__none__";
+  const poProjKey=p=>(!p.projectId||p.projectId==="__gmd_stocks__")?PO_NO_PROJ:String(p.projectId);
+  const poProjOpts=(()=>{
+    const byId=new Map((allDeals||wonDeals||[]).map(d=>[String(d.id),d]));
+    const m=new Map();
+    prs.forEach(p=>{
+      const k=poProjKey(p);
+      const e=m.get(k)||{pos:new Set(),last:""};
+      e.pos.add(p.poNumber||p.id);
+      const dt=p.poDate||p.createdDate||"";
+      if(dt>e.last) e.last=dt;
+      m.set(k,e);
+    });
+    return [...m.entries()].map(([k,e])=>{
+      const d=byId.get(k),c=e.pos.size;
+      const name=k===PO_NO_PROJ?"No project (GMD Stocks)":d?`${projDisplayName(d)}${d.client&&d.contact?` (${d.client})`:""}`:"Project not found";
+      const lost=d&&isLostStage(d.stage)?` · ${d.stage}`:"";
+      return {k,last:e.last,label:`${name}${lost} · ${c} PO${c===1?"":"s"}`,search:k===PO_NO_PROJ?"stock stocks gmd none unlinked":""};
+    }).sort((a,b)=>b.last.localeCompare(a.last)||a.label.localeCompare(b.label));
+  })();
+
   const filteredAll=prs.filter(p=>{
-    if(filterProj!=="all"&&p.projectId!==filterProj) return false;
+    if(filterProj!=="all"&&poProjKey(p)!==filterProj) return false;
     if(filterStat!=="all"&&p.status!==filterStat) return false;
     return true;
   });
@@ -25426,18 +25453,28 @@ function ProcurementView2({jos=[],embedded=false,onEmbeddedDone,poDraft=null,cle
       {/* Pending POs the viewer may approve, approved in bulk (hidden when none). */}
       {approvePOs&&<POApprovals prs={prs} deals={allDeals||wonDeals} role={role} session={session} approvePOs={approvePOs} dpGate={id=>{const ds=allDeals||wonDeals;return <DpGate deal={ds.find(x=>x.id===id)} deals={ds} role={role} onWaiveDp={onWaiveDp} onCreditTerms={onCreditTerms}/>;}}/>}
 
-      <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap"}}>
-        <select value={filterProj} onChange={e=>setFilterProj(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 12px",fontFamily:"inherit",fontSize:".8rem",color:"#0f172a",background:"#fff",cursor:"pointer"}}>
-          <option value="all">All Projects</option>
-          {[...activeDeals].sort((a,b)=>projDisplayName(a).localeCompare(projDisplayName(b))).map(d=><option key={d.id} value={d.id}>{projDisplayName(d)}{d.client&&d.contact?` (${d.client})`:""}</option>)}
-        </select>
+      <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap",alignItems:"center"}}>
+        <div style={{flex:"1 1 260px",maxWidth:440,display:"flex",gap:6,alignItems:"center"}}>
+          <div style={{flex:1,minWidth:0}}>
+            <ProjectSelect value={filterProj==="all"?"":filterProj} onChange={e=>setFilterProj(e.target.value||"all")}
+              placeholder="🔍 Search project, CE no., JO no. or client…" noMatch="No project with POs matches"
+              style={{padding:"7px 12px",fontSize:".8rem",borderRadius:8}}>
+              {poProjOpts.map(o=><option key={o.k} value={o.k} data-search={o.search}>{o.label}</option>)}
+            </ProjectSelect>
+          </div>
+          {filterProj!=="all"&&<button onClick={()=>setFilterProj("all")} aria-label="Show all projects" title="Show all projects" style={{background:"#f1f5f9",border:"none",borderRadius:8,padding:"7px 10px",fontFamily:"inherit",fontSize:".8rem",fontWeight:700,color:"#475569",cursor:"pointer",flexShrink:0}}>✕</button>}
+        </div>
         <select value={filterStat} onChange={e=>setFilterStat(e.target.value)} style={{border:"1.5px solid #e2e8f0",borderRadius:8,padding:"7px 12px",fontFamily:"inherit",fontSize:".8rem",color:"#0f172a",background:"#fff",cursor:"pointer"}}>
           <option value="all">All Statuses</option>
           {PR_STATUSES.map(s=><option key={s}>{s}</option>)}
         </select>
       </div>
 
-      {grouped.length===0&&<div style={{textAlign:"center",padding:"32px 0",color:"#94a3b8",fontSize:".84rem"}}>No purchase orders yet. Hit + New Purchase Order to start.</div>}
+      {grouped.length===0&&<div style={{textAlign:"center",padding:"32px 0",color:"#94a3b8",fontSize:".84rem"}}>
+        {prs.length===0||(filterProj==="all"&&filterStat==="all")
+          ?"No purchase orders yet. Hit + New Purchase Order to start."
+          :<>No purchase orders match these filters. <button onClick={()=>{setFilterProj("all");setFilterStat("all");}} style={{background:"none",border:"none",color:"#2563eb",fontFamily:"inherit",fontSize:".84rem",fontWeight:700,cursor:"pointer",padding:0}}>Clear filters</button></>}
+      </div>}
       {(role==="Manager"||isProcurementRole(role))&&poListTab==="list"&&poGroupList.length>0&&(
         <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:10,flexWrap:"wrap"}}>
           <label style={{display:"flex",alignItems:"center",gap:6,fontSize:".78rem",color:"#475569",cursor:"pointer",fontWeight:600}}>
