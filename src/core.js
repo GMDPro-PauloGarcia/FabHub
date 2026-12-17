@@ -568,6 +568,13 @@ export const canonRole = r => RLS_ROLE_MAP[r] || r;
 // without the watermarks"); before that, Managers only.
 export const BOQ_CLEAN_PDF_ROLES = ["Manager","Sales","SalesOpsAdmin"];
 export const boqPdfClean = r => BOQ_CLEAN_PDF_ROLES.includes(canonRole(r));
+// BOQ markup vs margin (Paulo, 2026-12-17). Markup is on cost (price = cost ×
+// (1 + markup)); margin is on the selling price ((price − cost) / price). A 30%
+// markup is a 23.1% margin. The floor is a warning only, never a block.
+export const BOQ_MIN_MARGIN_PCT = 50;
+export const marginOfMarkup = mk => { const m = Number(mk) || 0; return m > -100 ? m / (100 + m) * 100 : 0; };
+export const markupForMargin = mg => { const m = Number(mg) || 0; return m < 100 ? m / (100 - m) * 100 : 0; };
+export const marginPct = (cost, price) => price > 0 ? (price - cost) / price * 100 : null;
 // True for anyone on the procurement desk (buyer or the approving manager).
 // Use this for every UI/ability gate that should cover both; keep === checks
 // only where the manager and the buyer must be told apart (i.e. PO approval).

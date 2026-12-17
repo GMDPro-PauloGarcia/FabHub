@@ -3,7 +3,7 @@ import {today,uid,KEYS,Card,uiConfirm,addPrintClose,docLogo,ProjectSelect} from 
 import {supabase,isSupabaseReady,sbInsert,sbUpdate,sbDelete} from "../supabaseClient";
 // Clearing a deal's BOQ is Manager-only, also enforced by migration
 // 20261006010000_deals_boq_safeguards.sql — keep in sync.
-import {canonRole,NET_DAY_OPTIONS,boqPdfClean,WON_STAGES} from "../core";
+import {canonRole,NET_DAY_OPTIONS,boqPdfClean,WON_STAGES,BOQ_MIN_MARGIN_PCT,marginOfMarkup,markupForMargin,marginPct} from "../core";
 import {downloadBoqXlsx,boqXlsxFileName} from "./boqExcel";
 import {useSharePdf,openPdfTab} from "./SharePdf";
 
@@ -356,6 +356,7 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
   // and its markup % in `markup`; the client-facing `unitCost`/`total` are the
   // marked-up figures used everywhere else (print, CSV, totals, VAT).
   const[markupPct,setMarkupPct]=useState("");
+  const[targetMg,setTargetMg]=useState(""); // margin % typed by the user; turned into a markup
   const roundP=n=>Math.round((Number(n)||0)*100)/100;
   // Quantities are kept to 2 decimals (Excel import and typed entry). The
   // toPrecision step stops float noise rounding the wrong way (1.275 → 1.28,
@@ -1185,13 +1186,26 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
         const directTotal=items.reduce((s,it)=>s+((it.baseCost!=null?it.baseCost:it.unitCost)||0)*(it.qty||0),0);
         const applied=items.some(it=>Number(it.markup)>0);
         const inSync=items.every(it=>Number(it.markup||0)===m);
-        return(
-          <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:12,padding:"10px 14px",marginBottom:12,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        const fmtPct=v=>v==null?"—":(Math.round(v*10)/10).toLocaleString("en-PH")+"%";
+        const fmtP=v=>"₱"+Math.round(v).toLocaleString("en-PH");
+        const mgGross=marginPct(directTotal,grandTotal);
+        const mgNet=marginPct(directTotal,netTotal);
+        const below=directTotal>0&&mgNet!=null&&mgNet<BOQ_MIN_MARGIN_PCT;
+        const setFromMargin=()=>{
+          if(editLocked)return;
+          const mg=Number(targetMg);
+          if(!(mg>=0&&mg<100)){toastEmit&&toastEmit("Margin must be from 0 to under 100%","error");return;}
+          const mk=Math.round(markupForMargin(mg)*100)/100;
+          markEdited();setMarkupPct(String(mk));
+          toastEmit&&toastEmit(`${mg}% margin = ${mk}% markup. Click Apply to all to put it on every line.`,"success");
+        };
+        return(<>
+          <div style={{background:"#fffbeb",border:"1.5px solid #fde68a",borderRadius:12,padding:"10px 14px",marginBottom:below?6:12,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
             <div style={{display:"flex",alignItems:"center",gap:7}}>
               <span style={{fontSize:"1rem"}}>📈</span>
               <div>
                 <div style={{fontWeight:800,color:"#92400e",fontSize:".82rem"}}>Standard markup / Contractor's Profit</div>
-                <div style={{fontSize:".66rem",color:"#a16207"}}>Sets one markup on every line, then fine-tune per section or per item below. VAT is computed on the marked-up total.</div>
+                <div style={{fontSize:".66rem",color:"#a16207"}}>Markup is on cost; margin is on the selling price (30% markup = 23.1% margin). Sets one markup on every line, then fine-tune per section or per item below. VAT is computed on the marked-up total.</div>
               </div>
             </div>
             <div style={{display:"flex",alignItems:"center",gap:6,marginLeft:"auto",flexWrap:"wrap"}}>
@@ -1201,12 +1215,29 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
                   style={{width:78,border:"1.5px solid #fbbf24",borderRadius:7,padding:"6px 22px 6px 10px",fontFamily:"inherit",fontSize:".85rem",fontWeight:700,color:"#92400e",outline:"none",textAlign:"right",background:"#fff"}}/>
                 <span style={{position:"absolute",right:9,color:"#a16207",fontWeight:700,fontSize:".8rem",pointerEvents:"none"}}>%</span>
               </div>
+              <span style={{fontSize:".7rem",color:"#92400e",fontWeight:700,whiteSpace:"nowrap"}} title="The margin this markup gives on the selling price">= {fmtPct(marginOfMarkup(m))} margin</span>
               <button onClick={applyMarkupToAll} style={{background:"#d97706",border:"none",borderRadius:7,padding:"7px 14px",fontFamily:"inherit",fontSize:".78rem",fontWeight:800,color:"#fff",cursor:"pointer"}}>Apply to all</button>
+              {!editLocked&&<div style={{display:"flex",alignItems:"center",gap:4}} title="Type the margin you want; FabHub works out the markup">
+                <span style={{fontSize:".66rem",color:"#a16207",fontWeight:700}}>or margin</span>
+                <div style={{position:"relative",display:"flex",alignItems:"center"}}>
+                  <input type="number" value={targetMg} onChange={e=>setTargetMg(e.target.value)} onKeyDown={e=>e.key==="Enter"&&setFromMargin()} placeholder={String(BOQ_MIN_MARGIN_PCT)} min="0" max="99" step="0.5"
+                    style={{width:64,border:"1.5px solid #fbbf24",borderRadius:7,padding:"5px 20px 5px 8px",fontFamily:"inherit",fontSize:".8rem",fontWeight:700,color:"#92400e",outline:"none",textAlign:"right",background:"#fff"}}/>
+                  <span style={{position:"absolute",right:8,color:"#a16207",fontWeight:700,fontSize:".76rem",pointerEvents:"none"}}>%</span>
+                </div>
+                <button onClick={setFromMargin} style={{background:"#fff",border:"1.5px solid #d97706",borderRadius:7,padding:"5px 10px",fontFamily:"inherit",fontSize:".72rem",fontWeight:800,color:"#b45309",cursor:"pointer"}}>Set markup</button>
+              </div>}
               {applied&&<span style={{fontSize:".7rem",color:"#166534",fontWeight:700,whiteSpace:"nowrap"}} title={`Direct: ₱${directTotal.toLocaleString("en-PH",{minimumFractionDigits:2})}`}>Direct ₱{directTotal.toLocaleString("en-PH",{maximumFractionDigits:0})} → w/ markup ₱{grandTotal.toLocaleString("en-PH",{maximumFractionDigits:0})}</span>}
               {applied&&!inSync&&<span style={{fontSize:".66rem",color:"#b45309",fontStyle:"italic"}}>mixed — click Apply to unify</span>}
+              {directTotal>0&&<span style={{fontSize:".7rem",fontWeight:800,whiteSpace:"nowrap",color:below?"#b91c1c":"#166534"}} title={`Selling price ${fmtP(grandTotal)}${discountVal>0?`, less discount ${fmtP(discountVal)} = ${fmtP(netTotal)}`:""}; direct cost ${fmtP(directTotal)}`}>
+                Margin {fmtPct(mgGross)}{discountVal>0&&<> · after discount {fmtPct(mgNet)}</>} ({fmtP(netTotal-directTotal)})
+              </span>}
             </div>
           </div>
-        );
+          {below&&<div style={{background:"#fef2f2",border:"1.5px solid #fecaca",borderRadius:10,padding:"8px 12px",marginBottom:12,fontSize:".74rem",color:"#991b1b",fontWeight:600,lineHeight:1.45}}>
+            ⚠ Margin {discountVal>0?"after discount ":""}is {fmtPct(mgNet)}, below GMD's {BOQ_MIN_MARGIN_PCT}% minimum. A {BOQ_MIN_MARGIN_PCT}% margin needs a {fmtPct(markupForMargin(BOQ_MIN_MARGIN_PCT))} markup{discountVal>0?" before any discount":""}.
+            {!applied&&<> No line has a markup, so the cost column may really be the selling price and this margin isn't real.</>}
+          </div>}
+        </>);
       })()}
 
       {/* Deal value ↔ BOQ reconciliation prompt */}
@@ -1397,6 +1428,7 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
                       <input type="number" value={importMarkup} onChange={e=>setImportMarkup(e.target.value)} placeholder="0" min="0" step="0.5" style={{width:74,border:"1.5px solid #fbbf24",borderRadius:7,padding:"5px 20px 5px 9px",fontFamily:"inherit",fontSize:".82rem",fontWeight:700,color:"#92400e",outline:"none",textAlign:"right",background:"#fff"}}/>
                       <span style={{position:"absolute",right:8,color:"#a16207",fontWeight:700,fontSize:".76rem",pointerEvents:"none"}}>%</span>
                     </div>
+                    <span style={{fontSize:".7rem",fontWeight:700,color:marginOfMarkup(mk)<BOQ_MIN_MARGIN_PCT?"#b91c1c":"#166534"}} title={`GMD's minimum is ${BOQ_MIN_MARGIN_PCT}% margin = ${Math.round(markupForMargin(BOQ_MIN_MARGIN_PCT)*10)/10}% markup`}>= {Math.round(marginOfMarkup(mk)*10)/10}% margin</span>
                     <span style={{fontSize:".72rem",color:"#a16207",marginLeft:"auto",fontWeight:700}}>Total {mk>0?"w/ markup ":""}₱{grand.toLocaleString("en-PH",{minimumFractionDigits:2})}</span>
                   </div>
                   <div style={{maxHeight:250,overflowY:"auto",border:"1.5px solid #e2e8f0",borderRadius:10,marginBottom:12}}>
@@ -1565,6 +1597,8 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
                               style={{width:56,border:"1.5px solid "+sec.color+"55",borderRadius:6,padding:"3px 16px 3px 7px",fontFamily:"inherit",fontSize:".72rem",fontWeight:700,color:sec.color,textAlign:"right",outline:"none",background:"#fff"}}/>
                             <span style={{position:"absolute",right:6,fontSize:".68rem",fontWeight:700,color:sec.color,opacity:.7,pointerEvents:"none"}}>%</span>
                           </div>
+                          {(()=>{const sc=si.reduce((a,it)=>a+((it.baseCost!=null?it.baseCost:it.unitCost)||0)*(it.qty||0),0),sp=si.reduce((a,it)=>a+(Number(it.total)||0),0),mg=marginPct(sc,sp);
+                            return mg!=null&&sc>0&&<span title="Section margin on the selling price, before any discount" style={{fontSize:".64rem",fontWeight:700,whiteSpace:"nowrap",color:mg<BOQ_MIN_MARGIN_PCT?"#b91c1c":"#166534"}}>{Math.round(mg*10)/10}% mg</span>;})()}
                         </div>
                       );})()}
                     </div>
@@ -1633,12 +1667,12 @@ function BOQBuilder({wonDeals,deals,jos,session,role,toastEmit,boqLibrary=[],set
                         <input value={it.unit} onChange={e=>updateItem(it._id,"unit",e.target.value)} placeholder="lot" style={{...inpSt,fontSize:".72rem",padding:"4px 4px",textAlign:"center"}}/>
                         <input type="number" value={it.baseCost!=null?it.baseCost:it.unitCost} onChange={e=>updateItem(it._id,"baseCost",e.target.value)} title="Direct cost per unit (before markup)" style={{...inpSt,fontSize:".78rem",padding:"4px 6px",textAlign:"right"}}/>
                         <div style={{position:"relative",display:"flex",alignItems:"center"}}>
-                          <input type="number" value={it.markup||0} onChange={e=>updateItem(it._id,"markup",e.target.value)} min="0" step="0.5" title="Markup % for this item" style={{...inpSt,fontSize:".74rem",padding:"4px 13px 4px 4px",textAlign:"right",color:Number(it.markup)>0?"#b45309":"#94a3b8",fontWeight:Number(it.markup)>0?700:400}}/>
+                          <input type="number" value={it.markup||0} onChange={e=>updateItem(it._id,"markup",e.target.value)} min="0" step="0.5" title={`Markup % for this item (= ${Math.round(marginOfMarkup(it.markup)*10)/10}% margin)`} style={{...inpSt,fontSize:".74rem",padding:"4px 13px 4px 4px",textAlign:"right",color:Number(it.markup)>0?"#b45309":"#94a3b8",fontWeight:Number(it.markup)>0?700:400}}/>
                           <span style={{position:"absolute",right:4,fontSize:".64rem",color:"#a16207",pointerEvents:"none"}}>%</span>
                         </div>
                         <div style={{textAlign:"right",paddingRight:4,lineHeight:1.15}}>
                           <div style={{fontWeight:700,color:"#0f172a",fontSize:".82rem"}}>{it.total.toLocaleString("en-PH",{minimumFractionDigits:2})}</div>
-                          {Number(it.markup)>0&&(it.baseCost>0)&&<div style={{fontSize:".6rem",color:"#94a3b8"}}>@ ₱{(it.unitCost||0).toLocaleString("en-PH",{maximumFractionDigits:2})}/{it.unit||"unit"}</div>}
+                          {Number(it.markup)>0&&(it.baseCost>0)&&<div style={{fontSize:".6rem",color:"#94a3b8"}}>@ ₱{(it.unitCost||0).toLocaleString("en-PH",{maximumFractionDigits:2})}/{it.unit||"unit"} · <span style={{color:marginOfMarkup(it.markup)<BOQ_MIN_MARGIN_PCT?"#b91c1c":"#166534",fontWeight:700}}>{Math.round(marginOfMarkup(it.markup)*10)/10}% mg</span></div>}
                         </div>
                         <input value={it.remarks||""} onChange={e=>updateItem(it._id,"remarks",e.target.value)} placeholder="OSM…" style={{...inpSt,fontSize:".68rem",padding:"4px 5px",color:"#64748b"}}/>
                         <button onClick={()=>removeItem(it._id)} style={{background:"none",border:"none",color:"#ef4444",cursor:"pointer",fontSize:".85rem",padding:2}}>✕</button>
