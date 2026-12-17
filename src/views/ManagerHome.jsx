@@ -1,5 +1,5 @@
 import React,{useMemo} from "react";
-import {poLinesTotal,PO_COST_CONTROL_LIMIT,PO_MANAGER_LIMIT,PO_TIERS_ON,isTopApprover,dealDpClear,dealDpAwarded,isBillingOverdue,milestoneBalance,isCashPayment,WON_STAGES,FAB_PROGRESS_STEPS,PROGRESS_STEP_CLR} from "../core";
+import {poLinesTotal,PO_COST_CONTROL_LIMIT,PO_MANAGER_LIMIT,PO_TIERS_ON,isTopApprover,dealDpClear,dealDpAwarded,isBillingOverdue,milestoneBalance,isCashPayment,WON_STAGES,onProgressList,FAB_PROGRESS_STEPS,PROGRESS_STEP_CLR} from "../core";
 import {payBalance,payIsOpen} from "../data/ledger";
 
 // ─── MANAGER HOME (2026-11-07) ──────────────────────────────────────────────
@@ -71,9 +71,12 @@ export default function ManagerHome({session,today,deals=[],billings=[],payables
 
   // ── 3. Projects ──────────────────────────────────────────────────────────
   const proj=useMemo(()=>{
-    const active=deals.filter(d=>!d.isCostCenter&&!d.standbyPO&&WON_STAGES.includes(d.stage)&&d.stage!=="14 · Completed"&&pcards[d.id]);
+    // Same list as the Progress page (onProgressList): Close-Out / Completed are done.
+    const active=deals.filter(d=>WON_STAGES.includes(d.stage)&&onProgressList(d)&&pcards[d.id]);
     const dist={none:0};STEPS.forEach(s=>{dist[s]=0;});
-    active.forEach(d=>{const p=pcards[d.id]?.manualProgress;dist[STEPS.includes(p)?p:"none"]++;});
+    // A construction % between steps (e.g. 45) counts at the step below it, not as "not reported".
+    const stepOf=p=>p==null||p===""||isNaN(Number(p))?"none":(STEPS.filter(s=>s<=Number(p)).pop()??STEPS[0]);
+    active.forEach(d=>{dist[stepOf(pcards[d.id]?.manualProgress)]++;});
     const late=active.filter(d=>{const t=pcards[d.id]?.targetEndDate;return t&&t<today&&pcards[d.id]?.manualProgress!==100;})
       .map(d=>({d,t:pcards[d.id].targetEndDate,p:pcards[d.id]?.manualProgress}))
       .sort((a,b)=>String(a.t).localeCompare(String(b.t)));

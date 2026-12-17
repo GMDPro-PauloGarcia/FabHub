@@ -17,6 +17,12 @@ import {openBillHistory} from "./BillHistory";
 // so the database rules still apply: approval before payment, check number for
 // a check, and an undo is a cancellation with a reason, never a delete.
 //
+// Split (Paulo, 2026-12-09): on the Bills page, App passes hideIds = the bills
+// Orders › Purchasing shows (bills on an open PO / WO), so Bills lists PRVs, no-PO
+// bills and leftovers (e.g. a bill on a cancelled PO); PO / WO bills are approved,
+// paid, edited and released there. Cash Out › Pay bills passes no hideIds and
+// still lists every bill.
+//
 // Home view is per SUPPLIER (Finance, 2026-11-04): one line per supplier with
 // the total owed, its bills underneath, so a supplier's balance is read in one
 // place and no PO is missed. A supplier is grouped by vendorKey (the AP safety
@@ -33,7 +39,7 @@ const PAGE=60;
 // bills they counted (setLanding("bills", kind) in App).
 const NEEDS=[["","All open"],["approve","Needs approval"],["overdue","Overdue"],["due7","Due in 7 days"],["nodue","No due date"]];
 
-export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],cashPositions=null,today=TODAY,canApprove=false,enteredByMe=()=>false,canPay=false,onApprove,onPay,onPayMany,onCancelPay,onEdit,onDelete,onReleaseRetention,canReleaseRetention=()=>false,onPayFull}){
+export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos=[],exps=[],deals=[],cashPositions=null,today=TODAY,canApprove=false,enteredByMe=()=>false,canPay=false,onApprove,onPay,onPayMany,onCancelPay,onEdit,onDelete,onReleaseRetention,canReleaseRetention=()=>false,onPayFull,hideIds=null,onOpenPurchasing=null}){
   const mob=typeof window!=="undefined"&&window.innerWidth<860;
   const[open,setOpen]=useState(true);
   const[q,setQ]=useState("");
@@ -72,19 +78,24 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
     return "Not received";
   };
   const balanceOf=p=>Math.round((num(p.amount)-num(p.paidAmount))*100)/100;
-  const isOpen=p=>!["Paid","Cancelled"].includes(p.status)&&balanceOf(p)>0;
+  const isOpen=p=>!["Paid","Cancelled","Void"].includes(p.status)&&balanceOf(p)>0;
+  const split=!!hideIds;
+  const mineHere=p=>!split||!hideIds.has(p.id);
+  // Open PO / WO bills that live in Purchasing (counted for the pointer line).
+  const elsewhere=split?payables.filter(p=>hideIds.has(p.id)&&isOpen(p)):[];
   const approved=p=>((p.approvalStatus)||"Approved")==="Approved";
   const paidCutoff=useMemo(()=>{const d=new Date(today+"T00:00:00");d.setDate(d.getDate()-30);return d.toISOString().slice(0,10);},[today]);
 
   const rows=useMemo(()=>{
     const qq=q.trim().toLowerCase();
     return payables
+      .filter(mineHere)
       .filter(p=>showPaid?(p.status==="Paid"&&(p.paidDate||"")>=paidCutoff):isOpen(p))
       .filter(p=>src==="All"||sourceOf(p)===src)
       .filter(needOk)
       .filter(p=>!qq||[p.vendor,p.poId,p.poNumber,p.apNumber,p.invoiceRef,p.invoiceNumber,dealName(p.projectId)].some(v=>String(v||"").toLowerCase().includes(qq)))
       .sort((a,b)=>showPaid?String(b.paidDate||"").localeCompare(String(a.paidDate||"")):(a.dueDate||"9999").localeCompare(b.dueDate||"9999")||String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
-  },[payables,prs,deals,q,src,need,week,showPaid,paidCutoff]);
+  },[payables,prs,deals,q,src,need,week,showPaid,paidCutoff,hideIds]);
 
   // Issued POs / WOs with no bill on file: owed soon, but not in Running Payables.
   const noBillBySup=useMemo(()=>{
@@ -113,18 +124,18 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
     // A supplier whose only open item is an issued PO / WO with no bill yet still
     // gets a line, so nothing ordered is missing from this list.
     const qq=q.trim().toLowerCase();
-    if(!showPaid&&src!=="Other"&&!need) noBillBySup.forEach((orders,k)=>{
+    if(!split&&!showPaid&&src!=="Other"&&!need) noBillBySup.forEach((orders,k)=>{
       if(m.has(k)) return;
       const os=orders.filter(o=>src==="All"||o.kind===src);
       if(!os.length) return;
       if(qq&&!os.some(o=>[o.vendor,o.no,...o.projectIds.map(dealName)].some(v=>String(v||"").toLowerCase().includes(qq)))) return;
       m.set(k,{key:k,names:{[String(os[0].vendor).trim()]:1},bills:[],bal:0,overdue:0,pending:0,earliest:""});
     });
-    return [...m.values()].map(g=>({...g,name:Object.entries(g.names).sort((a,b)=>b[1]-a[1])[0][0],noBill:showPaid?[]:(noBillBySup.get(g.key)||[]).filter(o=>src==="All"||o.kind===src)}))
+    return [...m.values()].map(g=>({...g,name:Object.entries(g.names).sort((a,b)=>b[1]-a[1])[0][0],noBill:showPaid||split?[]:(noBillBySup.get(g.key)||[]).filter(o=>src==="All"||o.kind===src)}))
       .sort((a,b)=>b.overdue-a.overdue||b.bal-a.bal);
   },[rows,showPaid,today,noBillBySup,q,src,need,deals]);
   const toggleSup=k=>setOpenSup(prev=>{const n=new Set(prev);n.has(k)?n.delete(k):n.add(k);return n;});
-  const openAll=payables.filter(isOpen);
+  const openAll=payables.filter(p=>mineHere(p)&&isOpen(p));
   const openTotal=openAll.reduce((s,p)=>s+balanceOf(p),0);
   const overdue=openAll.filter(p=>p.dueDate&&p.dueDate<today);
   const pending=openAll.filter(p=>!approved(p)).length;
@@ -230,7 +241,7 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
     <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #e2e8f0",marginBottom:16}}>
       <button onClick={()=>setOpen(o=>!o)} style={{display:"flex",width:"100%",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",padding:"14px 18px",background:"none",border:"none",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
         <div>
-          <div style={{fontWeight:800,color:"#0f172a",fontSize:".92rem"}}>📦 Supplier bills to pay <span style={{fontWeight:500,color:"#64748b",fontSize:".78rem"}}>· POs & Work Orders, per supplier</span></div>
+          <div style={{fontWeight:800,color:"#0f172a",fontSize:".92rem"}}>{split?<>🧾 Other bills to pay <span style={{fontWeight:500,color:"#64748b",fontSize:".78rem"}}>· PRVs and bills with no open PO / WO</span></>:<>📦 Supplier bills to pay <span style={{fontWeight:500,color:"#64748b",fontSize:".78rem"}}>· POs & Work Orders, per supplier</span></>}</div>
           <div style={{fontSize:".74rem",color:"#64748b",marginTop:2}}>{openAll.length} open · {pesoAmt(openTotal)}{overdue.length>0&&<span style={{color:"#dc2626",fontWeight:700}}> · {overdue.length} overdue</span>}{pending>0&&<span style={{color:"#d97706",fontWeight:700}}> · {pending} awaiting approval</span>}</div>
         </div>
         <span style={{color:"#64748b",fontSize:".8rem"}}>{open?"▲ Hide":"▼ Show"}</span>
@@ -246,12 +257,19 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
           </div>
           <select value={need} onChange={e=>{setNeed(e.target.value);setLimit(PAGE);}} disabled={showPaid} title="Show only bills that need something"
             style={{border:`1.5px solid ${need?"#d97706":"#e2e8f0"}`,background:need?"#fffbeb":"#fff",color:need?"#92400e":"#475569",borderRadius:20,padding:"5px 10px",fontFamily:"inherit",fontSize:".74rem",fontWeight:700,cursor:"pointer"}}>
-            {NEEDS.map(([k,l])=><option key={k} value={k}>{l}{k?` (${payables.filter(p=>isOpen(p)&&(k==="approve"?!approved(p)&&p.approvalStatus!=="Rejected":k==="overdue"?!!p.dueDate&&p.dueDate<today:k==="due7"?!!p.dueDate&&p.dueDate<=week:!p.dueDate)).length})`:""}</option>)}
+            {NEEDS.map(([k,l])=><option key={k} value={k}>{l}{k?` (${payables.filter(p=>mineHere(p)&&isOpen(p)&&(k==="approve"?!approved(p)&&p.approvalStatus!=="Rejected":k==="overdue"?!!p.dueDate&&p.dueDate<today:k==="due7"?!!p.dueDate&&p.dueDate<=week:!p.dueDate)).length})`:""}</option>)}
           </select>
           <label style={{display:"flex",alignItems:"center",gap:5,fontSize:".76rem",color:"#475569",cursor:"pointer"}}>
             <input type="checkbox" checked={showPaid} onChange={e=>{setShowPaid(e.target.checked);setLimit(PAGE);setSel(new Set());}}/> Paid in the last 30 days
           </label>
         </div>
+        {split&&elsewhere.length>0&&(()=>{
+          const hit=elsewhere.filter(p=>!need||needOk(p));
+          const amt=hit.reduce((t,p)=>t+balanceOf(p),0);
+          return <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",background:"#eef2ff",border:"1px solid #c7d2fe",borderRadius:9,padding:"8px 12px",marginBottom:10,fontSize:".78rem",color:"#3730a3"}}>
+            <span><b>PO and Work Order bills are in Orders › Purchasing</b>{hit.length?<> · {hit.length} {need?`${((NEEDS.find(x=>x[0]===need)||[])[1]||"").toLowerCase()} `:"open "}bill{hit.length===1?"":"s"} · {pesoAmt(amt)}</>:null}</span>
+            {onOpenPurchasing&&<button onClick={onOpenPurchasing} style={{background:"#3730a3",color:"#fff",border:"none",borderRadius:7,padding:"5px 12px",fontWeight:700,fontSize:".74rem",cursor:"pointer",fontFamily:"inherit"}}>Open Purchasing →</button>}
+          </div>;})()}
         {need&&!showPaid&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",background:"#fffbeb",border:"1px solid #fde68a",borderRadius:9,padding:"7px 12px",marginBottom:10,fontSize:".78rem",color:"#92400e"}}>
           <span>Showing <b>{(NEEDS.find(x=>x[0]===need)||[])[1]}</b> only · {rows.length} bill{rows.length===1?"":"s"} · {pesoAmt(rows.reduce((t,p)=>t+balanceOf(p),0))}</span>
           <button onClick={()=>{setNeed("");setLimit(PAGE);}} style={{background:"none",border:"none",color:"#2563eb",fontWeight:700,fontSize:".76rem",cursor:"pointer",fontFamily:"inherit",padding:0}}>Show all open bills</button>
@@ -298,7 +316,7 @@ export default function CashPositionPayables({payables=[],payPays=[],prs=[],swos
                   </React.Fragment>
                 );
               })}
-              {(view==="bills"?rows.length===0:groups.length===0)&&<tr><td colSpan={canPay&&!showPaid?6:5} style={{textAlign:"center",padding:22,color:"#94a3b8",fontSize:".8rem"}}>{showPaid?"Nothing marked paid in the last 30 days.":"No open supplier bills."}</td></tr>}
+              {(view==="bills"?rows.length===0:groups.length===0)&&<tr><td colSpan={canPay&&!showPaid?6:5} style={{textAlign:"center",padding:22,color:"#94a3b8",fontSize:".8rem"}}>{showPaid?"Nothing marked paid in the last 30 days.":"No open supplier bills."+(split?" PO and Work Order bills are in Orders › Purchasing.":"")}</td></tr>}
             </tbody>
           </table>
         </div>
