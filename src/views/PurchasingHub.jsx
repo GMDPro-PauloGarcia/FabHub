@@ -123,7 +123,7 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[],payPays=[],d
     else if(isWO&&billed>0&&billed>r2(Math.max(certPct,subconDpAllowPct(wo))/100*ordered)+1){next="Certify % of work done";owner="pm";status="Needs PM";}
     else if(payNow>1){next=`Pay ${php2(payNow)}`;owner="finance";status="To pay";}
     else if(!isWO&&hold){next=hold.hold;owner=phWhoKey(hold.who||"");waitText=hold.who||"";status="On hold";}
-    else if(!isWO&&billed<ordered-1){next="Enter the supplier's invoice";owner="finance";status="Received";}
+    else if(!isWO&&billed<ordered-1){next="Enter the supplier's invoice";owner="procurement";status="Received";}
     else if(isWO&&billed<ordered-1){next=billed>0?"Waiting for the next billing":"Waiting for the first billing";owner="subcon";status=billed>0?"In progress":"Issued";}
     else{next="Waiting";status="Open";}
     return {key:o.kind+":"+o.no,isWO,type:isWO?"WO":"PO",no:o.no,vendor:o.vendor||"—",dealId:o.projectIds?.[0]||null,project,date:o.date||"",
