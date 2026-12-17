@@ -136,7 +136,9 @@ export default function PaymentRun({payables=[],payPays=[],prs=[],swos=[],exps=[
   const liqItems=items.filter(i=>i.liquidationId).map(i=>({...i,l:liqById.get(i.liquidationId)}));
   // Checked liquidations not already in another live run.
   const inOtherRun=new Set(runs.filter(r=>r.id!==run?.id&&r.status!=="Cancelled").flatMap(r=>(r.items||[]).map(i=>i.liquidationId).filter(Boolean)));
-  const liqCandidates=liqs.filter(l=>l.status==="Checked"&&!inOtherRun.has(l.id));
+  // A card statement is settled by its card payment on the cash sheet, never refilled
+  // (liquidations_guard refuses it in a run; 20261217010000_card_liquidation_cash_link.sql).
+  const liqCandidates=liqs.filter(l=>l.status==="Checked"&&!l.is_card&&!inOtherRun.has(l.id));
   const total=r2(items.reduce((s,i)=>s+num(i.amount),0));
   const cover=cash.amount==null?null:cash.amount>=total?"Fully":cash.amount>0?"Partly":"No";
   const COVER_CLR={Fully:C.ok,Partly:C.warn,No:C.bad};

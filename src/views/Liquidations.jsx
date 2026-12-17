@@ -2,7 +2,7 @@ import React,{useState,useEffect,useCallback,useMemo} from "react";
 import {today as TODAY,Modal,Fld,Inp,ProjectSelect,AccountSelect,uiAlert,uiPrompt,uiConfirm,useIsMobile} from "../shared";
 import {projDisplayName} from "../core";
 import {supabase,isSupabaseReady,sbUploadFile,sbGetPublicUrl} from "../supabaseClient";
-import {num,r2,php2,vendorKey,liqLineProject,liqTagMismatch} from "../data/ledger";
+import {num,r2,php2,vendorKey,liqLineProject,liqTagMismatch,CARD_KIND} from "../data/ledger";
 import {chip,linkBtn} from "./Ledgers";
 
 // ─── LIQUIDATIONS (refills with receipts) ──────────────────────────────────
@@ -34,6 +34,15 @@ import {chip,linkBtn} from "./Ledgers";
 // (migration
 // 20261212030000_liquidation_line_project_account.sql). Readers use
 // liqLineProject (src/data/ledger.js). Keep them in sync.
+// Card liquidations (Paulo, 2026-12-17: "every card liquidation must be tied
+// to cash-sheet"): a card statement is never refilled. The money already left
+// on the cash sheet as "Credit card payment" rows; once Checked, Finance links
+// those rows (or cheques) to it, in parts if the card was paid in parts, until
+// they add up, and it becomes "Settled by card payment". liquidations.is_card,
+// card_settlements, link_card_payment / unlink_card_payment and the guard's
+// refusals in the payment run: migration
+// 20261217010000_card_liquidation_cash_link.sql. PaymentRun leaves card
+// liquidations out. Keep them in sync.
 
 const C={ink:"#0f172a",muted:"#64748b",faint:"#94a3b8",line:"#e2e8f0",ok:"#059669",warn:"#d97706",bad:"#dc2626",navy:"#0B2545",blue:"#2563eb"};
 export const LIQ_STATUS={
@@ -48,6 +57,12 @@ export const LIQ_STATUS={
 // GMD Tools…), the same buckets supplier bills use, so a refill lands in the
 // same cost reports. Stored in project_id either way. charge_to (free text) is
 // kept only for display of older rows; new rows never set it.
+// Card liquidations read differently at the two steps they don't share with a refill.
+export const liqStatusOf=r=>r&&r.is_card&&r.status==="Checked"?{l:"Checked: link the card payment",c:C.blue}
+  :r&&r.is_card&&r.status==="Paid"?{l:"Settled by card payment",c:C.ok}:(LIQ_STATUS[r?.status]||{l:r?.status||"",c:C.muted});
+// A cash-sheet row as card_settlements stores it. A floating cheque is carried
+// onto every sheet until it clears with the same id, so it is one payment.
+const cardRowKey=(list,date,id)=>list==="checks"?`chk|${id}`:`out|${date}|${id}`;
 const FIN_ROLES=["Manager","Finance","FinanceAssistant"];
 const btnS=(clr,ghost)=>({background:ghost?"#fff":clr,color:ghost?clr:"#fff",border:`1px solid ${clr}`,borderRadius:8,padding:"7px 12px",fontSize:".76rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"});
 export const liqFromSb=r=>({...r,items:Array.isArray(r.items)?r.items:[],amount:num(r.amount)});
@@ -109,7 +124,7 @@ export const parsePastedList=text=>{
 // whether the page was already open or mounts now. Module-level so a later
 // remount with the same value doesn't reopen it.
 let lastNewSeq=0;
-export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter=null,role="",session,today=TODAY,newSeq=0,chartOfAccounts=[],payables=[]}){
+export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter=null,role="",session,today=TODAY,newSeq=0,chartOfAccounts=[],payables=[],cashPositions={}}){
   const accounts=useMemo(()=>(chartOfAccounts||[]).filter(a=>a.active!==false&&(a.type==="COGS"||a.type==="Expense"))
     .sort((x,y)=>String(x.code).localeCompare(String(y.code))),[chartOfAccounts]);
   const acctName=c=>{const a=(chartOfAccounts||[]).find(x=>String(x.code)===String(c));return a?`${a.code} ${a.name}`:c;};
@@ -127,6 +142,10 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   const[open,setOpen]=useState(null);
   const[q,setQ]=useState("");
   const[paste,setPaste]=useState(null); // text of the "Paste a list" box, or null when closed
+  const[setts,setSetts]=useState([]);   // active card_settlements rows
+  const[cardLive,setCardLive]=useState(false); // card_settlements exists (migration applied)
+  const[cardLink,setCardLink]=useState(null); // liquidation id whose card payments are open
+  const[linkAmt,setLinkAmt]=useState({});
 
   const load=useCallback(async()=>{
     if(!isSupabaseReady()){setErr("No server connection.");setLoading(false);return;}
@@ -134,6 +153,8 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     const{data,error}=await supabase.from("liquidations").select("*").order("created_at",{ascending:false}).limit(500);
     if(error) setErr(/relation .*liquidations.* does not exist/i.test(error.message)?"Liquidations go live with the weekend release.":error.message);
     else {setErr("");setRows((data||[]).map(liqFromSb));}
+    const cs=await supabase.from("card_settlements").select("*").is("removed_at",null).limit(2000);
+    setCardLive(!cs.error);setSetts(cs.error?[]:(cs.data||[]));
     setLoading(false);
   },[]);
   useEffect(()=>{load();},[load]);
@@ -158,13 +179,30 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   const chargeLabel=r=>{const ps=lineProjects(r);if(ps.length>1) return `${ps.length} projects / cost centers`;
     const id=ps[0]||r.project_id;return id?projLabel(id):(r.charge_to||"—");};
   const mismatchOf=(code,pid)=>liqTagMismatch(code,pid&&dealById.get(pid));
+  // Card payments on the cash sheet: disbursement rows and cheques typed
+  // "Credit card payment". A cheque is listed once, from the latest sheet that has it typed.
+  const cardRows=useMemo(()=>{
+    const out=[],chq=new Map();
+    Object.entries(cashPositions||{}).forEach(([date,pos])=>{
+      const d=String(pos?.date||date).slice(0,10);
+      (pos?.disbursements?.manual||[]).forEach(x=>{if(x&&x.id&&String(x.noBill||"")===CARD_KIND&&r2(x.amount)>0)
+        out.push({list:"disbursements",date:d,id:x.id,amount:r2(x.amount),bank:x.bank||"",payee:String(x.payee??"").trim(),particulars:String(x.particulars??"").trim()});});
+      (pos?.floatingChecks||[]).forEach(x=>{if(x&&x.id&&String(x.noBill||"")===CARD_KIND&&r2(x.amount)>0){const e=chq.get(x.id);if(!e||d>e.date)
+        chq.set(x.id,{list:"checks",date:d,id:x.id,amount:r2(x.amount),bank:x.bank||"",payee:String(x.payee??"").trim(),particulars:[String(x.particulars??"").trim(),x.checkNo?`Check #${x.checkNo}`:""].filter(Boolean).join(" · ")});}});
+    });
+    return [...out,...chq.values()].sort((a,b)=>b.date.localeCompare(a.date));
+  },[cashPositions]);
+  const usedOnRow=useMemo(()=>{const m=new Map();setts.forEach(x=>{const k=cardRowKey(x.cash_list,x.cash_date,x.cash_row_id);m.set(k,r2((m.get(k)||0)+num(x.amount)));});return m;},[setts]);
+  const linkedOf=id=>r2(setts.filter(x=>x.liquidation_id===id).reduce((a,x)=>a+num(x.amount),0));
+  const cardRowOf=x=>cardRows.find(c=>cardRowKey(c.list,c.date,c.id)===cardRowKey(x.cash_list,x.cash_date,x.cash_row_id));
   const mineRow=r=>r.requested_by===me;
   const ownForCheck=r=>mineRow(r)||String(r.payee||"").trim().toLowerCase()===myName.trim().toLowerCase();
 
   const lists={
     mine:rows.filter(mineRow),
     check:rows.filter(r=>r.status==="Submitted"),
-    ready:rows.filter(r=>r.status==="Checked"||r.status==="Approved"),
+    ready:rows.filter(r=>!r.is_card&&(r.status==="Checked"||r.status==="Approved")),
+    card:rows.filter(r=>r.is_card&&r.status==="Checked"),
     all:rows,
   };
   const ql=q.trim().toLowerCase();
@@ -172,6 +210,34 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
 
   // ── save helpers (insert / update only) ─────────────────────────────────
   const fail=async(title,e)=>{await uiAlert({title,message:e?.message||String(e||"Try again.")});};
+  const reloadOne=async id=>{
+    const{data}=await supabase.from("liquidations").select("*").eq("id",id).maybeSingle();
+    if(data) setRows(rs=>rs.map(r=>r.id===id?liqFromSb(data):r));
+    const cs=await supabase.from("card_settlements").select("*").is("removed_at",null).limit(2000);
+    if(!cs.error) setSetts(cs.data||[]);
+  };
+  const linkCard=async(l,row,amount)=>{
+    const amt=r2(amount);
+    if(!(amt>0)){await uiAlert("Enter how much of this payment pays the statement.");return;}
+    setBusy(true);
+    const{data,error}=await supabase.rpc("link_card_payment",{p_liq:l.id,p_date:row.date,p_list:row.list,p_row_id:String(row.id),p_amount:amt});
+    setBusy(false);
+    if(error){await fail("Not linked",error);return;}
+    setLinkAmt({});
+    await reloadOne(l.id);
+    if(data?.settled){setCardLink(null);await uiAlert(`${l.liq_no} is settled by card payment.`);}
+  };
+  const unlinkCard=async(l,x)=>{
+    const why=await uiPrompt({title:"Remove this card payment link",confirmLabel:"Remove",
+      message:`${php2(x.amount)} from the ${x.cash_date} ${x.cash_list==="checks"?"cheque":"cash-sheet row"}.${l.status==="Paid"?` ${l.liq_no} goes back to Checked until it is linked again.`:""} Why is the link wrong?`});
+    if(why==null) return;
+    if(why.trim().length<10){await uiAlert("Say why (at least 10 characters).");return;}
+    setBusy(true);
+    const{error}=await supabase.rpc("unlink_card_payment",{p_settlement:x.id,p_reason:why.trim()});
+    setBusy(false);
+    if(error){await fail("Not removed",error);return;}
+    await reloadOne(l.id);
+  };
   const patch=async(id,fields,okMsg)=>{
     setBusy(true);
     const{data,error}=await supabase.from("liquidations").update(fields).eq("id",id).select("*").maybeSingle();
@@ -183,7 +249,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
 
   const startNew=()=>setForm({payee:myName,purpose:"",project_id:"",charge_to:"",items:[blankLine()]});
   useEffect(()=>{if(newSeq>lastNewSeq){lastNewSeq=newSeq;setForm({payee:myName,purpose:"",project_id:"",charge_to:"",items:[blankLine()]});}},[newSeq,myName]);
-  const startEdit=r=>setForm({id:r.id,status:r.status,payee:r.payee,purpose:r.purpose,project_id:r.project_id||"",charge_to:r.charge_to||"",
+  const startEdit=r=>setForm({id:r.id,status:r.status,card:!!r.is_card,payee:r.payee,purpose:r.purpose,project_id:r.project_id||"",charge_to:r.charge_to||"",
     items:(r.items||[]).map(it=>({...blankLine(),...it,project_id:it.project_id||"",amount:String(it.amount??"")}))});
   const setF=(k,v)=>setForm(f=>({...f,[k]:v}));
   // Manager / Finance only (App passes onCreateCostCenter just to them).
@@ -250,7 +316,8 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
     // the most money. Lines keep their own.
     const byProj=new Map();items.forEach(it=>byProj.set(it.project_id,(byProj.get(it.project_id)||0)+it.amount));
     const head=[...byProj.entries()].sort((a,b)=>b[1]-a[1])[0][0];
-    const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:head,charge_to:"",items};
+    const body={payee:String(f.payee||"").trim()||myName,purpose:String(f.purpose).trim(),project_id:head,charge_to:"",items,
+      ...(cardLive?{is_card:!!f.card}:{})};
     if(f.id){
       const ok=await patch(f.id,{...body,...(f.status==="Returned"?{status:"Submitted"}:{})});
       if(ok) setForm(null);
@@ -299,14 +366,15 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
   };
 
   const receiptLink=p=>{const u=p&&sbGetPublicUrl(p);return u?<a href={u} target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600}}>receipt ↗</a>:null;};
-  const TABS=[["mine","Mine",lists.mine.length],...(isFin?[["check","To check",lists.check.length],["ready","Ready to refill",lists.ready.length],["all","All",lists.all.length]]:[])];
+  const TABS=[["mine","Mine",lists.mine.length],...(isFin?[["check","To check",lists.check.length],["ready","Ready to refill",lists.ready.length],
+    ...(cardLive||lists.card.length?[["card","Card: link payment",lists.card.length]]:[]),["all","All",lists.all.length]]:[])];
 
   return(
     <div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,flexWrap:"wrap",marginBottom:12}}>
         <div>
           <div style={{fontWeight:800,color:C.navy,fontSize:"1.05rem"}}>🧾 Liquidations</div>
-          <div style={{fontSize:".76rem",color:C.muted,marginTop:2,maxWidth:720}}>Spent your own or the fund's cash? List each receipt here. Finance checks it, a Manager approves it with Friday's payment run, and you're refilled on Friday.</div>
+          <div style={{fontSize:".76rem",color:C.muted,marginTop:2,maxWidth:720}}>Spent your own or the fund's cash? List each receipt here. Finance checks it, a Manager approves it with Friday's payment run, and you're refilled on Friday. A credit card statement isn't refilled: Finance links it to the card payment on the cash sheet.</div>
         </div>
         <div style={{display:"flex",gap:6}}>
           <button disabled={busy||!!err} onClick={startNew} style={btnS(C.navy)}>+ New liquidation</button>
@@ -324,10 +392,12 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
 
       {loading&&<div style={{fontSize:".8rem",color:C.faint,padding:12}}>Loading…</div>}
       {!loading&&!err&&shown.length===0&&<div style={{padding:20,textAlign:"center",color:C.faint,fontSize:".82rem",background:"#fff",border:`1px solid ${C.line}`,borderRadius:12}}>
-        {tab==="check"?"Nothing waiting for a check.":tab==="mine"?"You have no liquidations yet.":"Nothing here."}</div>}
+        {tab==="check"?"Nothing waiting for a check.":tab==="mine"?"You have no liquidations yet.":tab==="card"?"No checked card statement waiting for its payment.":"Nothing here."}</div>}
 
       {shown.map(r=>{
-        const st=LIQ_STATUS[r.status]||{l:r.status,c:C.muted};
+        const st=liqStatusOf(r);
+        const linked=r.is_card?linkedOf(r.id):0;
+        const canLinkCard=isFin&&r.is_card&&cardLive&&((r.status==="Checked"&&!ownForCheck(r))||(r.status==="Paid"&&isMgr));
         const isOpen=open===r.id;
         const mine=mineRow(r);
         const canEdit=(mine||isFin)&&["Submitted","Returned"].includes(r.status);
@@ -340,15 +410,17 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               <div style={{minWidth:0,flex:"1 1 260px"}}>
                 <div style={{fontWeight:800,fontSize:".86rem",color:C.ink}}>
                   <button style={{...linkBtn,color:C.ink,textDecoration:"none"}} onClick={()=>setOpen(isOpen?null:r.id)}>{r.liq_no||"LQ"} · {r.payee}</button>{" "}
-                  {chip(st.l,st.c)}
+                  {chip(st.l,st.c)}{r.is_card&&<> {chip("💳 Card","#7c3aed")}</>}
                 </div>
                 <div style={{fontSize:".72rem",color:C.muted,marginTop:2}}>{r.purpose} · {chargeLabel(r)} · {r.items.length} receipt line{r.items.length!==1?"s":""}{r.requester_name&&r.requester_name!==r.payee?` · by ${r.requester_name}`:""} · {String(r.created_at||"").slice(0,10)}</div>
+                {r.is_card&&["Checked","Paid"].includes(r.status)&&<div style={{fontSize:".72rem",color:linked>=r.amount-1?C.ok:C.warn,marginTop:3,fontWeight:600}}>💳 {php2(linked)} of {php2(r.amount)} linked to card payments on the cash sheet{linked<r.amount-1?` · ${php2(r2(r.amount-linked))} to go`:""}</div>}
                 {r.status==="Returned"&&r.return_reason&&<div style={{fontSize:".72rem",color:C.bad,marginTop:4,fontWeight:600}}>↩ {r.return_reason}</div>}
-                {r.checked_by&&<div style={{fontSize:".68rem",color:C.faint,marginTop:2}}>Checked by {r.checked_by}{r.approved_by?` · approved by ${r.approved_by}`:""}{r.paid_by?` · refilled ${r.paid_date||""} by ${r.paid_by} (${r.paid_ref||"cash sheet"})`:""}</div>}
+                {r.checked_by&&<div style={{fontSize:".68rem",color:C.faint,marginTop:2}}>Checked by {r.checked_by}{r.approved_by?` · approved by ${r.approved_by}`:""}{r.paid_by?(r.is_card?` · settled ${r.paid_date||""} (card payment, linked by ${r.paid_by})`:` · refilled ${r.paid_date||""} by ${r.paid_by} (${r.paid_ref||"cash sheet"})`):""}</div>}
               </div>
               <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
                 <b style={{fontSize:".95rem",color:C.ink,fontVariantNumeric:"tabular-nums"}}>{php2(r.amount)}</b>
                 {canCheck&&<button disabled={busy} onClick={()=>check(r)} style={btnS(C.ok)}>✓ Check &amp; code</button>}
+                {canLinkCard&&<button disabled={busy} onClick={()=>{setLinkAmt({});setCardLink(r.id);}} style={btnS("#7c3aed",r.status==="Paid")}>{r.status==="Paid"?"💳 Card payments":"🔗 Link card payment"}</button>}
                 {canReturn&&<button disabled={busy} onClick={()=>sendBack(r)} style={btnS(C.warn,true)}>Return</button>}
                 {canEdit&&<button disabled={busy} onClick={()=>startEdit(r)} style={btnS(C.navy,true)}>{r.status==="Returned"?"Fix & resubmit":"Edit"}</button>}
                 {canCancel&&<button disabled={busy} onClick={()=>cancel(r)} style={btnS(C.bad,true)}>Cancel</button>}
@@ -399,6 +471,37 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
           </div>
         </Modal>;})()}
 
+      {cardLink&&(()=>{const l=rows.find(x=>x.id===cardLink);if(!l) return null;
+        const mine2=setts.filter(x=>x.liquidation_id===l.id).sort((a,b)=>String(a.cash_date).localeCompare(String(b.cash_date)));
+        const done=linkedOf(l.id),left=r2(l.amount-done),open2=l.status==="Checked";
+        const avail=cardRows.map(c=>{const k=cardRowKey(c.list,c.date,c.id);return {...c,k,free:r2(c.amount-(usedOnRow.get(k)||0))};}).filter(c=>c.free>0.005);
+        return <Modal open title={`${l.liq_no||""} · card payments · ${php2(l.amount)}`} onClose={()=>!busy&&setCardLink(null)} wide>
+          <div style={{fontSize:".76rem",color:C.muted,marginBottom:10}}>{l.payee} · {l.purpose}<br/>A card statement isn't refilled. Link the cash-sheet rows (Type "Credit card payment") that paid it. A part payment links part of the statement; the statement is settled when the links add up to {php2(l.amount)}.</div>
+          <div style={{fontWeight:800,fontSize:".86rem",color:left<=1?C.ok:C.ink,marginBottom:8}}>Linked {php2(done)} · {left<=1?"settled":`${php2(left)} to go`}</div>
+          {mine2.length>0&&<div style={{marginBottom:12}}>
+            {mine2.map(x=>{const c=cardRowOf(x);return(
+              <div key={x.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",fontSize:".76rem",padding:"5px 0",borderTop:"1px solid #f1f5f9",flexWrap:"wrap"}}>
+                <span>{x.cash_date} · {x.cash_list==="checks"?"cheque":"cash sheet"}{c?` · ${String(c.bank).toUpperCase()} · ${c.payee}${c.particulars?" · "+c.particulars:""}`:""} <span style={{color:C.faint}}>· linked by {x.linked_by}</span></span>
+                <span style={{display:"flex",gap:8,alignItems:"center"}}><b style={{fontVariantNumeric:"tabular-nums"}}>{php2(x.amount)}</b>
+                  {(open2||isMgr)&&<button disabled={busy} onClick={()=>unlinkCard(l,x)} style={{...btnS(C.bad,true),padding:"4px 8px"}}>Remove</button>}</span>
+              </div>);})}
+          </div>}
+          {open2&&left>0.005&&<>
+            <div style={{fontWeight:700,fontSize:".78rem",color:C.ink,margin:"4px 0 6px"}}>Payments by card on the cash sheet with money not yet linked</div>
+            {avail.length===0&&<div style={{fontSize:".76rem",color:C.warn,padding:"8px 0"}}>None. Put the card payment on the Daily Cash Position (Type "Credit card payment") and save the day, then link it here.</div>}
+            {avail.map(c=>{const val=linkAmt[c.k]??String(Math.min(c.free,left).toFixed(2));return(
+              <div key={c.k} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",fontSize:".76rem",padding:"6px 0",borderTop:"1px solid #f1f5f9",flexWrap:"wrap"}}>
+                <span style={{flex:"1 1 240px"}}>{c.date} · {c.list==="checks"?"cheque · ":""}{String(c.bank).toUpperCase()} · {c.payee}{c.particulars?" · "+c.particulars:""}<br/>
+                  <span style={{color:C.faint}}>{php2(c.amount)}{c.free<c.amount-0.005?` · ${php2(c.free)} not yet linked`:""}</span></span>
+                <span style={{display:"flex",gap:6,alignItems:"center"}}>
+                  <input value={val} onChange={e=>setLinkAmt(m=>({...m,[c.k]:e.target.value}))} style={{width:110,border:"1.5px solid #e2e8f0",borderRadius:8,padding:"5px 8px",fontFamily:"inherit",fontSize:".76rem",textAlign:"right"}}/>
+                  <button disabled={busy} onClick={()=>linkCard(l,c,val)} style={{...btnS("#7c3aed"),padding:"5px 10px"}}>Link</button>
+                </span>
+              </div>);})}
+          </>}
+          <div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button disabled={busy} onClick={()=>setCardLink(null)} style={btnS(C.muted,true)}>Close</button></div>
+        </Modal>;})()}
+
       {form&&(
         <Modal open title={form.id?"Edit liquidation":"New liquidation"} onClose={()=>!busy&&setForm(null)} wide>
           <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:10}}>
@@ -411,7 +514,7 @@ export default function Liquidations({deals=[],costCenters=[],onCreateCostCenter
               {onCreateCostCenter&&<> <button type="button" onClick={newCostCenter} style={{...linkBtn,fontSize:".74rem"}}>+ New cost center</button></>}
             </div>
           </div>
-          {!form.id&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:10,fontSize:".76rem",color:C.ink,cursor:"pointer"}}>
+          {(!form.id||["Submitted","Returned"].includes(form.status))&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:10,fontSize:".76rem",color:C.ink,cursor:"pointer"}}>
             <input type="checkbox" checked={!!form.card} onChange={e=>setF("card",e.target.checked)} style={{marginTop:2}}/>
             <span><b>Credit card charges</b>: the official receipts go to the VAT filer, not attached here. Lines without a receipt say so; Finance still checks each line. Personal charges don't go on a liquidation.</span>
           </label>}
