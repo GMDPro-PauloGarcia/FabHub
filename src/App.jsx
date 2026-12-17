@@ -11,7 +11,7 @@ import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
 import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
-import {buildOrders,payIsOpen,payBalance,cashPayPrefill,isCutoverPay} from "./data/ledger";
+import {buildOrders,payIsOpen,payBalance,cashPayPrefill,isCutoverPay,projectCashCost} from "./data/ledger";
 import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
@@ -19,9 +19,10 @@ import {checkSupplier,supplierSavePrompt,checkBill} from './dataGuard';
 import SupplierHint from './SupplierHint';
 import {DEFAULT_DEPT_TASKS,GMD_CHECKLIST_TEMPLATE,GMD_CLIENTS,mkDesign,SEED_DEALS,SEED_PROJECTS,SEED_EXP,SEED_INF,SEED_SWATCHES,SEED_CHECKLIST,SEED_INVENTORY,SEED_DRF} from './data/seed';
 import {drfToSb,drfFromSb,invToSb,invFromSb,moveToSb,moveFromSb,supToSb,payableToSb,loanToSb,subconToSb,cvToSb,swoToSb,swoFromSb,payableFromSb,payablePaymentToSb,payablePaymentFromSb,ceReqFromSb,commissionPayoutToSb,commissionPayoutFromSb,toolToSb,toolFromSb,drToSb,drFromSb} from './data/mappers';
-import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin, CASH_PICKUP_LIMIT, CASH_PICKUP_TERMS, TAG_RULE_START, tagRuleOn, orderTagGap} from './core';
+import {FAB_PROGRESS_STEPS, PROGRESS_STEP_CLR, progressStepLabel, projProgressPct, CONTRACT_LOCK_MSG, dealBillingStarted, contractLocked, billingContractGap, rescaleDraftMilestones, vatIncSavedAsAr, isConstructionDeal, projStageFlow, projStepIndex, projStepLabel, PUNCHLIST_MIN_PCT, projStageLabel, standbyIdSet, isProjectRow, PROJECT_BOARD_COLS, DEAL_STAGES, STAGE_ALIASES, normalizeStage, clientKey, clientMatchKey, titleSimilar, clientNearMatches, CLIENT_ADD_ROLES, WON_STAGES, ACTIVE_STAGES, LOST_STAGES, isLostStage, isActivePipeline, canSetDealStage, PM_SETTABLE_STAGES, DEAL_TEMPS, TEMP_META, HOT_AGE_DAYS, COLD_STALE_DAYS, deriveTemp, PAULO_GATE, CE_TYPES, STAGE_OWNER, STAGE_DURATION, PROD_STAGES, DESIGN_STATUSES, DESIGN_ACTIVE_STATUSES, DESIGN_CLOSED_STATUSES, isDesignClosed, DESIGN_DELIVERABLES, ARTWORK_DELIVERABLES, designNeedsArtwork, openBlockers, designPromisedDate, isProductionBriefed, designUrgency, PRODUCT_TYPES, SALES_TEAM, COST_CONTROL_TEAM, OPS_TEAM, DESIGN_MEMBERS, HEAD_DESIGNER, isHeadDesigner, ALL_MEMBERS, PROD_MEMBERS, MAT_UNITS, PO_UNITS, PO_TERMS, PO_TERMS_DEFAULT, EXP_CATS, SWATCH_CATS, SWATCH_STATUS, PAY_STATUS, LEAD_ORIGINS, DEFAULT_LEAD_ORIGIN, COMMISSION_RATE, leadOriginOf, leadOriginPending, effectiveLeadOrigin, collectedBase, milestoneBalance, milestonePaid, milestoneBalanceParts, isBillingOverdue, isBillingUnsentLate, milestoneReceivable, arSummary, costNet, costSummary, poTotals, commissionRate, commissionEarned, ownsDealCommission, salesOwnerLocked, commissionProjected, PAYOUT_STATUS, isPayoutApproved, isPayoutPending, payoutsPaid, payoutsPending, commissionPayable, MONTHS, PRIORITIES, STAGE_CLR, PROD_CLR, PAY_CLR, PRI_CLR, DS_CLR, SW_CLR, DRF_TYPES, DRF_CATEGORIES, DRF_STATUSES, DRF_CLR, emptyDRF, ROLE_CLR, roleLabel, CL_TYPES, CL_STATUS, CL_DEPT, TYPE_ICON, TYPE_CLR, CS_CLR, fmtK, fmtPHP, BUSINESS_DAYS_SLA, bizDaysElapsed, bizDaysRemaining, calcTax, dealFinancials, calcInputTax, EWT_RATES, todayL, mergeLocalOnly, mergeLocalOnlyObj, addDaysISO, dueDateFromTerms, ADDENDUM_STATUSES, ADDENDUM_STATUS_CLR, CO_KINDS, coSignedValue, dealBaseValue, findCrossMechanismCO, findAddendumDoubleBilling, MILESTONE_TYPES, defaultBillDate, buildMilestoneSchedule, termsFromSchedule, scheduleSummary, billingIntegrityIssues, isMotherPO, dealDpClear, dealDpAwarded, askDpOverride, DP_NOT_AWARDED_MSG, findDuplicatePayments, NET_DAY_OPTIONS, RETENTION_RELEASE_OPTIONS, coMilestoneMatches, isApprovedAddendumDeal, CO_MILESTONE_PREFIX, TAT_REFERENCE, DEPT_ORDER, HAS_ADDENDA_PAGE, DEPT_CLR, ACT_SCORE, emptyProjectCard, nextItemCode, BILLING_STATUSES, BILLING_STATUS_CLR, emptyMilestone, MR_STATUSES, BR_STATUSES, BR_PURPOSES, PR_STATUSES, PROC_STATUSES, PR_CATS, BUDGET_CATS, BUDGET_CAT_CLR, projectCostBreakdown, emptyPR, canApprovePO, canApprovePOLine, canApproveAddendum, ADDENDUM_APPROVER_MSG, PO_TIERS_ON, poLinesTotal, PO_APPROVER_MSG, isProcurementRole, canonRole, woRetentionAmt, AP_RULES, isSubconPayable, woDefaultDpPct, isPayrollScope, setCreditTermClients, clientOnCreditTerms, subconDpAllowPct, SUBCON_DP_MAX_NON_MANAGER, supplierPayBlock, subconNeedsWo, subconNoWoBlock, payableRetentionPct, payableClaimed, recomputePayableFromPayments, SWO_STATUSES, woStatusOptions, SWO_STATUS_CLR, emptySWO, emptyDelivery, projDisplayName, projOptions, emptyBudget, ACCT_CLR, emptyDeal, emptyProject, dealCompleteness, calcStreak, PM_UPDATE_TYPES, PM_TYPE_COLOR, PM_TYPE_ICON, WEATHER_OPTS, PAYMENT_METHODS, OFFSET_METHOD, isOffsetPayment, isCashPayment, canRecordDeduction, paymentClearDate, isPaymentCleared, VAT_TREATMENTS, REPORT_KINDS, REPORT_STATUSES, REPORT_STATUS_CLR, emptyProjectReport, latestReport, progressReportOnFile, installationReportOnFile, dealOnboardingGate, dealJo, dropStaleJos, moveNeedsWitness, SCRAP_MOVE_TYPE, AUDIT_AREAS, AUDIT_SEVERITY, AUDIT_SEVERITY_CLR, AUDIT_STATUSES, AUDIT_STATUS_CLR, AUDIT_REPLY_DAYS, emptyFinding, findingOverdue, RECURRING_AUDITS, PERMISSIONS, PERM_ROLES, PERM_NOTES, PERM_ACTIONS, roleCan, rolesAllowedLabel, pendingCostByProject, poSplitTotal, canRaiseOrder, canCreateCostCenter, woSignStep, WO_SIGN_MSG, arAgeBucket, arCallOrder, dealHasBoq, MOTHER_PO_BOQ_MSG, ledgerCosts, poVatSet, isBilledRevenue, paymentBaseFactor, invoiceContractProgress, billingScheduleRows, billingPosition, statementLine, orderForLabel, orderProject, poTermsWithNoDirectDealing, PO_ISSUED_STATUSES, WO_COMMITTED_STATUSES, billingDueTerms, billingDefaultNetDays, billingTermsLabel, projectProgressPct, prfRuleOn, poLineNeedsPrf, PRF_RULE_MSG, poSplitTotalFor, paymentNeedsRef, paymentRefOk, PAYMENT_REF_MSG, nearDuplicatePayment, nearDuplicateMsg, payrollForecast, OPEX_STREAMS, orderCommitments, ORDER_COMMIT_MAX_DAYS, parseDeliveryHistory, PAID_BILLING_STATUSES, billingStatusOptions, msPaidStatus, isBillApprover, poAdvanceRoom, isCoaAdmin, CASH_PICKUP_LIMIT, CASH_PICKUP_TERMS, TAG_RULE_START, tagRuleOn, orderTagGap, addProjectCosts, runningMargin, canSetCostEstimate} from './core';
 import ProgressReportModal from './views/ProgressReportModal';
 import ProjectCosts from './views/ProjectCosts';
+import RunningMargin from './views/RunningMargin';
 
 // Returns a component whose function IDENTITY is stable across renders while its
 // implementation closure stays fresh (always the latest `impl` passed in). React
@@ -4349,10 +4350,11 @@ const _poBillPending=new Set();
 // a job that is 20% bought out reads ~80%. Each row carries the job's completion
 // % (projectProgressPct) and `early` (< 60% done) so screens can flag it.
 const MARGIN_EARLY_PCT=60;
-function projectMarginRows(wonDeals=[],exps=[],billings=[],payables=[],prs=[],swos=[],pcards={}){
+function projectMarginRows(wonDeals=[],exps=[],billings=[],payables=[],prs=[],swos=[],pcards={},extraCost=null,estimates={}){
   // Cost committed to date on the PO basis, VAT-ex (issued POs + Work Orders +
   // other payables + unrouted expenses; see costSummary).
-  const costByDeal=costSummary(exps,payables,prs,swos).byProject;
+  // Plus liquidations and project-tagged cash-sheet rows (extraCost, 2026-12-17).
+  const costByDeal=addProjectCosts(costSummary(exps,payables,prs,swos).byProject,extraCost);
   // POs / WOs still at Pending Approval: not cost yet, but the job's margin once
   // they're approved. Shown beside the committed cost ("If approved").
   const pendByDeal=pendingCostByProject(prs,swos);
@@ -4367,14 +4369,18 @@ function projectMarginRows(wonDeals=[],exps=[],billings=[],payables=[],prs=[],sw
     const projMargin=contract>0?Math.round(projProfit/contract*100):null;
     const billedPct=contract>0?Math.round((billedByDeal[d.id]||0)/contract*100):0;
     const progress=projectProgressPct((pcards||{})[d.id],d);
-    return {id:d.id,name:d.contact||d.client||d.projName||"Untitled",ceNo:d.ceNo||"",contract,spent,profit,margin,pending,projProfit,projMargin,billedPct,progress,early:progress<MARGIN_EARLY_PCT};
+    // QS's estimated total cost → forecast final margin and spend vs progress.
+    const est=(estimates||{})[d.id]||null;
+    const rm=runningMargin({contract,committed:spent,pct:progress,estimate:est?est.estCost:null});
+    return {id:d.id,name:d.contact||d.client||d.projName||"Untitled",ceNo:d.ceNo||"",contract,spent,profit,margin,pending,projProfit,projMargin,billedPct,progress,early:progress<MARGIN_EARLY_PCT,
+      estimate:rm.estimate,forecastMargin:rm.forecastMargin,costPct:rm.costPct,aheadBy:rm.aheadBy,spendingAhead:rm.spendingAhead,overEstimate:rm.overEstimate,marginToDate:rm.marginToDate};
   }).sort((a,b)=>(a.projMargin==null?999:a.projMargin)-(b.projMargin==null?999:b.projMargin));
 }
 const _fmtM=v=>{const a=Math.abs(v);const s=v<0?"−":"";return a>=1000000?s+"₱"+(Math.round(a/100000)/10)+"M":a>=1000?s+"₱"+Math.round(a/1000)+"K":s+"₱"+Math.round(a||0);};
 const _money=v=>(v<0?"−₱":"₱")+Math.round(Math.abs(Number(v)||0)).toLocaleString("en-PH");
 const _marginClr=m=>m==null?"#94a3b8":m>=25?"#059669":m>=10?"#f59e0b":"#ef4444";
 
-function FinancialOverview({deals=[],wonDeals=[],exps=[],payables=[],prs=[],swos=[],pcards={},loans=[],cashPositions={},billings=[],today,setPage,setFinTab,onOpenProject,onViewAllMargins,isMobile}){
+function FinancialOverview({deals=[],wonDeals=[],exps=[],payables=[],prs=[],swos=[],pcards={},extraCost=null,estimates={},loans=[],cashPositions={},billings=[],today,setPage,setFinTab,onOpenProject,onViewAllMargins,isMobile}){
   const cash=bankCashSummary(cashPositions,today);
   // Open balance, same rule as Manager Home and the Ledgers (payIsOpen +
   // payBalance): Void excluded, part-payments netted off. It used to sum the
@@ -4386,7 +4392,7 @@ function FinancialOverview({deals=[],wonDeals=[],exps=[],payables=[],prs=[],swos
   const loanOutstanding=Math.max(0,loanPrincipal-loanPaid);
   const loanMonthly=(loans||[]).reduce((s,l)=>s+(Number(l.monthlyPayment)||0),0);
 
-  const allRows=projectMarginRows(wonDeals,exps,billings,payables,prs,swos,pcards);
+  const allRows=projectMarginRows(wonDeals,exps,billings,payables,prs,swos,pcards,extraCost,estimates);
   const preview=allRows.slice(0,5); // just the 5 worst — full list lives on its own page
   const openProj=(id)=>onOpenProject&&onOpenProject(id);
   const card=(bg="#fff")=>({background:bg,borderRadius:12,border:"1.5px solid #e2e8f0",padding:"14px 16px"});
@@ -4468,11 +4474,11 @@ function FinancialOverview({deals=[],wonDeals=[],exps=[],payables=[],prs=[],swos
 
 // Full owner-only page: every awarded project's margin, click a row to open its
 // project card. Reached from the Financial Overview panel's "View all" button.
-function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],swos=[],pcards={},today,setPage,onOpenProject,Wrap,isMobile}){
+function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],swos=[],pcards={},extraCost=null,estimates={},today,setPage,onOpenProject,Wrap,isMobile}){
   const [sortKey,setSortKey]=useState("projMargin"); // projMargin | margin | pending | progress | contract | profit | billed | name
   const [sortDir,setSortDir]=useState("asc");         // lowest "if approved" margin first: problems lead
   const [q,setQ]=useState("");
-  let rows=projectMarginRows(wonDeals,exps,billings,payables,prs,swos,pcards);
+  let rows=projectMarginRows(wonDeals,exps,billings,payables,prs,swos,pcards,extraCost,estimates);
   if(q.trim()){const t=q.trim().toLowerCase();rows=rows.filter(r=>r.name.toLowerCase().includes(t)||r.ceNo.toLowerCase().includes(t));}
   // Base comparators are ascending (small→large / A→Z); direction flips them.
   // Null margins always sink to the bottom regardless of direction.
@@ -4484,6 +4490,8 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
     profit:(a,b)=>a.profit-b.profit,
     billed:(a,b)=>a.billedPct-b.billedPct,
     progress:(a,b)=>a.progress-b.progress,
+    forecast:(a,b)=>{if(a.forecastMargin==null&&b.forecastMargin==null)return 0;if(a.forecastMargin==null)return 1;if(b.forecastMargin==null)return -1;return a.forecastMargin-b.forecastMargin;},
+    spend:(a,b)=>{if(a.aheadBy==null&&b.aheadBy==null)return 0;if(a.aheadBy==null)return 1;if(b.aheadBy==null)return -1;return a.aheadBy-b.aheadBy;},
     name:(a,b)=>a.name.localeCompare(b.name),
   };
   const cmp=base[sortKey]||base.margin;
@@ -4517,7 +4525,7 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
       </div>
 
       {/* totals strip */}
-      <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(6,1fr)",gap:12,marginBottom:14}}>
+      <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(7,1fr)",gap:12,marginBottom:14}}>
         {[
           {l:"Projects",v:rows.length,c:"#0f172a"},
           {l:"Total Contract",v:_fmtM(totContract),c:"#6366f1"},
@@ -4525,6 +4533,7 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
           {l:"Blended Margin",v:totMargin==null?"—":totMargin+"%",c:_marginClr(totMargin)},
           {l:"Pending Approval",v:_fmtM(totPending),c:totPending>0?"#b45309":"#94a3b8"},
           {l:"Margin If Approved",v:totProjMargin==null?"—":totProjMargin+"%",c:_marginClr(totProjMargin)},
+          {l:"No QS Estimate",v:rows.filter(r=>!r.estimate).length,c:rows.some(r=>!r.estimate)?"#b91c1c":"#94a3b8"},
         ].map(k=>(
           <div key={k.l} style={{background:"#fff",borderRadius:12,border:"1.5px solid #e2e8f0",padding:"14px 16px",textAlign:"center"}}>
             <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:800,fontSize:"1.5rem",color:k.c}}>{k.v}</div>
@@ -4537,7 +4546,7 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
 
       <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #e2e8f0",overflow:"hidden"}}>
         <div style={{overflowX:"auto"}}>
-          <table style={{width:"100%",borderCollapse:"collapse",fontSize:".8rem",minWidth:820}}>
+          <table style={{width:"100%",borderCollapse:"collapse",fontSize:".8rem",minWidth:1100}}>
             <thead><tr style={{background:"#f8fafc"}}>
               {th("name","Project")}
               {th("contract","Contract","right")}
@@ -4548,11 +4557,14 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
               {th("projMargin","If Approved","right")}
               {th("progress","% Done","right")}
               {th("billed","% Billed","right")}
+              <th style={{padding:"9px 12px",fontWeight:700,textAlign:"right",color:"#64748b"}} title="QS's estimated total cost, VAT-ex">QS Est. Cost</th>
+              {th("spend","Spent vs Done","right")}
+              {th("forecast","Forecast Margin","right")}
               <th style={{width:24}}></th>
             </tr></thead>
             <tbody>
               {rows.length===0
-                ?<tr><td colSpan={10} style={{padding:"24px",textAlign:"center",color:"#94a3b8"}}>No matching projects.</td></tr>
+                ?<tr><td colSpan={13} style={{padding:"24px",textAlign:"center",color:"#94a3b8"}}>No matching projects.</td></tr>
                 :rows.map((r,i)=>(
                   <tr key={r.id} onClick={()=>onOpenProject&&onOpenProject(r.id)} style={{borderTop:"1px solid #f1f5f9",cursor:"pointer"}}>
                     <td style={{padding:"9px 12px",fontWeight:600,color:"#0f172a",maxWidth:240,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.name}{r.ceNo?<span style={{color:"#94a3b8",fontWeight:400}}> · {r.ceNo}</span>:null}</td>
@@ -4564,6 +4576,9 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
                     <td style={{padding:"9px 12px",textAlign:"right",fontWeight:800,color:_marginClr(r.projMargin)}}>{r.projMargin==null?"—":r.projMargin+"%"}</td>
                     <td style={{padding:"9px 12px",textAlign:"right",fontVariantNumeric:"tabular-nums",color:r.early?"#b45309":"#475569"}}>{r.progress}%</td>
                     <td style={{padding:"9px 12px",textAlign:"right",fontVariantNumeric:"tabular-nums",color:"#94a3b8"}}>{r.billedPct}%</td>
+                    <td style={{padding:"9px 12px",textAlign:"right",fontVariantNumeric:"tabular-nums",color:r.estimate?"#475569":"#b91c1c",fontWeight:r.estimate?400:700}}>{r.estimate?_money(r.estimate):"Not set"}</td>
+                    <td style={{padding:"9px 12px",textAlign:"right",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",color:r.overEstimate||r.spendingAhead?"#b91c1c":"#475569",fontWeight:r.overEstimate||r.spendingAhead?800:400}} title={r.costPct!=null?`${r.costPct}% of QS's estimate spent, ${r.progress}% of the work done`:undefined}>{r.costPct==null?"—":`${Math.round(r.costPct)}% / ${r.progress}%`}{r.overEstimate?" ⚠ over":r.spendingAhead?" ⚠":""}</td>
+                    <td style={{padding:"9px 12px",textAlign:"right",fontWeight:800,color:r.forecastMargin==null?"#cbd5e1":_marginClr(Math.round(r.forecastMargin))}}>{r.forecastMargin==null?"—":Math.round(r.forecastMargin)+"%"}</td>
                     <td style={{padding:"9px 8px",textAlign:"right",color:"#cbd5e1"}}>→</td>
                   </tr>
                 ))}
@@ -4571,7 +4586,7 @@ function ProjectMarginsView({wonDeals=[],exps=[],billings=[],payables=[],prs=[],
           </table>
         </div>
         <div style={{padding:"9px 14px",fontSize:".64rem",color:"#94a3b8",background:"#fafafa",borderTop:"1px solid #f1f5f9"}}>
-          ⚠ Margin = contract less cost committed so far (VAT-ex), not final cost and not profit earned. "If approved" also takes off POs and work orders still waiting for approval; Draft POs are not counted. Jobs under {MARGIN_EARLY_PCT}% done are marked “est.”: most of their cost isn't committed yet, so their margin will likely fall. Bills with no VAT recorded are taken as-is. Tap any column header to sort; tap it again to reverse (highest ↔ lowest). Tap a row to open its project card.
+          ⚠ Margin = contract less cost committed so far (VAT-ex), not final cost and not profit earned. "If approved" also takes off POs and work orders still waiting for approval; Draft POs are not counted. Jobs under {MARGIN_EARLY_PCT}% done are marked “est.”: most of their cost isn't committed yet, so their margin will likely fall. Committed cost includes liquidation receipts and cash-sheet rows charged to the project (counted in full). Bills with no VAT recorded are taken as-is. "Spent vs Done" = committed cost as a % of QS's estimated total cost, against the PM's % done (⚠ when spending runs 15+ points ahead, or past the estimate). "Forecast Margin" = contract less the larger of QS's estimate and what is already committed; "Not set" means QS hasn't given an estimate, so there is no forecast. Tap any column header to sort; tap it again to reverse (highest ↔ lowest). Tap a row to open its project card.
         </div>
       </div>
     </Wrap>
@@ -8856,6 +8871,38 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
     idbSetMany([["gmdv5:chartOfAccounts",next]]).catch(()=>{});
     return true;
   },[]);
+  // ── Running margin inputs (Paulo, 2026-12-17; migration 20261219020000) ──
+  // costEstimates: QS's estimated total cost per project (project_cost_estimates,
+  // read by Manager / Finance roles / QS; written only by set_project_cost_estimate).
+  // liqTotals: liquidation receipt lines per project (project_liquidation_totals),
+  // added to Committed Cost with the project-tagged cash-sheet rows. Before the
+  // migration both calls fail and the screens behave as before.
+  const[costEstimates,setCostEstimates]=useState({});
+  const[liqTotals,setLiqTotals]=useState({});
+  const loadCostInputs=useCallback(async()=>{
+    if(!isSupabaseReady()||!supabase) return;
+    const r=canonRole(role);
+    if(["Manager","Finance","FinanceAssistant","Accounting","QS"].includes(r)){
+      const{data,error}=await supabase.from("project_cost_estimates").select("deal_id,est_cost,basis,set_by,set_at,first_set_by,first_set_at,revisions");
+      if(!error) setCostEstimates(Object.fromEntries((data||[]).map(e=>[e.deal_id,{estCost:Number(e.est_cost)||0,basis:e.basis||"",setBy:e.set_by||"",setAt:e.set_at||null,firstSetBy:e.first_set_by||"",firstSetAt:e.first_set_at||null,revisions:Number(e.revisions)||0}])));
+    }
+    if(["Manager","Finance","FinanceAssistant","Accounting","QS","Procurement","ProcurementManager"].includes(r)){
+      const{data,error}=await supabase.rpc("project_liquidation_totals");
+      if(!error) setLiqTotals(Object.fromEntries((data||[]).map(x=>[x.deal_id,Number(x.amount)||0])));
+    }
+  },[role]);
+  useEffect(()=>{if(session) loadCostInputs();},[session,loadCostInputs]);
+  // QS (or a Manager) sets / revises a project's estimated total cost, VAT-ex.
+  // The server checks the role, the basis and the reason; returns true when saved.
+  const setProjectCostEstimate=useCallback(async(dealId,cost,basis,reason=null)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection. Try again when you're back online.","error");return false;}
+    const{data,error}=await _rpcWithTimeout(supabase.rpc("set_project_cost_estimate",{p_deal:dealId,p_cost:Number(cost),p_basis:String(basis||"").trim(),p_reason:reason?String(reason).trim():null}));
+    if(error){toastEmit("Estimate not saved: "+error.message,"error",9000);return false;}
+    if(data) setCostEstimates(m=>({...m,[dealId]:{estCost:Number(data.est_cost)||0,basis:data.basis||"",setBy:data.set_by||"",setAt:data.set_at||null,firstSetBy:data.first_set_by||"",firstSetAt:data.first_set_at||null,revisions:Number(data.revisions)||0}}));
+    toastEmit("Estimated cost saved.","success");
+    return true;
+  },[]);
+  const projectExtraCost=useMemo(()=>addProjectCosts(new Map(),liqTotals,projectCashCost(cashPositions)),[liqTotals,cashPositions]);
   // (viewport tracking now handled by the reactive useIsMobile() hook above)
   useEffect(()=>{const on=()=>setIsOnline(true);const off=()=>setIsOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off);};},[]);
   const[dragDeal,    setDragDeal]    = useState(null);   // deal id being dragged
@@ -13208,7 +13255,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
       {/* ── FINANCIAL OVERVIEW (owners only) ─────────────────────────── */}
       {OWNER_USERS.includes(session?.username)&&(
-        <FinancialOverview deals={deals} wonDeals={wonDeals} exps={exps} payables={payables} prs={prs} swos={swos} pcards={pcards} loans={loans} cashPositions={cashPositions} billings={billings} today={today} setPage={setPage} setFinTab={setFinTab} onOpenProject={id=>{setJumpDeal(id);setPage("projects");}} onViewAllMargins={()=>setPage("projectmargins")} isMobile={isMobile}/>
+        <FinancialOverview deals={deals} wonDeals={wonDeals} exps={exps} payables={payables} prs={prs} swos={swos} pcards={pcards} extraCost={projectExtraCost} estimates={costEstimates} loans={loans} cashPositions={cashPositions} billings={billings} today={today} setPage={setPage} setFinTab={setFinTab} onOpenProject={id=>{setJumpDeal(id);setPage("projects");}} onViewAllMargins={()=>setPage("projectmargins")} isMobile={isMobile}/>
       )}
 
       {(()=>{
@@ -13628,7 +13675,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
       {/* ── FINANCIAL OVERVIEW (owners only) ─────────────────────────── */}
       {OWNER_USERS.includes(session?.username)&&(
-        <FinancialOverview deals={deals} wonDeals={wonDeals} exps={exps} payables={payables} prs={prs} swos={swos} pcards={pcards} loans={loans} cashPositions={cashPositions} billings={billings} today={today} setPage={setPage} setFinTab={setFinTab} onOpenProject={id=>{setJumpDeal(id);setPage("projects");}} onViewAllMargins={()=>setPage("projectmargins")} isMobile={ceoMob}/>
+        <FinancialOverview deals={deals} wonDeals={wonDeals} exps={exps} payables={payables} prs={prs} swos={swos} pcards={pcards} extraCost={projectExtraCost} estimates={costEstimates} loans={loans} cashPositions={cashPositions} billings={billings} today={today} setPage={setPage} setFinTab={setFinTab} onOpenProject={id=>{setJumpDeal(id);setPage("projects");}} onViewAllMargins={()=>setPage("projectmargins")} isMobile={ceoMob}/>
       )}
 
       {/* ── ACTION CENTER (what needs attention, promoted to the top) ── */}
@@ -16865,7 +16912,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         {/* ── MONITORING BOARD ── the desk's traffic lights (GMD Monitoring Flow, page 3). */}
         {finTab==="monboard"&&role!=="Accounting"&&(
           <MonitoringBoard payables={payables} payPays={payPays} prs={prs} swos={swos} exps={exps} billings={billings} deals={deals} wonDeals={wonDeals}
-            budgets={budgets} inventory={inventory} stocklog={stocklog} cashPositions={cashPositions} today={today}
+            budgets={budgets} estimates={costEstimates} extraCost={projectExtraCost} inventory={inventory} stocklog={stocklog} cashPositions={cashPositions} today={today}
             progressOf={id=>{const p=projs[id];return p&&p.progress?overallProg(p):null;}}/>
         )}
 
@@ -18263,7 +18310,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
 
   if(page==="projects") return(
     <Wrap>
-      <ProjectCards cashPositions={cashPositions} changeDealStage={changeDealStage} syncProjectCard={syncProjectCard} saveCardFields={saveCardFields} updateProjectTurnover={updateProjectTurnover} users={users}
+      <ProjectCards cashPositions={cashPositions} extraCost={projectExtraCost} costEstimates={costEstimates} onSetCostEstimate={setProjectCostEstimate} onReloadCostInputs={loadCostInputs} changeDealStage={changeDealStage} syncProjectCard={syncProjectCard} saveCardFields={saveCardFields} updateProjectTurnover={updateProjectTurnover} users={users}
         pcards={pcards} wonDeals={wonDeals} completedDeals={completedDeals} deals={deals} payables={payables}
         toggleDeptTask={toggleDeptTask} markDeptDone={markDeptDone}
         setProjectTAT={setProjectTAT} jos={jos}
@@ -18789,7 +18836,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
   );
 
   if(page==="projectmargins"&&(OWNER_USERS.includes(session?.username)||role==="QS")) return(
-    <ProjectMarginsView wonDeals={wonDeals} exps={exps} billings={billings} payables={payables} prs={prs} swos={swos} pcards={pcards} today={today} setPage={setPage} onOpenProject={id=>{setJumpDeal(id);setPage("projects");}} Wrap={Wrap} isMobile={isMobile}/>
+    <ProjectMarginsView wonDeals={wonDeals} exps={exps} billings={billings} payables={payables} prs={prs} swos={swos} pcards={pcards} extraCost={projectExtraCost} estimates={costEstimates} today={today} setPage={setPage} onOpenProject={id=>{setJumpDeal(id);setPage("projects");}} Wrap={Wrap} isMobile={isMobile}/>
   );
 
   if(page==="syshealth"&&role==="Manager") return(
@@ -28617,7 +28664,7 @@ function TATSetter({deal,card,onSet,refTable,ceType}){
 }
 
 // ─── INVENTORY VIEW ───────────────────────────────────────────────────────────
-function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
+function ProjectCards({cashPositions={},extraCost=null,costEstimates={},onSetCostEstimate=null,onReloadCostInputs=null,changeDealStage,syncProjectCard,saveCardFields,updateProjectTurnover,users=[],pcards,wonDeals,completedDeals,deals,payables=[],toggleDeptTask,markDeptDone,setProjectTAT,jos,delDeal,delPcard,session,role,budgets,blockers,addBlocker,resolveBlocker,logActivity,actLog,addenda,billings,mreqs,prs=[],exps=[],isMobile,createCard,updateJO,upPcards,addAddendum2,checklist,openAddCl,openEditCl,delCl,clStatusQ,clModal,setClModal,clForm,setClForm,editCl,saveCl,upDeals,ceReqs,toastEmit,sendTelegramNotification,initialDeal,clearJump,initialFilter,clearJumpFilter,loadChecklistTemplate,swos=[],addPmUpdate,setConfirmDel,customMembers=[],setCustomMembers=()=>{},setPage=()=>{},setJumpDeal=()=>{}}){
   // Manila calendar date, fresh each render (the shared `today` is fixed at
   // app load, and toISOString() is UTC: before 8 AM it was yesterday).
   const todayStr=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Manila"});
@@ -28767,7 +28814,8 @@ function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCard
   // re-renders this whole component).
   // Committed cost per project, VAT-ex: issued POs + Work Orders + other bills +
   // unrouted expenses. One basis with Project Margins and the Monitoring Board.
-  const costByDeal=useMemo(()=>costSummary(exps,payables,prs,swos).byProject,[exps,payables,prs,swos]);
+  // Plus liquidations and project-tagged cash-sheet rows (extraCost, 2026-12-17).
+  const costByDeal=useMemo(()=>addProjectCosts(costSummary(exps,payables,prs,swos).byProject,extraCost),[exps,payables,prs,swos,extraCost]);
   const projStats=useMemo(()=>{
     const projBlockers=(blockers||[]).filter(b=>b.dealId===selDeal);
     const openProjB=projBlockers.filter(b=>b.status==="Open");
@@ -30277,6 +30325,7 @@ function ProjectCards({cashPositions={},changeDealStage,syncProjectCard,saveCard
                     </div>
                   ))}
                 </div>}
+                {canSeeMargin&&deal&&!deal.isCostCenter&&!deal.standbyPO&&<RunningMargin deal={deal} committed={projCost} pct={pct} estimate={costEstimates[deal.id]||null} canEdit={canSetCostEstimate(role)&&!!onSetCostEstimate} onSave={onSetCostEstimate} isMobile={isMobile}/>}
                 {pendingMRs>0&&(
                   <div style={{marginTop:10,display:"flex",gap:6,flexWrap:"wrap"}}>
                     {pendingMRs>0&&<span style={{fontSize:".72rem",background:"#fff3ed",color:"#f97316",border:"1px solid #fed7aa",borderRadius:6,padding:"3px 10px",fontWeight:700}}>🔧 {pendingMRs} MR{pendingMRs>1?"s":""} pending</span>}
