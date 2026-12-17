@@ -12,7 +12,7 @@
 // recordPayments (src/App.jsx) and supplierPayBlock / poAdvanceRoom (src/core.js),
 // and the payment itself is recordPayments, so the database guards still decide.
 // Subcontractor bills open the full payment form (retention, certified %).
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supplierDocsStatus, supplierPayBlock, supplierPapersToFollow, poAdvanceRoom, poReceivedRatio, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
 import { payBalance, payIsOpen, vendorKey } from "../data/ledger";
 
@@ -88,7 +88,7 @@ const ppFollowLabel = m => {
 };
 
 export default function PayPOs({ payables = [], payPays = [], prs = [], drs = [], suppliers = [], swos = [], deals = [], chartOfAccounts = [],
-  banks = [], today, isManager = false, canPay = false, onPay, onPayForm, onHistory, canApproveAdvance, onApproveAdvance }) {
+  banks = [], today, isManager = false, canPay = false, onPay, onPayForm, onHistory, canApproveAdvance, onApproveAdvance, focus = null }) {
   const [show, setShow] = useState("now"); // now | waiting | all
   const [q, setQ] = useState("");
   const [sel, setSel] = useState({});      // bill id → amount (string)
@@ -123,6 +123,17 @@ export default function PayPOs({ payables = [], payPays = [], prs = [], drs = []
       bills: g.bills.sort((a, b) => (a.st.payNow ? 0 : 1) - (b.st.payNow ? 0 : 1) || String(a.p.dueDate || "9999").localeCompare(String(b.p.dueDate || "9999"))),
     })).sort((a, b) => b.payNow - a.payNow || b.waiting - a.waiting);
   }, [payables, payPays, prs, drs, suppliers, swos, isManager, today, ccIds, activeCodes]);
+
+  // "Pay →" on Purchase Orders (2026-12-17): open on that PO, its bill ticked when it
+  // can be paid today (a subcon bill or one on hold just shows, with its reason).
+  const focusDone = useRef(null);
+  useEffect(() => {
+    if (!focus || focusDone.current === focus.n) return;
+    focusDone.current = focus.n;
+    setShow("all"); setQ(String(focus.po || ""));
+    const b = groups.flatMap(g => g.bills).find(x => x.p.id === focus.id);
+    if (b && canPay && b.st.payNow && !b.st.subcon) setSel(s => ({ ...s, [b.p.id]: String(b.st.amount) }));
+  }, [focus, groups, canPay]);
 
   const ql = q.trim().toLowerCase();
   const visible = groups.filter(g => (show === "all" || (show === "now" ? g.payNow > 0 : g.bills.some(b => !b.st.payNow)))
