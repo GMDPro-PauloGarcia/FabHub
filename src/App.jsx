@@ -10405,16 +10405,14 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         if(claimed>cap+1){toastEmit(`No payment: that brings ${p.apNumber||p.vendor||"this bill"} to ₱${claimed.toLocaleString("en-PH")} but only ${allowPct}% is allowed (₱${cap.toLocaleString("en-PH")}: PM certified ${certPct}%, down payment ${dpPct}%). Ask the PM to certify more work first.`,"error",10000);return false;}
       }
       if(payIsSubcon(p)&&e.kind==="Retention release"&&(Number(p.verificationPct)||0)<100){toastEmit("Retention is released only when the PM certifies 100%.","error",8000);return false;}
-      // Supplier docs + terms (supplier_docs_check, migration 20261104090100).
-      // An advance (up to 30% of the PO) may be paid before delivery and the invoice copy.
+      // PO issued + goods received = payable, any amount / date; before receipt only the
+      // approved 30% advance (supplierPayBlock, migration 20261217020000).
       const advCtx={prs,drs,suppliers,payables,payPays};
       const docsBlock=e.kind==="Retention release"?null:supplierPayBlock(p,common.date,advCtx,r2(e.amount));
       if(docsBlock){toastEmit("🚫 No payment: "+docsBlock,"error",10000);return false;}
       if(!payApproved(p)){toastEmit(`${p.vendor||"This payable"}${p.apNumber?` (${p.apNumber})`:""} isn't approved yet — Paolo Gomez, Mar or Paulo must approve it before payment.`,"error",7000);return false;}
-      // No receipt-based cap on the amount (Paulo, 2026-12-10: "finance will dictate
-      // what amount will be paid"): once the supplier docs rule above passes, Finance
-      // picks the amount. The 30% advance before delivery / the supplier's invoice
-      // stays (supplierPayBlock, payable_payments_docs_gate).
+      // No cap on the amount once received (Paulo, 2026-12-10 / 12-17: Finance decides,
+      // incl. schedules and PDCs). The supplier's invoice and TIN follow, never block.
     }
     if(!common.date){toastEmit("Enter the payment date.","error");return false;}
     const ref=String(common.ref||"").trim();
