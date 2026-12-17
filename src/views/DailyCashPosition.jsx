@@ -1152,7 +1152,7 @@ function DailyCashPosition({
             {off.map(b=>{const h=chequeHints(b);return (
               <div key={b.bank} style={{borderTop:"1px dashed #fde68a",padding:"6px 0"}}>
                 <div title={`${fmtDate(continuity.prevDayKey)} Ending ${peso(b.prevEnd)}${b.cleared?` − cheques cleared ${peso(b.cleared)}`:""}${b.before?` ${b.before>0?"+":"−"} already entered ${peso(Math.abs(b.before))}`:""} = ${peso(b.expected)}`}><b>{b.name}</b>: bank says {peso(b.beg)} · sheet says {peso(b.expected)}
-                  {" → "}<b style={{color:b.diff>0?"#047857":"#b91c1c"}}>{b.diff>0?"+":"−"}{peso(Math.abs(b.diff))} {b.diff>0?"more":"less"} at the bank</b></div>
+                  {" → "}<b style={{color:b.diff>0?"#047857":"#b91c1c"}}>{peso(Math.abs(b.diff))} {b.diff>0?"more":"less"} at the bank</b></div>
                 <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
                   {h.tick.map(c=><button key={c.id} disabled={readOnly} style={btn} onClick={()=>setCheque(c.id,{cleared:true,clearedDate:selDate,reopened:null})}>✓ Cheque #{c.checkNo||"—"} {whoOf(c)} cleared</button>)}
                   {h.untick.map(c=><button key={c.id} disabled={readOnly} style={btn} onClick={()=>setCheque(c.id,{cleared:false,clearedDate:null,reopened:selDate})}>↩ #{c.checkNo||"—"} {whoOf(c)} hasn't cleared yet</button>)}
