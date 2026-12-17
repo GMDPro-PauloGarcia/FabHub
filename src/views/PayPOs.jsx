@@ -13,7 +13,7 @@
 // and the payment itself is recordPayments, so the database guards still decide.
 // Subcontractor bills open the full payment form (retention, certified %).
 import React, { useMemo, useState } from "react";
-import { supplierDocsStatus, supplierPayBlock, poAdvanceRoom, poReceivedRatio, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
+import { supplierDocsStatus, supplierPayBlock, supplierPapersToFollow, poAdvanceRoom, poReceivedRatio, isSubconPayable, subconDpAllowPct, payableRetentionPct, payableClaimed } from "../core";
 import { payBalance, payIsOpen, vendorKey } from "../data/ledger";
 
 const ppR2 = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -62,31 +62,29 @@ export const ppStatusOf = (p, ctx) => {
   }
   const docsCtx = { prs, drs: ctx.drs, suppliers: ctx.suppliers, payables, payPays };
   const delivered = ppDelivered(p, prs);
+  const s = supplierDocsStatus(p, docsCtx);
+  // PO issued + goods received = Finance pays (Paulo, 2026-12-17): any amount, any
+  // date (schedules, PDCs). The supplier's invoice and TIN follow; they never block.
   const fullBlock = supplierPayBlock(p, today, docsCtx, bal);
-  // Once the supplier docs rule passes, Finance decides the amount (Paulo,
-  // 2026-12-10): no cap for a PO that isn't fully received, only a note.
-  if (!fullBlock) return { payNow: true, amount: bal, note: delivered ? "" : `PO ${Math.round(poReceivedRatio(p.poNumber || p.poId, prs) * 100)}% received: Finance decides the amount` };
+  const follow = s.applies ? supplierPapersToFollow(s) : [];
+  const followNote = follow.length ? `To follow: ${ppFollowLabel(follow)} (Procurement)` : "";
+  if (!fullBlock) {
+    const recv = delivered ? "" : `PO ${Math.round(poReceivedRatio(p.poNumber || p.poId, prs) * 100)}% received: Finance decides the amount`;
+    return { payNow: true, amount: bal, note: [recv, followNote].filter(Boolean).join(" · "), follow };
+  }
+  if (s.applies && s.missing.includes("Approved PO")) return { hold: "PO not issued", who: "Cost Control" };
+  // Not received: only the advance (≤30% of the PO), approved by Paolo, Mar or Paulo.
   const room = poAdvanceRoom(p.poNumber || p.poId, docsCtx);
   const adv = ppR2(Math.min(bal, room));
-  // An advance needs Paolo, Mar or Paulo (approve_supplier_advance, Paulo 2026-12-09):
-  // test it as if approved, then hold it for the approver when it isn't.
-  const pa = { ...p, advanceApprovedBy: p.advanceApprovedBy || "?" };
-  if (adv > 1 && !supplierPayBlock(pa, today, docsCtx, adv)) {
-    if (!p.advanceApprovedBy && supplierPayBlock(p, today, docsCtx, adv)) return { hold: `Advance of ${ppPesoK(adv)} needs approval`, who: "Paolo, Mar or Paulo", advanceAsk: adv };
-    const by = p.advanceApprovedBy ? ` · approved by ${p.advanceApprovedBy}` : "";
-    return { payNow: true, amount: adv, advance: true, note: (adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} ${delivered ? "once the supplier's invoice is in (Procurement)" : "after delivery and the supplier's invoice"}` : "Advance (within 30% of the PO)") + by };
+  if (adv > 1) {
+    if (!p.advanceApprovedBy) return { hold: `Not received · advance of ${ppPesoK(adv)} needs approval`, who: "Paolo, Mar or Paulo", advanceAsk: adv };
+    return { payNow: true, amount: adv, advance: true, note: `${adv < bal - 0.005 ? `Advance only: up to 30% of the PO. ${ppPesoK(bal - adv)} after delivery` : "Advance (within 30% of the PO)"} · approved by ${p.advanceApprovedBy}`, follow };
   }
-  // One reason, the first that blocks.
-  const s = supplierDocsStatus(p, docsCtx);
-  if (s.applies && s.missing.length) {
-    const m = s.missing;
-    if (m.includes("Supplier TIN")) return { hold: "No supplier TIN", who: "Procurement (supplier record)" };
-    if (m.includes("Approved PO")) return { hold: "PO not issued", who: "Cost Control" };
-    if (m.includes("Delivery Receipt (PO received)")) return { hold: room > 1 ? "Not received · advance room used" : "Not received yet", who: "Warehouse / Site Receiving" };
-    return { hold: `No ${m.map(x => x.toLowerCase()).join(", ")}`, who: "Procurement (supplier's invoice)" };
-  }
-  if (fullBlock && s.dueDate && today < s.dueDate) return { hold: `Due ${s.dueDate}`, who: s.terms ? `${s.terms} terms` : "" };
-  return { hold: fullBlock || "Can't be paid here", who: "" };
+  return { hold: room > 1 ? "Not received yet" : "Not received · advance room used", who: "Warehouse / Site Receiving" };
+};
+const ppFollowLabel = m => {
+  const inv = m.filter(x => x.startsWith("Invoice"));
+  return [inv.length ? "supplier's invoice" : "", m.includes("Supplier TIN") ? "TIN" : ""].filter(Boolean).join(", ");
 };
 
 export default function PayPOs({ payables = [], payPays = [], prs = [], drs = [], suppliers = [], swos = [], deals = [], chartOfAccounts = [],
@@ -132,7 +130,7 @@ export default function PayPOs({ payables = [], payPays = [], prs = [], drs = []
   const totNow = groups.reduce((s, g) => s + g.payNow, 0), nNow = groups.reduce((s, g) => s + g.bills.filter(b => b.st.payNow).length, 0);
   const totWait = groups.reduce((s, g) => s + g.waiting, 0), nWait = groups.reduce((s, g) => s + g.bills.filter(b => !b.st.payNow).length, 0);
   const holdCounts = {};
-  groups.forEach(g => g.bills.forEach(b => { if (!b.st.payNow) { const h = b.st.advanceAsk ? "Advance needs approval" : b.st.hold.startsWith("Due ") ? "Not due yet" : b.st.hold.startsWith("No ") && b.st.hold !== "No supplier TIN" ? "No supplier invoice" : b.st.hold; holdCounts[h] = (holdCounts[h] || 0) + 1; } }));
+  groups.forEach(g => g.bills.forEach(b => { if (!b.st.payNow) { const h = b.st.advanceAsk ? "Advance needs approval" : b.st.hold; holdCounts[h] = (holdCounts[h] || 0) + 1; } }));
 
   const fOf = k => ({ date: today, bank: "", method: "Online Transfer", ref: "", ...(form[k] || {}) });
   const setF = (k, patch) => setForm(f => ({ ...f, [k]: { ...fOf(k), ...patch } }));
