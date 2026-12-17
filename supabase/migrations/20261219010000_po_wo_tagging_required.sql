@@ -78,7 +78,7 @@ begin
     new.approved_at := null;
     return new;
   end if;
-  raise exception 'PO % (%): % . Cost Control picks the account code and the project or cost center (stock: GMD Warehouse Stocks) before the PO is issued.',
+  raise exception 'PO % (%): %. Cost Control picks the account code and the project or cost center (stock: GMD Warehouse Stocks) before the PO is issued.',
     coalesce(new.po_number, '?'), coalesce(new.item, 'line'), gap
     using errcode = 'check_violation';
 end $$;
@@ -105,7 +105,7 @@ begin
   if not public.tagging_rule_on() then return new; end if;
   gap := public.order_tag_gap(new.account_code, new.deal_id);
   if gap is null then return new; end if;
-  raise exception 'Work order % (%): % . Set the account code and the project or cost center on the WO before it is issued.',
+  raise exception 'Work order % (%): %. Set the account code and the project or cost center on the WO before it is issued.',
     coalesce(new.wo_number, '?'), coalesce(new.subcontractor, ''), gap
     using errcode = 'check_violation';
 end $$;

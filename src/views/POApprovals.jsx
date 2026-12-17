@@ -1,6 +1,6 @@
 import React,{useState,useMemo,useEffect,useCallback,useRef} from "react";
-import {uiConfirm,takeLanding} from "../shared";
-import {canApprovePOLine,poLinesTotal,poSplitTotal,dealDpClear,dealDpAwarded,prfRuleOn,canonRole,PO_COST_CONTROL_LIMIT} from "../core";
+import {uiConfirm,takeLanding,AccountSelect} from "../shared";
+import {canApprovePOLine,poLinesTotal,poSplitTotal,dealDpClear,dealDpAwarded,prfRuleOn,canonRole,PO_COST_CONTROL_LIMIT,orderTagGap,tagRuleOn,TAG_RULE_START} from "../core";
 import {supabase,isSupabaseReady} from "../supabaseClient";
 
 // ─── PO APPROVALS (Purchase Orders page) ───────────────────────────────────
@@ -25,7 +25,7 @@ const PAGE=50;
 // Phones and tablets (under 1024px) get one card per PO instead of the table
 // (2026-11-26): big checkbox, an Approve button per PO, and the down-payment
 // waiver (dpGate = App's DpGate: Manager only, reason, logged) on a held PO.
-export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpGate=null}){
+export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpGate=null,coa=[]}){
   const[vw,setVw]=useState(()=>typeof window!=="undefined"?window.innerWidth:1200);
   useEffect(()=>{const on=()=>setVw(window.innerWidth);window.addEventListener("resize",on);return()=>window.removeEventListener("resize",on);},[]);
   const narrow=vw<1024;
@@ -52,6 +52,8 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
   const[prfHeld,setPrfHeld]=useState({}); // po_number -> project name
   const[waiveFor,setWaiveFor]=useState(null);
   const[waiveWhy,setWaiveWhy]=useState("");
+  // Account code Cost Control picks per PO while approving (approve_po(po, reason, code)).
+  const[codes,setCodes]=useState({});
   const isMgr=canonRole(role)==="Manager";
   // A QS approver never issues a PO that fills a PRF they wrote (another QS or a
   // Manager does). Mirror of po_require_approver, migration 20261204010000: PRF
@@ -97,6 +99,8 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
           dpHold:held?(held.ceNo||held.client||"this project"):"",dpHoldId:held?held.id:null,
           dpAsk:ask?(ask.ceNo||ask.client||"this project"):"",dpAskId:ask?ask.id:null,items:ls,
           withVat:!!f.withVat,terms:f.termsText||f.paymentTerms||"",
+          code:ls.every(l=>String(l.accountCode||"")===String(f.accountCode||""))?String(f.accountCode||""):"",
+          noProject:ls.some(l=>!(l.projectId||l.dealId)),
           requestedBy:f.requestedBy||"",date:f.poDate||f.createdDate||String(f.createdAt||"").slice(0,10),gross:Math.round(gross*(f.withVat?1.12:1))};
       })
       .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
@@ -150,7 +154,10 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
   const shown=rows.slice(0,limit);
   const picked=pos.filter(p=>sel.has(p.no));
   const pickedTotal=picked.reduce((s,p)=>s+p.gross,0);
-  const canPick=p=>!held(p)&&viewed.has(p.no);
+  const codeFor=p=>codes[p.no]??p.code;
+  const tagGap=p=>orderTagGap(codeFor(p),p.noProject?null:p.no,coa);
+  const ruleOn=tagRuleOn();
+  const canPick=p=>!held(p)&&viewed.has(p.no)&&!(ruleOn&&tagGap(p));
   const openLines=no=>{setViewed(v=>v.has(no)?v:new Set(v).add(no));setLinesOpen(o=>{const n=new Set(o);n.has(no)?n.delete(no):n.add(no);return n;});};
   const allShown=shown.some(canPick)&&shown.filter(canPick).every(p=>sel.has(p.no));
   const toggle=no=>setSel(prev=>{const n=new Set(prev);n.has(no)?n.delete(no):n.add(no);return n;});
@@ -163,7 +170,8 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
     if(!(await uiConfirm({title:`Approve ${picked.length} PO${picked.length>1?"s":""}`,confirmLabel:"Approve and issue",
       message:`${picked.length} PO${picked.length>1?"s":""} · ${picked.reduce((s,p)=>s+p.lines,0)} lines · about ${pesoAmt(pickedTotal)}.\n\nEach is set to "PO Issued" with you as approver, and its supplier bill is raised for Finance. Only approve POs you have actually reviewed.`}))) return;
     setBusy(true);
-    const ok=await approvePOs(picked.map(p=>p.no));
+    const pickedCodes={};picked.forEach(p=>{const c=String(codeFor(p)||"").trim();if(c&&c!==p.code) pickedCodes[p.no]=c;});
+    const ok=await approvePOs(picked.map(p=>p.no),pickedCodes);
     setBusy(false);
     if(ok) setSel(prev=>{const n=new Set(prev);picked.forEach(p=>n.delete(p.no));return n;});
   };
@@ -180,6 +188,11 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
           <div style={{fontWeight:700,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{pesoAmt(num(l.qty)*lineCost(l))}</div>
         </div>
       ))}
+      <div style={{borderTop:"1px solid #e2e8f0",paddingTop:6,marginTop:2,marginBottom:6}}>
+        <div style={{fontSize:".68rem",fontWeight:700,color:"#475569",marginBottom:3}}>Account code (you confirm it on approval)</div>
+        <AccountSelect value={codeFor(p)||""} coa={coa} types={["COGS","Expense","Asset"]} noneLabel="— Pick the account —" onChange={c=>setCodes(m=>({...m,[p.no]:c}))}/>
+        {p.noProject&&<div style={{fontSize:".7rem",color:"#b91c1c",marginTop:4}}>A line has no project or cost center: Procurement sets it on the PO (stock: GMD Warehouse Stocks).</div>}
+      </div>
       <div style={{fontSize:".68rem",color:"#64748b",borderTop:"1px solid #e2e8f0",paddingTop:5,marginTop:2}}>
         {p.withVat?"Prices + 12% VAT":"VAT not added"}{p.terms?` · Terms: ${p.terms}`:""} · Total about <b style={{color:"#0f172a"}}>{pesoAmt(p.gross)}</b>
       </div>
@@ -194,6 +207,7 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
   );
   // Why a PO can't be approved yet, and what a Manager can do about it.
   const holdBlock=(p)=>(<>
+    {tagGap(p)&&<div style={{fontSize:".72rem",color:ruleOn?"#b91c1c":"#b45309",fontWeight:700,marginTop:4}}>🏷 {tagGap(p)[0].toUpperCase()+tagGap(p).slice(1)}{ruleOn?": can't be issued until set":`: set it before approving (required from ${TAG_RULE_START})`}</div>}
     {p.dpAsk&&<div style={{fontSize:".72rem",color:"#b45309",fontWeight:700,marginTop:4}}>{`Client hasn’t paid on ${p.dpAsk}: approving asks you for a reason, and management is told.`}</div>}
     {p.dpHold&&<div style={{fontSize:".72rem",color:"#b91c1c",fontWeight:700,marginTop:4}}>Project not awarded yet ({p.dpHold}): no PO before award
       {dpGate&&p.dpHoldId&&dpFor!==p.no&&<button type="button" onClick={()=>setDpFor(p.no)} style={{display:"inline-block",marginLeft:6,background:"#fff",border:"1.5px solid #b91c1c",borderRadius:7,padding:"4px 10px",color:"#b91c1c",fontWeight:700,cursor:"pointer",fontFamily:"inherit",fontSize:".72rem"}}>{isMgr?"Waive down payment":"How to clear"}</button>}

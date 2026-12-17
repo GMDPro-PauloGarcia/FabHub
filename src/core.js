@@ -1968,6 +1968,23 @@ export const CASH_PICKUP_LIMIT=PO_AUTO_ISSUE_LIMIT;
 export const CASH_PICKUP_TERMS="COD";
 export const canAutoIssuePO=(role,total,split)=>PO_TIERS_ON&&PO_AUTO_ISSUE_ROLES.includes(role)
   &&split!=null&&(Number(total)||0)<=PO_AUTO_ISSUE_LIMIT&&Number(split)<=PO_AUTO_ISSUE_LIMIT;
+// Order tagging (Paulo, 2026-12-09; migration 20261219010000): a PO line or WO is
+// issued only with an active account code AND a project or cost center (stock goes
+// on "GMD Warehouse Stocks"). Cost Control picks the code while approving
+// (approve_po(po, reason, code)). Until TAG_RULE_START it is a warning only and
+// order_tagging_alert() reports untagged orders to management / Cost Control each
+// morning. From then, po_require_tagging / swo_require_tagging refuse the issue, and a
+// ≤₱10K auto-issue without tagging is saved as Pending Approval instead.
+// Mirrors tagging_rule_on() / order_tag_gap(); keep them in sync.
+export const TAG_RULE_START="2027-01-01";
+export const tagRuleOn=(today)=>String(today||new Date(Date.now()+8*3600e3).toISOString().slice(0,10))>=TAG_RULE_START;
+// coa: the chart of accounts list ({code, active}); returns null when tagged.
+export const orderTagGap=(code,dealId,coa)=>{
+  const c=String(code||"").trim();
+  const okCode=!!c&&(coa||[]).some(a=>a&&String(a.code)===c&&a.active!==false);
+  const gaps=[!okCode&&"no account code",!dealId&&"no project or cost center"].filter(Boolean);
+  return gaps.length?gaps.join(" and "):null;
+};
 // Same key as ap_vendor_key() in the database: first 8 letters/digits, lower case.
 export const poVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8);
 const poLineDate=l=>l.poDate||String(l.createdAt||l.createdDate||"").slice(0,10);
