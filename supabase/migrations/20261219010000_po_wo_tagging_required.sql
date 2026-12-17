@@ -8,15 +8,18 @@
 -- approval is the only human check on most bills: the tagging is checked there.
 --
 -- Facts on 2026-12-09 (last 30 days): 586 of 759 PO lines (77%) had no account
--- code, 81 had no project / cost center (86 stock lines); 15 of 17 WOs had no
+-- code (no line was truly without a project: stock lines say GMD Stocks); 15 of 17 WOs had no
 -- account code. Bills always carry a code (defaulted 5020 / 5070).
 --
 -- 1. tagging_rule_on(): from 2027-01-01 (Manila). Until then nothing is blocked;
 --    the daily alert below reports what would have been. Force in a test with
 --    set local fabhub.tag_rule_force = 'on'.
--- 2. order_tag_gap(code, deal): 'no account code' / 'no project or cost center'
---    / both, or null. The code must be an active chart_of_accounts code.
---    Stock goes on the "GMD Warehouse Stocks" cost center, never "no project".
+-- 2. order_tag_gap(code, deal, project_name): 'no account code' / 'no project
+--    or cost center' / both, or null. The code must be an active
+--    chart_of_accounts code. A PO line for stock has no deal: the PO form saves
+--    it with project_name 'GMD Stocks' (the old "GMD Warehouse Stocks" cost
+--    center, CE-2026-1212, is Cancelled), and that counts as tagged. On
+--    2026-12-17, 91 PO lines in 30 days were stock, none truly blank.
 -- 3. trg_po_zz_require_tagging (BEFORE, after the other po_* guards by name):
 --    a PO line moving into PO Issued / Partially Delivered / Delivered needs
 --    both. A ≤₱10K auto-issue without them is saved as Pending Approval
@@ -46,7 +49,7 @@ as $$
       or (now() at time zone 'Asia/Manila')::date >= date '2027-01-01';
 $$;
 
-create or replace function public.order_tag_gap(p_code text, p_deal uuid)
+create or replace function public.order_tag_gap(p_code text, p_deal uuid, p_project_name text default null)
 returns text language sql stable
 set search_path = pg_catalog, public
 as $$
@@ -54,7 +57,8 @@ as $$
     case when not exists (select 1 from public.chart_of_accounts c
                            where c.code = btrim(coalesce(p_code, '')) and c.active)
          then 'no account code' end,
-    case when p_deal is null then 'no project or cost center' end), '');
+    case when p_deal is null and coalesce(btrim(p_project_name), '') !~* '^gmd stocks?$'
+         then 'no project or cost center' end), '');
 $$;
 
 create or replace function public.po_require_tagging()
@@ -70,7 +74,7 @@ begin
   if not (coalesce(new.status, '') = any(issued)) then return new; end if;
   if tg_op = 'UPDATE' and coalesce(old.status, '') = any(issued) then return new; end if;
   if not public.tagging_rule_on() then return new; end if;
-  gap := public.order_tag_gap(new.account_code, new.deal_id);
+  gap := public.order_tag_gap(new.account_code, new.deal_id, new.project_name);
   if gap is null then return new; end if;
   if coalesce(new.approved_by, '') like 'Auto ≤₱10K:%' then
     new.status := 'Pending Approval';
@@ -78,7 +82,7 @@ begin
     new.approved_at := null;
     return new;
   end if;
-  raise exception 'PO % (%): %. Cost Control picks the account code and the project or cost center (stock: GMD Warehouse Stocks) before the PO is issued.',
+  raise exception 'PO % (%): %. Cost Control picks the account code and the project or cost center (stock: GMD Stocks) before the PO is issued.',
     coalesce(new.po_number, '?'), coalesce(new.item, 'line'), gap
     using errcode = 'check_violation';
 end $$;
@@ -150,10 +154,10 @@ begin
   with po as (
     select po_number, max(supplier) sup,
            sum(coalesce(qty,0)*coalesce(estimated_cost,0)) amt,
-           string_agg(distinct public.order_tag_gap(account_code, deal_id), ', ') gap
+           string_agg(distinct public.order_tag_gap(account_code, deal_id, project_name), ', ') gap
       from public.purchase_requests
      where approved_at = d and status in ('PO Issued','Partially Delivered','Delivered')
-       and public.order_tag_gap(account_code, deal_id) is not null
+       and public.order_tag_gap(account_code, deal_id, project_name) is not null
      group by po_number)
   select count(*), coalesce(sum(amt),0),
          string_agg(format('• %s %s ₱%s (%s)', po_number, left(coalesce(sup,''),24), to_char(amt,'FM999,999,990'), gap), E'\n' order by amt desc)
@@ -173,7 +177,7 @@ begin
        and coalesce(b.po_number,'') <> ''
        and (exists (select 1 from public.purchase_requests l
                      where l.po_number = b.po_number and l.status not in ('Cancelled','Void')
-                       and public.order_tag_gap(l.account_code, l.deal_id) is not null)
+                       and public.order_tag_gap(l.account_code, l.deal_id, l.project_name) is not null)
          or exists (select 1 from public.subcon_work_orders w
                      where w.wo_number = b.po_number
                        and public.order_tag_gap(w.account_code, w.deal_id) is not null)))
@@ -217,7 +221,7 @@ revoke execute on function public.order_tagging_alert(boolean) from public, anon
 revoke execute on function public.approve_po(text, text, text) from public, anon;
 grant execute on function public.approve_po(text, text, text) to authenticated;
 grant execute on function public.tagging_rule_on() to authenticated;
-grant execute on function public.order_tag_gap(text, uuid) to authenticated;
+grant execute on function public.order_tag_gap(text, uuid, text) to authenticated;
 
 do $$ begin
   if not exists (select 1 from cron.job where jobname = 'fabhub-order-tagging') then

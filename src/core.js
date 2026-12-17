@@ -2020,6 +2020,19 @@ export const canAutoIssuePO=(role,total,split)=>PO_TIERS_ON&&PO_AUTO_ISSUE_ROLES
 export const TAG_RULE_START="2027-01-01";
 export const tagRuleOn=(today)=>String(today||new Date(Date.now()+8*3600e3).toISOString().slice(0,10))>=TAG_RULE_START;
 // coa: the chart of accounts list ({code, active}); returns null when tagged.
+// What a PO line is charged to for the tagging rule: its project / cost center,
+// or "__gmd_stocks__" for stock (saved with no deal and project_name
+// "GMD Stocks"; the old GMD Warehouse Stocks cost center is Cancelled). Mirror
+// of the p_project_name check in order_tag_gap().
+export const isStockLine=l=>!!l&&!(l.dealId&&l.dealId!=="__gmd_stocks__")&&(l.projectId==="__gmd_stocks__"||/^gmd stocks?$/i.test(String(l.projectName||"").trim()));
+export const orderTagTarget=l=>{if(!l) return null;const id=l.projectId||l.dealId;if(id&&id!=="__gmd_stocks__") return id;return isStockLine(l)?"__gmd_stocks__":null;};
+// Owner / officer requests bought through GMD (Paulo, 2026-12-17): their own
+// cost center, coded to 1220 Advances to Officers (an asset: the officer owes
+// it back, or Finance books it as salary), never stock or OPEX. Migration
+// 20261219030000_owner_officer_requests.sql creates both.
+export const OWNER_COST_CENTER="Owner / Officer requests";
+export const OWNER_ACCOUNT="1220";
+export const isOwnerCostCenter=d=>!!(d&&d.isCostCenter&&/^owner \/ officer/i.test(String(d.contact||"").trim()));
 export const orderTagGap=(code,dealId,coa)=>{
   const c=String(code||"").trim();
   const okCode=!!c&&(coa||[]).some(a=>a&&String(a.code)===c&&a.active!==false);

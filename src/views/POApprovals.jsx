@@ -1,6 +1,6 @@
 import React,{useState,useMemo,useEffect,useCallback,useRef} from "react";
 import {uiConfirm,takeLanding,AccountSelect} from "../shared";
-import {canApprovePOLine,poLinesTotal,poSplitTotal,dealDpClear,dealDpAwarded,prfRuleOn,canonRole,PO_COST_CONTROL_LIMIT,orderTagGap,tagRuleOn,TAG_RULE_START} from "../core";
+import {canApprovePOLine,poLinesTotal,poSplitTotal,dealDpClear,dealDpAwarded,prfRuleOn,canonRole,PO_COST_CONTROL_LIMIT,orderTagGap,orderTagTarget,isOwnerCostCenter,OWNER_ACCOUNT,tagRuleOn,TAG_RULE_START} from "../core";
 import {supabase,isSupabaseReady} from "../supabaseClient";
 
 // ─── PO APPROVALS (Purchase Orders page) ───────────────────────────────────
@@ -95,12 +95,13 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
         const unpaid=ls.map(l=>deals.find(x=>x.id===(l.projectId||l.dealId))).filter(d=>d&&!dealDpClear(d,deals));
         const held=unpaid.find(d=>!dealDpAwarded(d,deals));
         const ask=!held&&unpaid[0];
-        return{no,lines:ls.length,supplier:f.supplier||"",project:f.projectName||dealName(f.projectId||f.dealId)||"GMD Stock",
+        return{no,lines:ls.length,supplier:f.supplier||"",project:(()=>{const ids=[...new Set(ls.map(orderTagTarget).filter(Boolean))];if(!ids.length) return "";if(ids.length===1&&ids[0]==="__gmd_stocks__") return "GMD Stocks";return ids.map(id=>id==="__gmd_stocks__"?"GMD Stocks":(dealName(id)||ls.find(l=>(l.projectId||l.dealId)===id)?.projectName||"?")).join(", ");})(),
           dpHold:held?(held.ceNo||held.client||"this project"):"",dpHoldId:held?held.id:null,
           dpAsk:ask?(ask.ceNo||ask.client||"this project"):"",dpAskId:ask?ask.id:null,items:ls,
           withVat:!!f.withVat,terms:f.termsText||f.paymentTerms||"",
           code:ls.every(l=>String(l.accountCode||"")===String(f.accountCode||""))?String(f.accountCode||""):"",
-          noProject:ls.some(l=>!(l.projectId||l.dealId)),
+          noProject:ls.some(l=>!orderTagTarget(l)),
+          owner:ls.some(l=>isOwnerCostCenter(deals.find(x=>x.id===orderTagTarget(l)))),
           requestedBy:f.requestedBy||"",date:f.poDate||f.createdDate||String(f.createdAt||"").slice(0,10),gross:Math.round(gross*(f.withVat?1.12:1))};
       })
       .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
@@ -154,7 +155,7 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
   const shown=rows.slice(0,limit);
   const picked=pos.filter(p=>sel.has(p.no));
   const pickedTotal=picked.reduce((s,p)=>s+p.gross,0);
-  const codeFor=p=>codes[p.no]??p.code;
+  const codeFor=p=>codes[p.no]??(p.code||(p.owner?OWNER_ACCOUNT:""));
   const tagGap=p=>orderTagGap(codeFor(p),p.noProject?null:p.no,coa);
   const ruleOn=tagRuleOn();
   const canPick=p=>!held(p)&&viewed.has(p.no)&&!(ruleOn&&tagGap(p));
@@ -191,7 +192,8 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
       <div style={{borderTop:"1px solid #e2e8f0",paddingTop:6,marginTop:2,marginBottom:6}}>
         <div style={{fontSize:".68rem",fontWeight:700,color:"#475569",marginBottom:3}}>Account code (you confirm it on approval)</div>
         <AccountSelect value={codeFor(p)||""} coa={coa} types={["COGS","Expense","Asset"]} noneLabel="— Pick the account —" onChange={c=>setCodes(m=>({...m,[p.no]:c}))}/>
-        {p.noProject&&<div style={{fontSize:".7rem",color:"#b91c1c",marginTop:4}}>A line has no project or cost center: Procurement sets it on the PO (stock: GMD Warehouse Stocks).</div>}
+        {p.owner&&<div style={{fontSize:".7rem",color:String(codeFor(p))===OWNER_ACCOUNT?"#7c3aed":"#b91c1c",marginTop:4}}>👤 Owner / officer request: code {OWNER_ACCOUNT} Advances to Officers (the officer pays it back, or Finance books it as salary), not stock or an expense.</div>}
+        {p.noProject&&<div style={{fontSize:".7rem",color:"#b91c1c",marginTop:4}}>A line has no project or cost center: Procurement sets it on the PO (stock: GMD Stocks).</div>}
       </div>
       <div style={{fontSize:".68rem",color:"#64748b",borderTop:"1px solid #e2e8f0",paddingTop:5,marginTop:2}}>
         {p.withVat?"Prices + 12% VAT":"VAT not added"}{p.terms?` · Terms: ${p.terms}`:""} · Total about <b style={{color:"#0f172a"}}>{pesoAmt(p.gross)}</b>
@@ -269,7 +271,7 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
                     <span style={{fontWeight:800,color:"#0f172a",fontSize:".92rem",whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{pesoAmt(p.gross)}</span>
                   </div>
                   <div style={{fontWeight:700,color:"#0f172a",fontSize:".84rem",marginTop:2}}>{p.supplier||"—"}</div>
-                  <div style={{fontSize:".74rem",color:"#64748b"}}>{p.project}</div>
+                  <div style={{fontSize:".74rem",color:"#64748b"}}>{p.project||<span style={{color:"#b91c1c",fontWeight:700}}>⚠ No project</span>}</div>
                   <div style={{fontSize:".7rem",color:"#94a3b8",marginTop:2}}>{p.requestedBy||"—"} · {p.date||"—"} · {p.lines} line{p.lines>1?"s":""}</div>
                   {holdBlock(p)}
                   {linesOpen.has(p.no)&&linesBlock(p)}
@@ -293,7 +295,7 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
                 <tr key={p.no} style={{borderTop:"1px solid #f1f5f9",background:sel.has(p.no)?"#f0fdf4":undefined}}>
                   <td style={td}><input type="checkbox" aria-label={`Select PO ${p.no}`} checked={sel.has(p.no)} disabled={!canPick(p)} title={p.dpHold?"No down payment yet: a Manager must waive it on the deal first":prfHeld[p.no]?"No approved PRF: create the PO from the Order Board, or a Manager overrides the rule":!viewed.has(p.no)?"View the lines first":undefined} onChange={()=>toggle(p.no)}/></td>
                   <td style={td}><div style={{fontWeight:700,color:"#0f172a"}}>{p.no}</div><div style={{fontSize:".68rem",color:"#94a3b8"}}>{p.date||"—"}</div>{linesBtn(p,false)}</td>
-                  <td style={td}><div style={{fontWeight:600,color:"#0f172a"}}>{p.supplier||"—"}</div><div style={{fontSize:".7rem",color:"#64748b"}}>{p.project}</div>{holdBlock(p)}</td>
+                  <td style={td}><div style={{fontWeight:600,color:"#0f172a"}}>{p.supplier||"—"}</div><div style={{fontSize:".7rem",color:"#64748b"}}>{p.project||<span style={{color:"#b91c1c",fontWeight:700}}>⚠ No project</span>}</div>{holdBlock(p)}</td>
                   <td style={{...td,color:"#475569"}}>{p.requestedBy||"—"}</td>
                   <td style={{...td,textAlign:"right",fontWeight:800,whiteSpace:"nowrap"}}>{pesoAmt(p.gross)}</td>
                 </tr>,
