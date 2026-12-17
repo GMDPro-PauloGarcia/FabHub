@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from "react";
-import {cashMovements} from "../data/ledger";
+import {cashMovements,inBeginning} from "../data/ledger";
 import {Modal,uid,toastEmit,uiConfirm,uiPrompt,uiAlert,BANKS,cashCanEdit,cashDayLocked} from "../shared";
 import {supabase,isSupabaseReady,loanFromSb,loanToSb,loanEntryToSb} from "../supabaseClient";
 
@@ -431,7 +431,8 @@ function PayForm({init,cashPositions,today,isMgr,userName,saveDayPos,cashDayIsCu
       // and the next day carried it into its Beginning.
       const num=v=>Number(String(v??"").replace(/,/g,""))||0;
       const br=(day.banks||{})[f.bank]||{};
-      const onBank=r=>r&&r.bank===f.bank;
+      // Rows already in the morning's balance (inBeginning) are not in Ending.
+      const onBank=r=>r&&r.bank===f.bank&&!inBeginning(r);
       const end=Math.round((num(br.beg)
         +(day.collections?.manualCollections||[]).filter(onBank).reduce((s,r)=>s+num(r.amount),0)
         -manual.filter(onBank).reduce((s,r)=>s+num(r.amount),0))*100)/100;

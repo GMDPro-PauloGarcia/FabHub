@@ -123,6 +123,15 @@ export const duplicateFlags=(pays=[])=>{
   return flags;
 };
 
+// ── Rows already in this morning's balance (bank match, 2026-12-17) ──
+// A deposit, auto-debit or bank charge that reached the bank after the previous
+// sheet was saved is already inside today's typed Beginning (the bank's morning
+// balance). It is entered on today's sheet as a normal row (Type, links, loan)
+// with inBeginning: true, so it is in every movement list, but it is left out of
+// today's Ending (Beginning + collections − disbursements), or it would count twice.
+// bankDate is the day it reached the bank (default: the previous sheet's date).
+export const inBeginning=r=>!!(r&&r.inBeginning);
+
 // ── Cash position rows → bank movements ──
 // The daily cash position is GMD's record of what actually moved in each bank:
 // manual collections (in) and disbursements (out), per day.

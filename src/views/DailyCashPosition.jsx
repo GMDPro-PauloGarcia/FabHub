@@ -2,10 +2,14 @@ import React,{useState,useMemo,useEffect,useLayoutEffect,useRef} from "react";
 import {ProjectSelect,AccountSelect,today,uid,BANKS,emptyBankRow,emptyDayPosition,uiConfirm,uiPrompt,uiAlert,toastEmit,addDaysLocalISO,CASH_PREFILL_DAYS,payeeOf,particularsOf,payeeRaw,particularsRaw,cashCanEdit,cashDayLocked,cashLinkPatch} from "../shared";
 import {arSummary,projDisplayName} from "../core";
 import {LinkModal} from "./ExpenseMonitoring";
-import {NO_BILL_KINDS,KIND_ACCOUNT_CHOICES,isProjectKind,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,CARD_KIND,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
+import {inBeginning,NO_BILL_KINDS,KIND_ACCOUNT_CHOICES,isProjectKind,isPrvKind,managerOnlyKind,MANAGER_ONLY_KINDS,PRV_RULE_START,KIND_ACCOUNT,isNonExpenseKind,PETTY_KINDS,CARD_KIND,rowCodedKind,rowAccountCode,acctLabel} from "../data/ledger";
 
 // Cash sheet item 1: every payment row carries a Type from this day on.
 const CASH_TYPE_START="2026-11-30";
+// Bank match (Paulo, 2026-12-17): from this day, Save Position asks for each bank's
+// Beginning to follow from the previous sheet (Ending − cheques cleared since then
+// ± rows already in this morning's balance), or a reason for the difference.
+export const BANK_MATCH_START="2026-12-21";
 const BILL_TYPE="Supplier / subcon bill";
 const PROJECT_PAYROLL="Payroll – project-based";
 // Extra words the Type search matches (payee names and everyday words Mark types).
@@ -318,13 +322,20 @@ function DailyCashPosition({
 
   // ── Collections — manual entry only (delinked from Billing) ──
   const manualColl=pos.collections?.manualCollections||[];
-  const collByBank=useMemo(()=>byBank(manualColl),[manualColl]);
-  const collTotal =useMemo(()=>manualColl.reduce((s,r)=>s+n(r.amount),0),[manualColl]);
+  // Rows already in this morning's balance (inBeginning) are real movements but
+  // stay out of today's Ending: the typed Beginning already holds them.
+  const collToday =useMemo(()=>manualColl.filter(r=>!inBeginning(r)),[manualColl]);
+  const collByBank=useMemo(()=>byBank(collToday),[collToday]);
+  const collTotal =useMemo(()=>collToday.reduce((s,r)=>s+n(r.amount),0),[collToday]);
+  const collBefore=useMemo(()=>byBank(manualColl.filter(inBeginning)),[manualColl]);
 
   // ── Disbursements — manual entry only (all cash outflows for the day) ──
   const manualDisb=pos.disbursements?.manual||[];
-  const disbByBank=useMemo(()=>byBank(manualDisb),[manualDisb]);
-  const disbTotal =useMemo(()=>manualDisb.reduce((s,r)=>s+n(r.amount),0),[manualDisb]);
+  const disbToday =useMemo(()=>manualDisb.filter(r=>!inBeginning(r)),[manualDisb]);
+  const disbByBank=useMemo(()=>byBank(disbToday),[disbToday]);
+  const disbTotal =useMemo(()=>disbToday.reduce((s,r)=>s+n(r.amount),0),[disbToday]);
+  const disbBefore=useMemo(()=>byBank(manualDisb.filter(inBeginning)),[manualDisb]);
+  const beforeTotal=useMemo(()=>[...manualColl,...manualDisb].filter(inBeginning).length,[manualColl,manualDisb]);
 
   // ── Floating checks — manual entry; carry over each day until cleared ──
   const floatChecks=pos.floatingChecks||[];
@@ -482,26 +493,59 @@ function DailyCashPosition({
   const prevDayKey=useMemo(()=>Object.keys(cashPositions).filter(k=>k<selDate).sort().reverse()[0]||null,[cashPositions,selDate]);
   const continuity=useMemo(()=>{
     const prev=prevDayKey?cashPositions[prevDayKey]:null;
-    if(!prev) return {prevDayKey:null,missing:[],missingTotal:0,unexplained:[]};
+    if(!prev) return {prevDayKey:null,missing:[],missingTotal:0,unexplained:[],banks:[],clearedSince:()=>false};
     const key=(c)=>`${String(c.checkNo||"").trim()}|${n(c.amount).toFixed(2)}|${c.bank||""}`;
     const ids=new Set(floatChecks.map(c=>c.id).filter(Boolean));
     const keys=new Set(floatChecks.filter(c=>String(c.checkNo||"").trim()).map(key));
     const missing=(prev.floatingChecks||[]).filter(c=>!c.cleared&&n(c.amount)>0)
       .filter(c=>!(c.id&&ids.has(c.id))&&!(String(c.checkNo||"").trim()&&keys.has(key(c))));
-    const clearedToday=(id)=>floatChecks.filter(c=>c.cleared&&c.clearedDate===selDate&&c.bank===id).reduce((s,c)=>s+n(c.amount),0);
-    const unexplained=[];
+    // A cheque comes off the Beginning of the day it is marked cleared; one marked
+    // cleared on a day with no sheet (a Saturday) comes off the next sheet's.
+    const clearedSince=(c)=>c.cleared&&c.clearedDate&&c.clearedDate>prevDayKey&&c.clearedDate<=selDate;
+    const clearedToday=(id)=>floatChecks.filter(c=>clearedSince(c)&&c.bank===id).reduce((s,c)=>s+n(c.amount),0);
+    const unexplained=[],banks=[];
     BANKS.forEach(b=>{
       const r=prev.banks?.[b.id]||{};
       const prevEnd=Number(r.end)||Number(r.book)||Number(r.beg)||0;
       const beg=n(bankRow(b.id).beg);
       if(!beg&&!prevEnd) return;
-      const expected=prevEnd-clearedToday(b.id);
-      const diff=beg-expected;
-      if(Math.abs(diff)>0.005) unexplained.push({bank:b.id,name:b.name,prevEnd,cleared:clearedToday(b.id),beg,diff});
+      const before=(collBefore[b.id]||0)-(disbBefore[b.id]||0);
+      const expected=prevEnd-clearedToday(b.id)+before;
+      const diff=Math.round((beg-expected)*100)/100;
+      const row={bank:b.id,name:b.name,prevEnd,cleared:clearedToday(b.id),before,expected,beg,diff};
+      banks.push(row);
+      if(Math.abs(diff)>0.005) unexplained.push(row);
     });
-    return {prevDayKey,missing,missingTotal:missing.reduce((s,c)=>s+n(c.amount),0),unexplained};
+    return {prevDayKey,missing,missingTotal:missing.reduce((s,c)=>s+n(c.amount),0),unexplained,banks,clearedSince};
     // eslint-disable-next-line
-  },[prevDayKey,cashPositions,floatChecks,pos.banks,selDate]);
+  },[prevDayKey,cashPositions,floatChecks,pos.banks,selDate,collBefore,disbBefore]);
+  // ── Bank match (2026-12-17) ── Save asks for it from BANK_MATCH_START.
+  const bankMatchOn=selDate>=BANK_MATCH_START&&!!prevDayKey;
+  // A deposit / debit that reached the bank before this morning: a normal row,
+  // flagged so today's Ending leaves it out (it's already in the Beginning).
+  const addBeforeRow=(dir,bankId,amount)=>{
+    const row={id:uid(),bank:bankId,amount:String(Math.round(Math.abs(amount)*100)/100),inBeginning:true,bankDate:prevDayKey||""};
+    if(dir==="in") f("collections.manualCollections",[...manualColl,{...row,particulars:""}]);
+    else f("disbursements.manual",[...manualDisb,{...row,payee:"",particulars:""}]);
+  };
+  const setCheque=(id,patch)=>f("floatingChecks",floatChecks.map(c=>c.id===id?{...c,...patch}:c));
+  // Cheques that explain a difference exactly: an open one on that bank of the
+  // missing amount (cleared, not ticked), or ticked ones the bank hasn't taken.
+  const chequeHints=(b)=>{
+    const near=(a,v)=>Math.abs(n(a)-v)<0.01;
+    if(b.diff<0) return {tick:openFloat.filter(c=>c.bank===b.bank&&c.id&&near(c.amount,-b.diff)).slice(0,3),untick:[]};
+    const ticked=floatChecks.filter(c=>c.bank===b.bank&&c.id&&continuity.clearedSince(c));
+    const one=ticked.filter(c=>near(c.amount,b.diff)).slice(0,3);
+    const all=ticked.length>1&&near(ticked.reduce((s2,c)=>s2+n(c.amount),0),b.diff)?ticked:[];
+    return {tick:[],untick:one.length?one:all};
+  };
+  const beforeChip=(row,onOff)=>inBeginning(row)&&(
+    <span title={`Reached the bank before this morning${row.bankDate?` (${fmtDate(row.bankDate)})`:""}, so it is already in this bank's Beginning and is left out of today's Ending. It still counts as a movement (reports, links, loans).`}
+      style={{display:"inline-flex",alignItems:"center",gap:4,color:"#1e40af",background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:4,fontWeight:800,fontSize:".6rem",padding:"1px 4px",margin:"0 0 2px",whiteSpace:"nowrap"}}>
+      ⏮ In this morning's balance{row.bankDate?` · ${fmtDate(row.bankDate)}`:""}
+      {!readOnly&&<button onClick={onOff} title="It happened today: count it in today's Ending" style={{background:"none",border:"none",color:"#64748b",cursor:"pointer",fontSize:".66rem",padding:0}}>×</button>}
+    </span>);
+
   // ── Same payment already on the previous sheet (2026-12-17) ──
   // In Sep 2026 about ₱2M of transfers were keyed on the day they were sent and
   // again on the next sheet (the ₱246,542.80 project payroll is on 4, 5 and 7 Sep;
@@ -692,8 +736,8 @@ function DailyCashPosition({
     const beg =BANKS.reduce((s,b)=>s+n(bk(b.id).beg),0);
     const end =BANKS.reduce((s,b)=>s+n(bk(b.id).end),0);
     const book=BANKS.reduce((s,b)=>s+n(bk(b.id).book),0);
-    const coll=(p.collections?.manualCollections||[]).reduce((s,r)=>s+n(r.amount),0);
-    const disb=(p.disbursements?.manual||[]).reduce((s,r)=>s+n(r.amount),0);
+    const coll=(p.collections?.manualCollections||[]).filter(r=>!inBeginning(r)).reduce((s,r)=>s+n(r.amount),0);
+    const disb=(p.disbursements?.manual||[]).filter(r=>!inBeginning(r)).reduce((s,r)=>s+n(r.amount),0);
     const flt =(p.floatingChecks||[]).filter(c=>!c.cleared).reduce((s,r)=>s+n(r.amount),0);
     return {beg,coll,disb,end,book,flt,notes:p.notes||""};
   };
@@ -701,7 +745,7 @@ function DailyCashPosition({
 
   // Actually persist the current day (no prompts). Used by the button after
   // confirmation, and directly by the silent auto-save paths (unmount, date-switch).
-  const persistDay=(override=null,pastEdit=null,repeatOkRows=null)=>{
+  const persistDay=(override=null,pastEdit=null,repeatOkRows=null,bankMatch=null)=>{
     if(readOnlyRef.current) return;
     const at=new Date().toISOString();
     // Materialize the computed Ending & Book into the saved banks so the next day carries
@@ -721,12 +765,16 @@ function DailyCashPosition({
     if(override) entry.override=override;
     if(pastEdit) entry.pastEdit=pastEdit;
     if(repeatOkRows&&repeatOkRows.size) entry.repeats={vsDay:prevDayKey,rows:[...repeatOkRows].map(ri=>{const r=manualDisb[ri]||{};return `${r.bank||""} ${payeeOf(r)||particularsOf(r)} ${n(r.amount).toFixed(2)}`.trim();})};
+    // Bank match (from BANK_MATCH_START, Save Position only): what each bank's
+    // Beginning was checked against, and the reason for any difference left.
+    // The weekly close reads it; a day saved without it (auto-save) wasn't matched.
+    if(bankMatch) entry.bankMatch=bankMatch;
     else if(continuity.unexplained.length) entry.unexplained=continuity.unexplained.map(u=>({bank:u.name,diff:u.diff}));
     if(duplicates.length) entry.duplicates=duplicates.map(d=>({why:d.why,a:`#${d.a.checkNo||"—"} ${whoOf(d.a)} ${n(d.a.amount).toFixed(2)}`,b:`#${d.b.checkNo||"—"} ${whoOf(d.b)} ${n(d.b.amount).toFixed(2)}${d.bCleared?` (cleared ${d.bDay})`:""}`}));
     // Only log an edit if something actually changed; always log the first save.
     const priorAudit=Array.isArray(pos.audit)?pos.audit:[];
     const repeatsOk=!!(repeatOkRows&&repeatOkRows.size);
-    const audit=(!prior||changes.length>0||override||pastEdit||repeatsOk)?[...priorAudit,entry]:priorAudit;
+    const audit=(!prior||changes.length>0||override||pastEdit||repeatsOk||bankMatch)?[...priorAudit,entry]:priorAudit;
     const disbOut=repeatsOk?manualDisb.map((r,ri)=>repeatOkRows.has(ri)?{...r,repeatOk:true}:r):manualDisb;
     if(repeatsOk) f("disbursements.manual",disbOut);
     saveDayPos(selDate,{...pos,disbursements:{...pos.disbursements,manual:disbOut},banks:banksOut,collections:{...pos.collections,total:collTotal},audit,savedAt:at});
@@ -746,6 +794,26 @@ function DailyCashPosition({
       await uiConfirm({title:"Pick a Type for every payment",tone:"warning",confirmLabel:"OK",cancelLabel:"Close",
         message:`${untypedDisb?`${untypedDisb} disbursement${untypedDisb===1?"":"s"}`:""}${untypedDisb&&untypedChecks?" and ":""}${untypedChecks?`${untypedChecks} cheque${untypedChecks===1?"":"s"}`:""} on ${fmtDate(selDate)} ${untypedDisb+untypedChecks===1?"has":"have"} no Type (the rows outlined in red).\n\nPick what each one is: a supplier / subcon bill, payroll, a loan, a government remittance, rent, a transfer between GMD banks… Then Save again. Nothing is lost: the sheet keeps what you typed.`});
       return;
+    }
+    // Bank match: every bank's Beginning follows from the previous sheet, or the
+    // difference gets a reason (kept in the Audit Trail, shown at the weekly close).
+    let bankMatch=null;
+    if(bankMatchOn){
+      const off=continuity.banks.filter(b=>Math.abs(b.diff)>=1);
+      let reason="";
+      if(off.length){
+        const list=off.map(b=>`• ${b.name}: Beginning ${peso(b.beg)}, expected ${peso(b.expected)} → ${b.diff>0?"+":"−"}${peso(Math.abs(b.diff))}`).join("\n");
+        const why=await uiPrompt({
+          title:`Beginning doesn't follow from ${fmtDate(prevDayKey)} on ${off.length} bank${off.length===1?"":"s"}`,tone:"warning",confirmLabel:"Save with this reason",
+          message:`${list}\n\nExpected = ${fmtDate(prevDayKey)} Ending − cheques cleared since then ± rows already in this morning's balance.\n\n`+
+            `If money moved that isn't on the sheet (a deposit, an auto-debit, a bank charge, interest), cancel and add it from the Bank match box: "+ Came in" or "+ Went out". If a cheque cleared, tick it; if one was ticked but the bank hasn't taken it, untick it.\n\n`+
+            `Only if a figure was typed wrong (here or on ${fmtDate(prevDayKey)}): say what was wrong. It is kept in the Audit Trail and shown at the weekly sign-off.`
+        });
+        if(why==null) return;
+        reason=String(why).trim();
+        if(reason.length<10){await uiAlert("Say what the difference is, in at least 10 characters (e.g. \"BPI Beginning mistyped on 12/14, bank shows 2,284,600.75\"). Nothing was saved.");return;}
+      }
+      bankMatch={vsDay:prevDayKey,checked:true,banks:continuity.banks.map(b=>({bank:b.name,id:b.bank,prevEnd:b.prevEnd,cleared:b.cleared,before:b.before,expected:Math.round(b.expected*100)/100,beg:b.beg,diff:b.diff})),...(reason?{reason}:{})};
     }
     let repeatOkRows=null;
     if(repeatRows.size){
@@ -791,6 +859,10 @@ function DailyCashPosition({
         `${fmtDate(selDate)} was saved again ${when(remoteSavedAt)} — after you opened it here.\n\n`+
         `Saving now will OVERWRITE that newer version with the figures on this screen, and their changes will be lost.\n\n`+
         `If you're not sure yours is the most up-to-date, cancel and reopen ${fmtDate(selDate)} first to pull the latest.`
+    }:bankMatchOn?{
+      title:`Save cash position — ${fmtDate(selDate)}`,
+      confirmLabel:"Yes, from the bank · Save",
+      message:`Each bank's Beginning is this morning's balance from the bank app or statement, and the figures for ${fmtDate(selDate)} are the most up-to-date.\n\nYour confirmation is kept in the Audit Trail.`
     }:{
       title:`Save cash position — ${fmtDate(selDate)}`,
       confirmLabel:"Save position",
@@ -843,7 +915,7 @@ function DailyCashPosition({
       if(await serverIsNewer()) return;
       pastEdit={reason:String(why).trim()};
     }
-    persistDay(override,pastEdit,repeatOkRows);
+    persistDay(override,pastEdit,repeatOkRows,bankMatch);
   };
   // Keep the unmount auto-save pointed at the current render's persistDay (it closes
   // over the latest pos/computed figures), so leaving the page never loses the day.
@@ -1067,13 +1139,34 @@ function DailyCashPosition({
           </ul>
         </div>
       )}
-      {continuity.unexplained.length>0&&(
-        <div style={{background:"#fffbeb",border:"1px solid #fde68a",borderRadius:10,padding:"9px 14px",marginBottom:14,fontSize:".74rem",color:"#92400e",lineHeight:1.5}}>
-          ⚠ <b>Beginning balance doesn't follow from {fmtDate(continuity.prevDayKey)}</b> (previous Ending − checks cleared today):{" "}
-          {continuity.unexplained.map(u=><span key={u.bank} style={{marginRight:10}}><b>{u.name}</b> {u.diff>0?"+":"−"}{peso(Math.abs(u.diff))}{u.cleared>0&&Math.abs(u.diff-u.cleared)<0.005?" (Beginning not yet reduced for checks cleared today)":""}</span>)}
-          <div style={{fontSize:".68rem",color:"#b45309",marginTop:2}}>Fine if it's a bank credit, charge or interest — otherwise a check probably cleared without being marked, or a figure was mistyped. Saved to the Audit Trail with this day.</div>
-        </div>
-      )}
+      {continuity.prevDayKey&&continuity.banks.length>0&&(()=>{
+        const off=continuity.unexplained;
+        const btn={border:"1px solid #cbd5e1",background:"#fff",borderRadius:6,padding:"3px 8px",fontFamily:"inherit",fontSize:".68rem",fontWeight:700,color:"#334155",cursor:readOnly?"default":"pointer"};
+        if(!off.length) return bankMatchOn&&(
+          <div style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:10,padding:"8px 14px",marginBottom:14,fontSize:".74rem",color:"#065f46"}}>
+            ✓ <b>Bank match:</b> every bank's Beginning follows from {fmtDate(continuity.prevDayKey)} (Ending − cheques cleared since then{beforeTotal?` ± ${beforeTotal} row${beforeTotal===1?"":"s"} already in this morning's balance`:""}).
+          </div>);
+        return (
+          <div style={{background:"#fffbeb",border:`1.5px solid ${bankMatchOn?"#f59e0b":"#fde68a"}`,borderRadius:10,padding:"10px 14px",marginBottom:14,fontSize:".74rem",color:"#92400e",lineHeight:1.5}}>
+            <div>⚠ <b>Bank match: Beginning doesn't follow from {fmtDate(continuity.prevDayKey)} on {off.length} bank{off.length===1?"":"s"}.</b>{" "}
+              {bankMatchOn?"Explain each one before Save:":`(Required at Save from ${fmtDate(BANK_MATCH_START)}.)`}</div>
+            <div style={{fontSize:".68rem",color:"#b45309",margin:"2px 0 6px"}}>Expected = {fmtDate(continuity.prevDayKey)} Ending − cheques cleared since then ± rows already in this morning's balance. Type each Beginning from the bank this morning; a difference is money that moved without a row on the sheet.</div>
+            {off.map(b=>{const h=chequeHints(b);return (
+              <div key={b.bank} style={{borderTop:"1px dashed #fde68a",padding:"6px 0"}}>
+                <div><b>{b.name}</b>: Beginning {peso(b.beg)} · expected {peso(b.expected)}
+                  <span style={{fontSize:".66rem",color:"#b45309"}}> (Ending {peso(b.prevEnd)}{b.cleared?` − cleared ${peso(b.cleared)}`:""}{b.before?` ${b.before>0?"+":"−"} already entered ${peso(Math.abs(b.before))}`:""})</span>
+                  {" → "}<b style={{color:b.diff>0?"#047857":"#b91c1c"}}>{b.diff>0?"+":"−"}{peso(Math.abs(b.diff))} {b.diff>0?"more":"less"} at the bank</b></div>
+                <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
+                  {h.tick.map(c=><button key={c.id} disabled={readOnly} style={btn} onClick={()=>setCheque(c.id,{cleared:true,clearedDate:selDate,reopened:null})}>✓ Cheque #{c.checkNo||"—"} {whoOf(c)} cleared</button>)}
+                  {h.untick.map(c=><button key={c.id} disabled={readOnly} style={btn} onClick={()=>setCheque(c.id,{cleared:false,clearedDate:null,reopened:selDate})}>↩ #{c.checkNo||"—"} {whoOf(c)} hasn't cleared yet</button>)}
+                  {b.diff>0
+                    ?<button disabled={readOnly} style={btn} onClick={()=>addBeforeRow("in",b.bank,b.diff)}>+ Came in before this morning ({peso(b.diff)})</button>
+                    :<button disabled={readOnly} style={btn} onClick={()=>addBeforeRow("out",b.bank,-b.diff)}>+ Went out before this morning ({peso(-b.diff)})</button>}
+                </div>
+              </div>);})}
+            <div style={{fontSize:".66rem",color:"#b45309",marginTop:4}}>"+ Came in" adds a collection (link it to the Billing payment); "+ Went out" adds a payment (give it a Type: bank charge, loan auto-debit, bill…). Both are flagged ⏮ so today's Ending doesn't count them twice. Only a typing mistake is saved with a reason instead; it's kept in the Audit Trail for the weekly sign-off.</div>
+          </div>);
+      })()}
       {lateClears>0&&(
         <div style={{background:"#ecfdf5",border:"1px solid #a7f3d0",borderRadius:10,padding:"9px 14px",marginBottom:14,fontSize:".76rem",color:"#065f46",lineHeight:1.5}}>
           ✓ <b>{lateClears} check{lateClears!==1?"s":""}</b> marked cleared on an earlier day {lateClears!==1?"were":"was"} still saved as floating on {fmtDate(selDate)}. {lateClears!==1?"They now show":"It now shows"} as cleared here — review and <b>Save Position</b> to record it.
@@ -1381,7 +1474,7 @@ function DailyCashPosition({
               )}
               {manualColl.map((row,ri)=>(
                 <tr key={row.id||ri} style={{background:ri%2?C.zebra:"#fff"}}>
-                  <td style={{...td,padding:2}}>{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{bankSelect(row.bank,v=>{const mc=[...manualColl];mc[ri]={...mc[ri],bank:v};f("collections.manualCollections",mc);})}</td>
+                  <td style={{...td,padding:2}}>{beforeChip(row,()=>{const mc=[...manualColl];const{inBeginning:_ib,bankDate:_bd,...rest}=mc[ri];mc[ri]=rest;f("collections.manualCollections",mc);})}{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{bankSelect(row.bank,v=>{const mc=[...manualColl];mc[ri]={...mc[ri],bank:v};f("collections.manualCollections",mc);})}</td>
                   <td style={{...td,padding:2}}>{textCell(row.particulars??row.note??"",v=>{const mc=[...manualColl];mc[ri]={...mc[ri],particulars:v};f("collections.manualCollections",mc);},"e.g. LOAN — STELLA G.")}</td>
                   <td style={{...td,padding:2}}>
                     <CurrInp disabled={readOnly} value={row.amount||""} onChange={e=>{const mc=[...manualColl];mc[ri]={...mc[ri],amount:e.target.value};f("collections.manualCollections",mc);}} style={{textAlign:"right",fontSize:".8rem",padding:"5px 8px"}}/>
@@ -1398,7 +1491,7 @@ function DailyCashPosition({
               ))}
               <tr style={{background:"#e8edf5"}}>
                 <td style={{...td,fontWeight:900,color:C.navy}} colSpan={2}>TOTAL</td>
-                <td style={{...td,...numCell,fontWeight:900,color:C.blue}}>{fmt2(collTotal)}</td>
+                <td style={{...td,...numCell,fontWeight:900,color:C.blue}}>{fmt2(collTotal)}{manualColl.some(inBeginning)&&<div style={{fontSize:".62rem",fontWeight:700,color:"#1e40af"}}>+ {fmt2(manualColl.filter(inBeginning).reduce((s2,r)=>s2+n(r.amount),0))} ⏮ already in Beginning</div>}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
               </tr>
@@ -1429,7 +1522,7 @@ function DailyCashPosition({
               )}
               {manualDisb.map((row,ri)=>(
                 <tr key={row.id||ri} style={{background:ri%2?C.zebra:"#fff"}}>
-                  <td style={{...td,padding:2}}>{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{repeatRows.has(ri)&&<span title={`Same bank, amount and payee as a row on ${fmtDate(prevDayKey)}. If the bank paid it once, delete this copy.`} style={{display:"block",color:"#b45309",background:"#fef3c7",border:"1px solid #fde68a",borderRadius:4,fontWeight:800,fontSize:".6rem",padding:"1px 4px",margin:"0 0 2px",whiteSpace:"nowrap"}}>⚠ Also on {fmtDate(prevDayKey)}</span>}{bankSelect(row.bank,v=>{const md=[...manualDisb];md[ri]={...md[ri],bank:v};f("disbursements.manual",md);})}</td>
+                  <td style={{...td,padding:2}}>{beforeChip(row,()=>{const md=[...manualDisb];const{inBeginning:_ib,bankDate:_bd,...rest}=md[ri];md[ri]=rest;f("disbursements.manual",md);})}{isUntagged(row)&&<span style={{color:"#dc2626",fontWeight:700,fontSize:".62rem",marginLeft:4}}>⚠</span>}{repeatRows.has(ri)&&<span title={`Same bank, amount and payee as a row on ${fmtDate(prevDayKey)}. If the bank paid it once, delete this copy.`} style={{display:"block",color:"#b45309",background:"#fef3c7",border:"1px solid #fde68a",borderRadius:4,fontWeight:800,fontSize:".6rem",padding:"1px 4px",margin:"0 0 2px",whiteSpace:"nowrap"}}>⚠ Also on {fmtDate(prevDayKey)}</span>}{bankSelect(row.bank,v=>{const md=[...manualDisb];md[ri]={...md[ri],bank:v};f("disbursements.manual",md);})}</td>
                   {/* Editing either field saves both, moving an old one-text row to the split format */}
                   <td style={{...td,padding:2}}>{textCell(payeeRaw(row),v=>{const md=[...manualDisb];md[ri]={...md[ri],payee:v,particulars:particularsRaw(md[ri])};f("disbursements.manual",md);},"Payee")}</td>
                   <td style={{...td,padding:2}}>{textCell(particularsRaw(row),v=>{const md=[...manualDisb];md[ri]={...md[ri],payee:payeeRaw(md[ri]),particulars:v};f("disbursements.manual",md);},"e.g. Office payroll Sept 20")}</td>
@@ -1460,7 +1553,7 @@ function DailyCashPosition({
               ))}
               <tr style={{background:"#f1e9e2"}}>
                 <td style={{...td,fontWeight:900,color:"#7c2d12"}} colSpan={3}>TOTAL</td>
-                <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}</td>
+                <td style={{...td,...numCell,fontWeight:900,color:"#b45309"}}>{fmt2(disbTotal)}{manualDisb.some(inBeginning)&&<div style={{fontSize:".62rem",fontWeight:700,color:"#1e40af"}}>+ {fmt2(manualDisb.filter(inBeginning).reduce((s2,r)=>s2+n(r.amount),0))} ⏮ already in Beginning</div>}</td>
                 <td style={{...td,fontSize:".68rem",color:untypedDisb&&typeRequired?"#dc2626":"#64748b"}}>{untypedDisb?`${untypedDisb} without a Type`:""}{untypedAcctDisb?<span style={{color:"#dc2626"}}>{untypedDisb?" · ":""}{untypedAcctDisb} without the right account</span>:""}{untypedProjDisb?<span style={{color:"#dc2626"}}>{untypedDisb||untypedAcctDisb?" · ":""}{untypedProjDisb} project row{untypedProjDisb===1?"":"s"} without a project</span>:""}{(untypedDisb||untypedAcctDisb)&&(loanUnlinked||prvPendingDisb)?" · ":""}{prvPendingDisb?<span style={{color:"#dc2626"}}>{prvPendingDisb} without its PRV (🧾){loanUnlinked?" · ":""}</span>:""}{loanUnlinked?<span style={{color:"#dc2626"}}>{loanUnlinked} loan row{loanUnlinked===1?"":"s"} without a loan (save, then 🏦)</span>:""}</td>
                 <td style={td}></td>
                 <td style={{...td,border:"none",background:"#fff"}}></td>
