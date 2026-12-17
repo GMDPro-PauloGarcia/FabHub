@@ -123,6 +123,15 @@ export const duplicateFlags=(pays=[])=>{
   return flags;
 };
 
+// ── Rows already in this morning's balance (bank match, 2026-12-17) ──
+// A deposit, auto-debit or bank charge that reached the bank after the previous
+// sheet was saved is already inside today's typed Beginning (the bank's morning
+// balance). It is entered on today's sheet as a normal row (Type, links, loan)
+// with inBeginning: true, so it is in every movement list, but it is left out of
+// today's Ending (Beginning + collections − disbursements), or it would count twice.
+// bankDate is the day it reached the bank (default: the previous sheet's date).
+export const inBeginning=r=>!!(r&&r.inBeginning);
+
 // ── Cash position rows → bank movements ──
 // The daily cash position is GMD's record of what actually moved in each bank:
 // manual collections (in) and disbursements (out), per day.
@@ -163,6 +172,45 @@ export const cashMovements=(cashPositions={})=>{
       checkNo:c.checkNo,clearedDate:c.clearedDate,payableIds:c.payableIds,noBill:c.noBill,billPending:c.billPending,raw:c});
   });
   return out.sort((a,b)=>b.date.localeCompare(a.date)||a.dir.localeCompare(b.dir));
+};
+
+// ── Cash flow basis: what left and reached the banks, by bank date (2026-12-17) ──
+// Weekly / Monthly Cash Flow added only the disbursement rows, so every cheque
+// (all of BDO) was missing: Sep–Dec 2026 showed ₱34.1M against Finance's
+// ₱47.3M. Here a disbursement row counts on its sheet's day and a cheque on the
+// day it cleared (the bank's date, the same basis as Finance's sheet); a cheque
+// not yet cleared is not cash out yet. A cheque that also has a disbursement row
+// is that row (cashMovements' twin rule), so it counts once.
+// Money between GMD's own banks is neither an expense nor a collection: a row
+// tagged "Bank transfer", or named as one ("fund transfer", "BPI to BDO"), or an
+// out and an in of the same amount on the same bank date in two different banks
+// where either side is tagged or named as a transfer, or the out is paid to GMD
+// itself (a client's name can contain "GMD", so only the out side counts for
+// that). Both sides are marked `transfer`. "Fund tranfer" (sic) is on the sheet.
+// Each item: the cashMovements fields plus cashDate (null for an open cheque).
+const CF_BANK_RX="(?:ubp|unionbank|union\\s*bank|bpi|bdo|mtb|metro\\s*bank|metrobank|metro|sbc|secbank|security\\s*bank|china\\s*bank|chinabank|cbc)";
+export const CF_TRANSFER_TEXT=new RegExp(`fund\\s*trans?fer|\\b${CF_BANK_RX}\\b\\s*(?:\\(\\s*\\d+\\s*\\))?\\s*(?:to|->|→)\\s*\\b${CF_BANK_RX}\\b`,"i");
+const _cfText=m=>`${m.payee||""} ${m.particulars||""}`;
+const _cfNamesGmd=m=>/\bgmd\b/i.test(_cfText(m));
+export const cashFlowItems=(cashPositions={})=>{
+  const items=cashMovements(cashPositions).map(m=>
+    m.list==="check"?{...m,cashDate:m.clearedDate?String(m.clearedDate).slice(0,10):null}:{...m,cashDate:m.date});
+  const tagged=m=>isTransferKind(m.dir==="in"?m.notBilling:m.noBill);
+  const named=m=>CF_TRANSFER_TEXT.test(_cfText(m));
+  // Rows already linked to a bill / client payment, or typed as something else, are never transfers.
+  const canOut=m=>m.dir==="out"&&m.cashDate&&!(m.payableIds||[]).length&&(!m.noBill||isTransferKind(m.noBill));
+  const canIn=m=>m.dir==="in"&&!(m.billingPaymentIds||[]).length&&(!m.notBilling||isTransferKind(m.notBilling));
+  const ins=items.filter(canIn);
+  const used=new Set();
+  items.filter(canOut).forEach(m=>{
+    const bo=bankOf(m.bank);
+    const pair=bo&&ins.find(x=>!used.has(x.key)&&x.cashDate===m.cashDate&&Math.abs(x.amount-m.amount)<0.01
+      &&bankOf(x.bank)&&bankOf(x.bank).id!==bo.id&&(tagged(m)||tagged(x)||named(m)||named(x)||_cfNamesGmd(m)));
+    if(pair){used.add(pair.key);m.transfer=true;pair.transfer=true;m.transferPair=pair.key;pair.transferPair=m.key;}
+    else if(tagged(m)||named(m)) m.transfer=true;
+  });
+  ins.forEach(x=>{if(!x.transfer&&(tagged(x)||named(x))) x.transfer=true;});
+  return items;
 };
 
 // ── Pay-form prefill from the cash sheet (2026-12-04) ──

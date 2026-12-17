@@ -143,6 +143,7 @@ const LoansView=_lazyView(()=>import('./views/LoansView'));
 const ARDrill=_lazyView(()=>import('./views/ARDrill'));
 const AttentionPanel=_lazyView(()=>import('./views/AttentionPanel'));
 const WeeklyCashFlow=_lazyView(()=>import('./views/WeeklyCashFlow'));
+const WeekClose=_lazyView(()=>import('./views/WeekClose'));
 const FinanceWeeklyDues=_lazyView(()=>import('./views/FinanceWeeklyDues'));
 const InventoryView=_lazyView(()=>import('./views/Warehouse').then(m=>({default:m.InventoryView})));
 const StockMovementView=_lazyView(()=>import('./views/Warehouse').then(m=>({default:m.StockMovementView})));
@@ -16787,7 +16788,7 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
           <>
             {/* Cash Position sub-tabs: Daily / Weekly / Monthly */}
             <div style={{display:"flex",gap:6,marginBottom:14,flexWrap:"wrap"}}>
-              {[["daily","📅 Daily"],["weekly","🗓 Weekly"],["monthly","📆 Monthly"]].map(([k,lbl])=>(
+              {[["daily","📅 Daily"],["weekly","🗓 Weekly"],["monthly","📆 Monthly"],["close","✅ Week close"]].map(([k,lbl])=>(
                 <button key={k} onClick={()=>setCashSub(k)} style={{padding:"8px 18px",border:"none",borderRadius:9,cursor:"pointer",fontFamily:"inherit",fontWeight:cashSub===k?800:600,fontSize:".82rem",background:cashSub===k?"#1f3864":"#eef2f8",color:cashSub===k?"#fff":"#475569"}}>{lbl}</button>
               ))}
             </div>
@@ -16812,6 +16813,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
             )}
             {cashSub==="monthly"&&(
               <WeeklyCashFlow mode="monthly" cashPositions={cashPositions} billings={billings} loans={loans} exps={exps} chartOfAccounts={chartOfAccounts} setPage={setPage}/>
+            )}
+            {/* Week close (2026-12-17): the Monday sign-off list, read-only. */}
+            {cashSub==="close"&&(
+              <WeekClose cashPositions={cashPositions} payables={payables} payPays={payPays} billings={billings} deals={deals}/>
             )}
           </>
         )}
