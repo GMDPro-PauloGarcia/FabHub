@@ -15918,7 +15918,13 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   const pctPaid=contractVal>0?Math.min(100,Math.round(paid/contractVal*100)):0;
                   const sc=STAGE_CLR_PIPE[d.stage]||"#94a3b8";
                   const stageLabel=d.stage?.replace(/^\d+ · /,"")||"—";
-                  const dLeftP=pc?.targetEndDate?Math.ceil((new Date(pc.targetEndDate)-new Date())/86400000):null;
+                  // Turnover: an addendum is delivered with the main project, so it shows
+                  // the parent card's turnover (same rule as its PM below). A standby-PO
+                  // sub-project keeps its own date.
+                  const _addParent=isChild&&d.parentDealId?deals.find(x=>x.id===d.parentDealId):null;
+                  const turnoverFromParent=!!_addParent&&!_addParent.standbyPO;
+                  const turnover=turnoverFromParent?(pcards[d.parentDealId]?.targetEndDate||pc?.targetEndDate||""):(pc?.targetEndDate||"");
+                  const dLeftP=turnover?Math.ceil((new Date(turnover)-new Date())/86400000):null;
                   const isOverP=dLeftP!==null&&dLeftP<0;
                   // Addendum (child) rows render in a compact style so the parent deal
                   // reads as the primary row and its addenda sit visually beneath it.
@@ -16015,9 +16021,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                         )}
                       </td>
                       <td style={{padding:cp,verticalAlign:"middle",whiteSpace:"nowrap"}}>
-                        {pc?.targetEndDate?(
+                        {turnover?(
                           <>
-                            <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".68rem",fontWeight:700,color:isOverP?"#dc2626":dLeftP!==null&&dLeftP<=7?"#d97706":"#059669"}}>{pc.targetEndDate}</div>
+                            <div title={turnoverFromParent?"Turnover of the main project (this addendum is delivered with it)":undefined} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".68rem",fontWeight:700,color:isOverP?"#dc2626":dLeftP!==null&&dLeftP<=7?"#d97706":"#059669"}}>{turnover}</div>
                             {dLeftP!==null&&<span style={{display:"inline-block",marginTop:2,fontFamily:"'IBM Plex Mono',monospace",fontSize:".54rem",fontWeight:700,padding:"1px 5px",borderRadius:3,
                               color:isOverP?"#991b1b":dLeftP<=7?"#92400e":"#065f46",
                               background:isOverP?"#fef2f2":dLeftP<=7?"#fffbeb":"#ecfdf5",
