@@ -11,7 +11,8 @@ import BillHistoryModal,{openBillHistory} from "./views/BillHistory";
 import DailyActivityModal,{openDailyActivity} from "./views/DailyActivity";
 import MultiInvoicePay from "./views/MultiInvoicePay";
 import CollectionsLog from "./views/CollectionsLog";
-import {buildOrders,payIsOpen,payBalance,cashPayPrefill,isCutoverPay,projectCashCost} from "./data/ledger";
+import {buildOrders,payIsOpen,payBalance,cashPayPrefill,isCutoverPay,projectCashCost,cashFlowItems} from "./data/ledger";
+import {forecastWeek,promiseOf,clientPayRates,collectionPlan,weekSnapshot,weekActual,snapIn,snapOut,PAY_GRACE_DAYS} from "./data/cashForecast";
 import {AccountSelect,fmt,addPrintClose,docLogo,today,uid,KEYS,BANKS,emptyBankRow,emptyDayPosition,dropPhantomCashDays,Inp,Sel,Fld,Card,Modal,KPI,toastEmit,toastUpdate,Toaster,uiConfirm,uiPrompt,uiAlert,DialogHost,Skeleton,PageSkeleton,useIsMobile,LifecycleStrip,clickable,HIDDEN_NAV_IDS,AP_HIDDEN,WAREHOUSE_HIDDEN,isHiddenView,HIDDEN_FIN_TABS,HIDDEN_PIPE_TABS,pageOn,cashCanEdit,ProjectSelect,setProjectSearchIndex,setLanding,takeLanding} from './shared';
 import {T} from './theme';
 import {Icon,NavIcon} from './icons';
@@ -3573,6 +3574,34 @@ function DueDateBackfillModal({open,onClose,billings,payables,deals,updateMilest
 // Forward view of working cash: projects expected collections (outstanding
 // billings) against expected payments (payables, uncleared checks, loan
 // amortizations) week by week, flagging when the projected balance runs short.
+// 📅 Promised pay date on one invoice (set_promised_pay_date; Finance / Manager,
+// the roles that see the Cash-Flow page). The server checks the date and the note.
+function PromiseEditor({f,onSave,todayIso}){
+  const[open,setOpen]=useState(false);
+  const[date,setDate]=useState("");
+  const[note,setNote]=useState("");
+  const[busy,setBusy]=useState(false);
+  if(!f||!f.msId) return null;
+  const max=new Date(new Date(todayIso+"T00:00:00").getTime()+90*86400000).toLocaleDateString("en-CA");
+  const live=f.promise&&f.promise.date>=todayIso;
+  const btn={background:"#fff",border:"1px solid #cbd5e1",borderRadius:7,padding:"3px 9px",fontSize:".7rem",fontWeight:700,color:"#0f172a",cursor:"pointer",fontFamily:"inherit"};
+  const go=async clear=>{setBusy(true);const ok=await onSave(f.msId,clear?null:date,note);setBusy(false);if(ok){setOpen(false);setNote("");}};
+  if(!open) return(
+    <div style={{marginTop:4}}>
+      <button onClick={()=>{setDate(live?f.promise.date:"");setOpen(true);}} style={btn}>📅 {live?"Change promise":"Promised…"}</button>
+    </div>
+  );
+  return(
+    <div style={{marginTop:6,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+      <input type="date" value={date} min={todayIso} max={max} onChange={e=>setDate(e.target.value)} style={{padding:"4px 6px",border:"1.5px solid #e2e8f0",borderRadius:7,fontSize:".76rem",fontFamily:"inherit"}}/>
+      <input value={note} onChange={e=>setNote(e.target.value)} placeholder="Who promised, how (e.g. Ms. Reyes, AP, by phone)" style={{flex:1,minWidth:180,padding:"4px 8px",border:"1.5px solid #e2e8f0",borderRadius:7,fontSize:".76rem",fontFamily:"inherit"}}/>
+      <button disabled={busy||!date||note.trim().length<5} onClick={()=>go(false)} style={{...btn,background:"#059669",color:"#fff",border:"none",opacity:busy||!date||note.trim().length<5?.5:1}}>Save</button>
+      {f.promise&&<button disabled={busy||note.trim().length<5} title="Needs a note: why the promise is withdrawn" onClick={()=>go(true)} style={{...btn,opacity:busy||note.trim().length<5?.5:1}}>Clear</button>}
+      <button onClick={()=>setOpen(false)} style={btn}>✕</button>
+    </div>
+  );
+}
+
 function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wrap,isMobile,onFixDueDates,deals=[],prs=[],swos=[]}){
   const money=v=>(v<0?"−₱":"₱")+Math.round(Math.abs(Number(v)||0)).toLocaleString("en-PH");
   const DAY=86400000, WEEKS=8;
@@ -3593,6 +3622,13 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
   // cash coming in (assuming every overdue invoice is paid this week hid every
   // crunch). Payments with no due date ARE counted as due now (we owe them).
   const flows=[];
+  // Collections (2026-12-18, Paulo: "what is expected to come in and out for this
+  // week"): a promised pay date counts in full on that day; a sent invoice not yet
+  // due counts at the client's on-time rate; overdue with no live promise is on the
+  // chase list (collectionPlan, src/data/cashForecast.js). Dates as ISO strings here,
+  // turned into timestamps for the buckets below.
+  const rates=useMemo(()=>clientPayRates(billings,deals,todayIso),[billings,deals,todayIso]);
+  const[promises,setPromises]=useState({}); // set this visit, before the next reload
   billings.forEach(m=>{
     if(m.status==="Cancelled") return;
     // A Draft hasn't gone to the client, so it isn't owed (same rule as arSummary).
@@ -3601,9 +3637,13 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
     const out=Math.round(milestoneBalance(m,deal)*100)/100;
     if(!(out>0.5)) return;
     // No due date: the statement's own rule (project's net days from the invoice date).
-    let date=parse(m.dueDate), est=false;
-    if(date==null && m.invoiceDate){ date=parse(billingDueTerms({ms:{invoiceDate:m.invoiceDate},deal}).dueDate); est=date!=null; }
-    flows.push({date,amt:out,dir:"in",label:(deal&&(deal.client||deal.contact))||m.name||"Billing",ref:[m.invoiceNo,m.name].filter(Boolean).join(" · "),est});
+    let due=m.dueDate?String(m.dueDate).slice(0,10):"", est=false;
+    if(!due && m.invoiceDate){ due=billingDueTerms({ms:{invoiceDate:m.invoiceDate},deal}).dueDate||""; est=!!due; }
+    const client=(deal&&deal.client)||"";
+    const promise=m.id in promises?promises[m.id]:promiseOf(m);
+    const plan=collectionPlan({balance:out,due,client,promise,rates,todayIso});
+    flows.push({...plan,date:parse(plan.date),dateIso:plan.date||null,dueIso:due||null,dir:"in",msId:m.id,
+      label:(deal&&(deal.client||deal.contact))||m.name||"Billing",ref:[m.invoiceNo,m.name].filter(Boolean).join(" · "),est});
   });
   // Phase 2 (2026-12-04): a PRV the cash sheet already names (🧾) left the bank on
   // that row, whose amount is already out of the opening book balance, so it
@@ -3613,15 +3653,15 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
     .forEach(r=>(Array.isArray(r?.payableIds)?r.payableIds:[]).forEach(id=>id&&sheetPaid.add(id))));
   (payables||[]).filter(payIsOpen).filter(p=>!(p.docType==="PRV"&&sheetPaid.has(p.id))).forEach(p=>{
     // What is still owed on the bill, not its full amount (part-payments netted off).
-    flows.push({date:parse(p.dueDate),amt:payBalance(p),dir:"out",label:p.vendor||"Payable",ref:p.apNumber||p.poNumber||p.invoiceRef||""});
+    flows.push({date:parse(p.dueDate),amt:payBalance(p),dir:"out",kind:"bills",label:p.vendor||"Payable",ref:p.apNumber||p.poNumber||p.invoiceRef||""});
   });
   (vouchers||[]).filter(v=>v.status==="Released"&&!v.isCleared&&Number(v.amount)>0).forEach(v=>{
     const exp=parse(v.clearedDate)||(parse(v.releasedDate)?parse(v.releasedDate)+3*DAY:today+3*DAY);
-    flows.push({date:exp,amt:Number(v.amount),dir:"out",label:v.payee||"Check",ref:v.cvNo||""});
+    flows.push({date:exp,amt:Number(v.amount),dir:"out",kind:"checks",label:v.payee||"Check",ref:v.cvNo||""});
   });
   // Payroll: paid from the cash sheet, never billed, so learned from it (payrollForecast).
   const payroll=payrollForecast(cashPositions,todayIso,new Date(today+(WEEKS*7-1)*DAY).toLocaleDateString("en-CA"));
-  payroll.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
+  payroll.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",kind:"payroll",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
   const payroll30=payroll.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
   // Monthly OPEX paid from the cash sheet: SSS / PhilHealth / Pag-IBIG by wording or tag, rent / utilities by tag.
   // An open PRV for the same item (its notes start with the Type, e.g. "Rent: …",
@@ -3633,12 +3673,12 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
       return !openPrvs.some(p=>{const txt=`${p.vendor||""} ${p.notes||""}`;
         if(!(String(p.notes||"").startsWith(st.tag)||(st.re&&st.re.test(txt)))) return false;
         const due=parse(p.dueDate)??today;return Math.abs(due-parse(x.date))<=20*DAY;});});
-  opex.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
+  opex.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",kind:"opex",label:x.label,ref:`Estimate: average of the last ${x.basis} on the cash sheet`}));
   const opex30=opex.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
   const opexKeys=new Set(opex.map(x=>x.key));
   // Issued POs / WOs with no bill yet: money already committed (orderCommitments).
   const commit=orderCommitments(buildOrders({prs,swos,payables}),todayIso);
-  commit.flows.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",label:x.label,ref:x.ref}));
+  commit.flows.forEach(x=>flows.push({date:parse(x.date),amt:x.amt,dir:"out",kind:"orders",label:x.label,ref:x.ref}));
   const commit30=commit.flows.filter(x=>parse(x.date)<=today+30*DAY).reduce((s,x)=>s+x.amt,0);
   const horizonEnd=today+(WEEKS+4)*7*DAY;
   (loans||[]).forEach(l=>{
@@ -3651,19 +3691,19 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
     let guard=0;
     while(d.getTime()<=horizonEnd&&bal>0.5&&guard++<24){
       const amt=Math.min(mp,bal);
-      flows.push({date:d.getTime(),amt,dir:"out",label:l.lender||"Loan",ref:"Amortization"});
+      flows.push({date:d.getTime(),amt,dir:"out",kind:"loans",label:l.lender||"Loan",ref:"Amortization"});
       bal-=amt; d=new Date(d.getFullYear(),d.getMonth()+1,day);
     }
   });
 
-  const isChase=f=>f.dir==="in"&&(f.date==null||f.date<today);
+  const isChase=f=>f.dir==="in"&&f.group==="chase";
   const chase=flows.filter(isChase);
-  const chaseAmt=chase.reduce((s,f)=>s+f.amt,0);
+  const chaseAmt=chase.reduce((s,f)=>s+f.full,0);
   const chaseUndated=chase.filter(f=>f.date==null);
   const counted=flows.filter(f=>!isChase(f));
   // Items with no due date: sent invoices with no invoice date either (on the
   // chase list) and bills (counted as due now). Surface them so Finance can fix.
-  const noDateIn =chaseUndated.reduce((s,f)=>s+f.amt,0);
+  const noDateIn =chaseUndated.reduce((s,f)=>s+f.full,0);
   const noDateOut=flows.filter(f=>f.dir==="out"&&f.date==null).reduce((s,f)=>s+f.amt,0);
   const noDateCount=flows.filter(f=>f.date==null&&f.amt>0.5).length;
 
@@ -3681,9 +3721,47 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
   const out30=counted.filter(f=>f.dir==="out"&&(f.date==null||f.date<=horizon30)).reduce((s,f)=>s+f.amt,0);
   const bal30=opening+in30-out30;
   const upcoming=counted.filter(f=>f.amt>0).sort((a,b)=>((a.date??today)-(b.date??today))).slice(0,14);
-  const chaseList=[...chase].sort((a,b)=>((a.date??0)-(b.date??0))||(b.amt-a.amt));
+  const chaseList=[...chase].sort((a,b)=>((a.date??0)-(b.date??0))||(b.full-a.full));
   const[showChase,setShowChase]=useState(false);
   const cashSub=!cashNow.latest?"No cash sheet yet":`Cash sheet ${fdateIso(cashNow.latest.date)}${cashNow.stale?` · ${cashNow.daysOld} day${cashNow.daysOld===1?"":"s"} old`:""} · operating banks`;
+
+  // ── This week (Mon–Sat) and the weekly snapshot (migration 20261219060000) ──
+  const setPromise=useCallback(async(msId,date,note)=>{
+    if(!isSupabaseReady()){toastEmit("No server connection. Try again when you're back online.","error");return false;}
+    const{data,error}=await _rpcWithTimeout(supabase.rpc("set_promised_pay_date",{p_milestone:msId,p_date:date||null,p_note:String(note||"").trim()}));
+    if(error){toastEmit("Promise not saved: "+error.message,"error",9000);return false;}
+    setPromises(p=>({...p,[msId]:promiseOf(data||{})}));
+    toastEmit(date?"Promised date saved: it counts on that day.":"Promise cleared: the invoice is back on the chase list.","success");
+    return true;
+  },[]);
+  const week=forecastWeek(todayIso);
+  const isoOf=ms=>ms==null?null:new Date(ms).toLocaleDateString("en-CA");
+  const weekFlows=flows.map(f=>({...f,date:f.dir==="in"?(f.dateIso||null):isoOf(f.date)}));
+  const snapNow=weekSnapshot({week,opening,flows:weekFlows});
+  const inWeek=f=>f.dateIso&&f.dateIso>=week.from&&f.dateIso<=week.to;
+  const weekIns=flows.filter(f=>f.dir==="in"&&f.group!=="chase"&&inWeek(f)).sort((a,b)=>(a.dateIso||"").localeCompare(b.dateIso||"")||b.full-a.full);
+  const wkIn=snapIn(snapNow), wkOut=snapOut(snapNow);
+  const[history,setHistory]=useState(null); // null = not loaded / table missing
+  const savedRef=useRef(false);
+  const dataReady=billings.length>0&&!!cashNow.latest;
+  useEffect(()=>{
+    if(!dataReady||savedRef.current||!isSupabaseReady()||!supabase) return;
+    savedRef.current=true;
+    (async()=>{
+      const{data,error}=await supabase.from("cash_forecast_weeks").select("week_start,from_date,to_date,taken_at,taken_by,opening,forecast").order("week_start",{ascending:false}).limit(9);
+      if(error) return; // migration not applied yet: no history, no snapshot
+      let rows=data||[];
+      // Saved once a week, the first time Finance opens the page (never on a Sunday).
+      if(new Date(todayIso+"T00:00:00").getDay()!==0&&!rows.some(r=>r.week_start===week.weekStart)){
+        const{data:saved,error:e2}=await _rpcWithTimeout(supabase.rpc("save_cash_forecast_week",{p_week_start:week.weekStart,p_from:week.from,p_payload:snapNow}));
+        if(!e2&&saved) rows=[saved,...rows];
+      }
+      setHistory(rows);
+    })();
+  },[dataReady]);
+  const cfItems=useMemo(()=>cashFlowItems(cashPositions||{}),[cashPositions]);
+  const[showWeekList,setShowWeekList]=useState(true);
+  const outLabel={bills:"Bills due / overdue",payroll:"Payroll",opex:"Remittances / OPEX",loans:"Loans",orders:"Orders not yet billed",checks:"Checks"};
 
   const kpi=(l,v,c,sub)=>(
     <div style={{background:"#fff",borderRadius:12,padding:"14px 16px",border:"1.5px solid #e2e8f0"}}>
@@ -3705,6 +3783,70 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
           <div style={{color:"#64748b",fontSize:".85rem",marginTop:2}}>Projected working cash — collections in vs payments out, week by week.</div>
         </div>
         <button onClick={()=>setPage("acctdash")} style={{background:"#0f172a",border:"none",borderRadius:9,padding:"8px 16px",color:"#facc15",fontFamily:"inherit",fontWeight:800,fontSize:".8rem",cursor:"pointer"}}>← Accounting</button>
+      </div>
+
+      {/* This week, Mon–Sat (Paulo, 2026-12-18): what is expected in and out. */}
+      <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #0f172a",marginBottom:18,overflow:"hidden"}}>
+        <div style={{background:"#0f172a",color:"#fff",padding:"10px 16px",display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+          <span style={{fontWeight:800,fontSize:".92rem"}}>📆 This week · {fdateIso(week.from)}–{fdateIso(week.to)}</span>
+          <span style={{fontSize:".72rem",color:"rgba(255,255,255,.7)"}}>{week.from===week.weekStart?"Mon–Sat":"rest of the week, Mon–Sat"}</span>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,1fr)",gap:10,padding:14}}>
+          {kpi("Working cash now",money(opening),"#0f172a",cashSub)}
+          {kpi("Expected in",money(wkIn),"#059669",`promised ${money(snapNow.in.promised)} · due ${money(snapNow.in.due)} of ${money(snapNow.in.dueFull)}`)}
+          {kpi("Expected out",money(wkOut),"#b45309",Object.entries(snapNow.out).filter(([,v])=>v>0.5).map(([k,v])=>`${outLabel[k]||k} ${money(v)}`).join(" · ")||"nothing due")}
+          {kpi("End of week",money(opening+wkIn-wkOut),opening+wkIn-wkOut<0?"#ef4444":"#059669",`chase list not counted: ${money(snapNow.chase)}`)}
+        </div>
+        <button onClick={()=>setShowWeekList(v=>!v)} style={{width:"100%",display:"flex",justifyContent:"space-between",padding:"9px 16px",background:"#f8fafc",border:"none",borderTop:"1px solid #e2e8f0",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
+          <span style={{fontWeight:700,fontSize:".82rem",color:"#0f172a"}}>Expected in this week: {weekIns.length} invoice{weekIns.length===1?"":"s"}</span>
+          <span style={{fontSize:".72rem",color:"#64748b"}}>{showWeekList?"Hide ▲":"Show ▼"}</span>
+        </button>
+        {showWeekList&&(weekIns.length===0?(
+          <div style={{padding:"12px 16px",fontSize:".8rem",color:"#94a3b8"}}>No invoice is promised or due this week. Record a client's promise from the chase list below.</div>
+        ):(
+          <table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
+            <tbody>
+              {weekIns.map(f=>(
+                <tr key={f.msId} style={{borderTop:"1px solid #f1f5f9"}}>
+                  <td style={{padding:"8px 14px",width:88,fontSize:".76rem",color:"#64748b",whiteSpace:"nowrap",verticalAlign:"top"}}>{fdateIso(f.dateIso)}<div style={{fontSize:".66rem",fontWeight:700,color:f.group==="promised"?"#059669":"#b45309"}}>{f.group==="promised"?"PROMISED":"DUE"}</div></td>
+                  <td style={{padding:"8px 10px",fontSize:isMobile?".76rem":".84rem"}}>
+                    <div style={{fontWeight:600,color:"#0f172a"}}>{f.label}</div>
+                    <div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.group==="promised"?` · ${f.promise?.note||""}${f.promise?.by?` (recorded by ${f.promise.by})`:""}`:` · counted at ${Math.round(f.rate*100)}%: ${f.rateOwn?`this client paid ${Math.round(f.rate*100)}% of ${f.rateN} invoices on time`:`all clients' on-time rate (${f.rateN} invoices)`}`}</div>
+                    <PromiseEditor f={f} onSave={setPromise} todayIso={todayIso}/>
+                  </td>
+                  <td style={{padding:"8px 14px",textAlign:"right",whiteSpace:"nowrap",verticalAlign:"top",fontVariantNumeric:"tabular-nums"}}>
+                    <div style={{fontWeight:700,color:"#059669"}}>+{money(f.amt)}</div>
+                    {f.group==="due"&&<div style={{fontSize:".68rem",color:"#94a3b8"}}>of {money(f.full)}</div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+        {history&&history.filter(h=>h.week_start<week.weekStart).length>0&&(
+          <div style={{borderTop:"1px solid #e2e8f0",overflowX:"auto"}}>
+            <div style={{padding:"9px 16px 4px",fontWeight:700,fontSize:".82rem",color:"#0f172a"}}>Forecast vs actual (cash sheet)</div>
+            <table style={{width:"100%",borderCollapse:"collapse",minWidth:560}}>
+              <thead><tr>{["Week","In: forecast","In: actual","Out: forecast","Out: actual"].map((h,i)=><th key={h} style={{padding:"6px 12px",fontSize:".64rem",color:"#94a3b8",textTransform:"uppercase",textAlign:i?"right":"left"}}>{h}</th>)}</tr></thead>
+              <tbody>
+                {history.filter(h=>h.week_start<week.weekStart).slice(0,8).map(h=>{
+                  const a=weekActual(cfItems,h.from_date,h.to_date), fi=snapIn(h.forecast), fo=snapOut(h.forecast);
+                  const pct=(f,x)=>f>0?` (${x>=f?"+":"−"}${Math.round(Math.abs(x-f)/f*100)}%)`:"";
+                  return(
+                    <tr key={h.week_start} style={{borderTop:"1px solid #f1f5f9"}}>
+                      <td style={{padding:"7px 12px",fontSize:".78rem",whiteSpace:"nowrap"}}>{fdateIso(h.from_date)}–{fdateIso(h.to_date)}{a.sheetDays<5&&<div style={{fontSize:".66rem",color:"#b45309"}}>{a.sheetDays} cash-sheet day{a.sheetDays===1?"":"s"}: actual incomplete</div>}</td>
+                      <td style={{...cell,fontSize:".78rem"}}>{money(fi)}</td>
+                      <td style={{...cell,fontSize:".78rem",fontWeight:700}}>{money(a.in)}<span style={{fontWeight:400,color:"#94a3b8"}}>{pct(fi,a.in)}</span></td>
+                      <td style={{...cell,fontSize:".78rem"}}>{money(fo)}</td>
+                      <td style={{...cell,fontSize:".78rem",fontWeight:700}}>{money(a.out)}<span style={{fontWeight:400,color:"#94a3b8"}}>{pct(fo,a.out)}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div style={{padding:"4px 16px 10px",fontSize:".68rem",color:"#94a3b8"}}>Forecast = what this page said the first time Finance opened it that week. Actual = collections and payments on that week's cash sheets (cheques on the day they cleared, transfers between GMD banks left out).</div>
+          </div>
+        )}
       </div>
 
       {crunchWk!=null&&(
@@ -3739,7 +3881,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
 
       <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,1fr)",gap:10,marginBottom:18}}>
         {kpi("Working cash now",money(opening),"#0f172a",cashSub)}
-        {kpi("Collections due (30d)",money(in30),"#059669","Sent invoices not yet overdue")}
+        {kpi("Collections expected (30d)",money(in30),"#059669","Promised in full + due × client's on-time rate")}
         {kpi("Payments due (30d)",money(out30),"#b45309",[payroll30>0?`payroll ≈ ${money(payroll30)}`:"payroll not found on the cash sheet",opex30>0?`remittances / OPEX ${money(opex30)}`:null,commit30>0?`unbilled orders ${money(commit30)}`:null].filter(Boolean).join(" · "))}
         {kpi("Projected balance (30d)",money(bal30),bal30<0?"#ef4444":"#059669")}
       </div>
@@ -3767,21 +3909,22 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
       {chaseList.length>0&&(
         <div style={{background:"#fff",borderRadius:12,border:"1.5px solid #fecaca",overflowX:"auto",marginBottom:18}}>
           <button onClick={()=>setShowChase(v=>!v)} style={{width:"100%",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,padding:"11px 16px",background:"#fff5f5",border:"none",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
-            <span style={{fontWeight:700,color:"#b91c1c",fontSize:".85rem"}}>📞 Chase list: {chaseList.length} overdue invoice{chaseList.length===1?"":"s"} · {money(chaseAmt)}</span>
+            <span style={{fontWeight:700,color:"#b91c1c",fontSize:".85rem"}}>📞 Chase list: {chaseList.length} overdue invoice{chaseList.length===1?"":"s"} with no promise · {money(chaseAmt)}</span>
             <span style={{fontSize:".72rem",color:"#b91c1c",whiteSpace:"nowrap"}}>{showChase?"Hide ▲":"Show ▼"}</span>
           </button>
-          <div style={{padding:"6px 16px 10px",fontSize:".72rem",color:"#64748b"}}>Not counted in the projected balance until collected: overdue money isn't cash you can plan on this week.</div>
+          <div style={{padding:"6px 16px 10px",fontSize:".72rem",color:"#64748b"}}>Not counted in the projected balance. Call the client: once they give a date, record it with 📅 Promised and it counts on that day.</div>
           {showChase&&(
             <table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
               <tbody>
                 {chaseList.map((f,idx)=>(
                   <tr key={idx} style={{borderTop:"1px solid #f8fafc"}}>
-                    <td style={{padding:"8px 14px",width:96,color:"#b91c1c",fontSize:".76rem",whiteSpace:"nowrap"}}>{f.date==null?"No date":`${Math.round((today-f.date)/DAY)}d late`}</td>
+                    <td style={{padding:"8px 14px",width:96,color:"#b91c1c",fontSize:".76rem",whiteSpace:"nowrap"}}>{f.date==null?"No date":f.missed?`Promise missed ${fdate(f.date)}`:`${Math.round((today-f.date)/DAY)}d late`}</td>
                     <td style={{padding:"8px 10px",fontSize:isMobile?".76rem":".84rem"}}>
                       <div style={{fontWeight:600,color:"#0f172a"}}>{f.label}</div>
-                      {f.ref&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.est?" · due date from terms":""}</div>}
+                      {f.ref&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.est?" · due date from terms":""}{f.missed&&f.promise?` · promised by ${f.promise.note}`:""}</div>}
+                      <PromiseEditor f={f} onSave={setPromise} todayIso={todayIso}/>
                     </td>
-                    <td style={{padding:"8px 14px",textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums",color:"#b91c1c",whiteSpace:"nowrap"}}>{money(f.amt)}</td>
+                    <td style={{padding:"8px 14px",textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums",color:"#b91c1c",whiteSpace:"nowrap",verticalAlign:"top"}}>{money(f.full)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -3802,7 +3945,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
                 <td style={{padding:"8px 6px",width:30}}>{f.dir==="in"?"🟢":"🟠"}</td>
                 <td style={{padding:"8px 10px",fontSize:isMobile?".76rem":".84rem"}}>
                   <div style={{fontWeight:600,color:"#0f172a"}}>{f.label}</div>
-                  {(f.ref||f.est)&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.est?" · due date from terms":""}</div>}
+                  {(f.ref||f.est||f.group)&&<div style={{fontSize:".7rem",color:"#94a3b8"}}>{f.ref}{f.est?" · due date from terms":""}{f.group==="promised"?` · promised (${f.promise?.note||""})`:f.group==="due"?` · ${Math.round(f.rate*100)}% of ${money(f.full)} (client's on-time rate)`:""}</div>}
                 </td>
                 <td style={{padding:"8px 14px",textAlign:"right",fontWeight:700,fontVariantNumeric:"tabular-nums",color:f.dir==="in"?"#059669":"#b45309",whiteSpace:"nowrap"}}>{f.dir==="in"?"+":"−"}{money(f.amt)}</td>
               </tr>
@@ -3811,7 +3954,7 @@ function CashFlowView({billings,payables,vouchers,loans,cashPositions,setPage,Wr
         </table>
       </div>
       <div style={{marginTop:12,fontSize:".74rem",color:"#64748b",lineHeight:1.6,background:"#f8fafc",borderRadius:10,padding:"11px 14px"}}>
-        <strong>Sources:</strong> collections = the unpaid balance of sent invoices, by due date (an invoice with no due date gets one from the project's payment terms; unsent Drafts are left out). Overdue invoices are on the chase list, not in the balance. Payments = the unpaid balance of open supplier bills (bills with no due date count as due now), released-but-uncleared checks (≈3 days to clear), loan amortizations, and payroll estimated from the cash sheet: office on the 5th and 20th, production and project-based every Saturday, each the average of its last 4 payrolls (rows worded “Office payroll”, “Production payroll”, “Project based payroll”). Issued POs with no bill yet (from the last {ORDER_COMMIT_MAX_DAYS} days) are due on their payment terms from the PO date (blank terms = 30 days); a Work Order's unbilled contract is spread over the next 4 weeks. Monthly OPEX from the cash sheet: SSS, PhilHealth and Pag-IBIG remittances (rows worded “SSS contribution” or “SSS loan”, “PhilHealth contribution”, “Pag-IBIG contribution” or “Pag-IBIG loan”, or tagged), rent and utilities (only rows tagged 🔗 “No bill: Rent” or “No bill: Utilities”), each the average of its last 4 payments, on the same day of the month as the last one. Opening cash = the book balance (ending less floating checks) of the operating banks on the latest Daily Cash Position.
+        <strong>Sources:</strong> collections = the unpaid balance of sent invoices (unsent Drafts are left out). An invoice the client promised to pay (📅 Promised, recorded by Finance with who promised it) counts in full on the promised date. One not yet due counts on its due date (from the project's payment terms when it has none) at the client's on-time rate: the share of its paid invoices in the last year settled within {PAY_GRACE_DAYS} days of the due date (fewer than 5 invoices: all clients' rate). Overdue invoices with no promise, and missed promises, are on the chase list, not in the balance. Payments = the unpaid balance of open supplier bills (bills with no due date count as due now), released-but-uncleared checks (≈3 days to clear), loan amortizations, and payroll estimated from the cash sheet: office on the 5th and 20th, production and project-based every Saturday, each the average of its last 4 payrolls (rows worded “Office payroll”, “Production payroll”, “Project based payroll”). Issued POs with no bill yet (from the last {ORDER_COMMIT_MAX_DAYS} days) are due on their payment terms from the PO date (blank terms = 30 days); a Work Order's unbilled contract is spread over the next 4 weeks. Monthly OPEX from the cash sheet: SSS, PhilHealth and Pag-IBIG remittances (rows worded “SSS contribution” or “SSS loan”, “PhilHealth contribution”, “Pag-IBIG contribution” or “Pag-IBIG loan”, or tagged), rent and utilities (only rows tagged 🔗 “No bill: Rent” or “No bill: Utilities”), each the average of its last 4 payments, on the same day of the month as the last one. Opening cash = the book balance (ending less floating checks) of the operating banks on the latest Daily Cash Position.
       </div>
     </Wrap>
   );
