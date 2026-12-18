@@ -1144,6 +1144,47 @@ export const costSummary = (exps=[], payables=[], prs=null, swos=null, vatPos=nu
   return { rows, gross:Math.round(gross*100)/100, net:Math.round(net*100)/100, count:rows.length, vatTracked:tracked, byProject };
 };
 
+// Committed cost per project including what costSummary can't see: liquidation
+// receipt lines charged to the project (project_liquidation_totals) and cash-sheet
+// rows typed Mobilization / project payroll with the project picked
+// (projectCashCost, src/data/ledger.js). One figure for the Finance tab, POs &
+// Costs, Project Margins and the Monitoring Board (Paulo, 2026-12-17). Those two
+// are counted in full (receipts and cash carry no VAT split).
+export const addProjectCosts = (base, ...extras) => {
+  const out=new Map(base||[]);
+  extras.forEach(m=>(m instanceof Map?[...m]:Object.entries(m||{})).forEach(([k,v])=>{
+    const n=Number(v)||0; if(k&&n) out.set(k,Math.round(((out.get(k)||0)+n)*100)/100);
+  }));
+  return out;
+};
+// Running margin (Paulo, 2026-12-17). QS owns the estimated total cost (VAT-ex,
+// project_cost_estimates, set only through set_project_cost_estimate).
+//   earned        = contract × % done (the PM's progress)
+//   marginToDate  = (earned − committed) / earned. Committed cost includes POs
+//                   bought ahead of the work, so early on it reads low.
+//   costPct       = committed / estimate: how much of the budget is spent
+//   aheadBy       = costPct − % done; 15+ points = spending ahead of progress
+//   forecastCost  = the larger of the estimate and what is already committed
+//   forecastMargin= (contract − forecastCost) / contract
+// Without an estimate only the to-date figures exist; nothing is guessed.
+export const SPEND_AHEAD_PTS=15;
+export const runningMargin = ({contract=0, committed=0, pct=null, estimate=null}={}) => {
+  const c=Number(contract)||0, k=Number(committed)||0, e=Number(estimate)||0;
+  const p=pct==null||pct===""||isNaN(Number(pct))?null:Math.max(0,Math.min(100,Number(pct)));
+  const earned=p!=null&&c>0?Math.round(c*p/100*100)/100:null;
+  const marginToDate=earned>0?Math.round((earned-k)/earned*1000)/10:null;
+  const costPct=e>0?Math.round(k/e*1000)/10:null;
+  const aheadBy=costPct!=null&&p!=null?Math.round((costPct-p)*10)/10:null;
+  const forecastCost=e>0?Math.max(e,k):null;
+  const forecastMargin=forecastCost!=null&&c>0?Math.round((c-forecastCost)/c*1000)/10:null;
+  const estMargin=e>0&&c>0?Math.round((c-e)/c*1000)/10:null;
+  return {contract:c, committed:k, pct:p, estimate:e||null, earned, marginToDate, costPct, aheadBy,
+    spendingAhead:aheadBy!=null&&aheadBy>=SPEND_AHEAD_PTS, overEstimate:e>0&&k>e,
+    forecastCost, forecastMargin, estMargin, remainingBudget:e>0?Math.round((e-k)*100)/100:null};
+};
+export const COST_ESTIMATE_ROLES=["QS","Manager"];
+export const canSetCostEstimate = role => COST_ESTIMATE_ROLES.includes(canonRole(role));
+
 export const calcInputTax = (gross, vatable=false, ewtRate=0) => {
   const g = Number(gross)||0;
   const net = vatable ? Math.round(g/1.12*100)/100 : g;
@@ -1975,6 +2016,36 @@ export const CASH_PICKUP_LIMIT=PO_AUTO_ISSUE_LIMIT;
 export const CASH_PICKUP_TERMS="COD";
 export const canAutoIssuePO=(role,total,split)=>PO_TIERS_ON&&PO_AUTO_ISSUE_ROLES.includes(role)
   &&split!=null&&(Number(total)||0)<=PO_AUTO_ISSUE_LIMIT&&Number(split)<=PO_AUTO_ISSUE_LIMIT;
+// Order tagging (Paulo, 2026-12-09; migration 20261219010000): a PO line or WO is
+// issued only with an active account code AND a project or cost center (stock goes
+// on "GMD Warehouse Stocks"). Cost Control picks the code while approving
+// (approve_po(po, reason, code)). Until TAG_RULE_START it is a warning only and
+// order_tagging_alert() reports untagged orders to management / Cost Control each
+// morning. From then, po_require_tagging / swo_require_tagging refuse the issue, and a
+// ≤₱10K auto-issue without tagging is saved as Pending Approval instead.
+// Mirrors tagging_rule_on() / order_tag_gap(); keep them in sync.
+export const TAG_RULE_START="2027-01-01";
+export const tagRuleOn=(today)=>String(today||new Date(Date.now()+8*3600e3).toISOString().slice(0,10))>=TAG_RULE_START;
+// coa: the chart of accounts list ({code, active}); returns null when tagged.
+// What a PO line is charged to for the tagging rule: its project / cost center,
+// or "__gmd_stocks__" for stock (saved with no deal and project_name
+// "GMD Stocks"; the old GMD Warehouse Stocks cost center is Cancelled). Mirror
+// of the p_project_name check in order_tag_gap().
+export const isStockLine=l=>!!l&&!(l.dealId&&l.dealId!=="__gmd_stocks__")&&(l.projectId==="__gmd_stocks__"||/^gmd stocks?$/i.test(String(l.projectName||"").trim()));
+export const orderTagTarget=l=>{if(!l) return null;const id=l.projectId||l.dealId;if(id&&id!=="__gmd_stocks__") return id;return isStockLine(l)?"__gmd_stocks__":null;};
+// Owner / officer requests bought through GMD (Paulo, 2026-12-17): their own
+// cost center, coded to 1220 Advances to Officers (an asset: the officer owes
+// it back, or Finance books it as salary), never stock or OPEX. Migration
+// 20261219030000_owner_officer_requests.sql creates both.
+export const OWNER_COST_CENTER="Owner / Officer requests";
+export const OWNER_ACCOUNT="1220";
+export const isOwnerCostCenter=d=>!!(d&&d.isCostCenter&&/^owner \/ officer/i.test(String(d.contact||"").trim()));
+export const orderTagGap=(code,dealId,coa)=>{
+  const c=String(code||"").trim();
+  const okCode=!!c&&(coa||[]).some(a=>a&&String(a.code)===c&&a.active!==false);
+  const gaps=[!okCode&&"no account code",!dealId&&"no project or cost center"].filter(Boolean);
+  return gaps.length?gaps.join(" and "):null;
+};
 // Same key as ap_vendor_key() in the database: first 8 letters/digits, lower case.
 export const poVendorKey=v=>String(v||"").replace(/[^a-zA-Z0-9]/g,"").toLowerCase().slice(0,8);
 const poLineDate=l=>l.poDate||String(l.createdAt||l.createdDate||"").slice(0,10);

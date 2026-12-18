@@ -292,6 +292,18 @@ export const KIND_ACCOUNT_CHOICES={
 // Types whose row is charged to a project (projectId on the row).
 export const PROJECT_KINDS=["Payroll – project-based",MOBILIZATION_KIND];
 export const isProjectKind=k=>PROJECT_KINDS.includes(String(k||""));
+// Cash-sheet money charged to a project with no bill (Mobilization / site labour,
+// project-based payroll): project id -> amount, counted in full. Part of
+// Committed Cost since 2026-12-17 (addProjectCosts, src/core.js). Rows that pay a
+// bill or PRV are not here: the bill already counts.
+export const projectCashCost=(cashPositions={})=>{
+  const out=new Map();
+  cashMovements(cashPositions||{}).forEach(m=>{
+    const pid=m.dir==="out"&&isProjectKind(m.noBill)&&m.raw&&m.raw.projectId;
+    if(pid) out.set(pid,Math.round(((out.get(pid)||0)+(Number(m.amount)||0))*100)/100);
+  });
+  return out;
+};
 // Not an expense: the money moves on the balance sheet (loan interest is coded
 // through "Which loan?", 6950).
 // Credit card payment (Paulo, 2026-12-09: "credit card is used for GMD

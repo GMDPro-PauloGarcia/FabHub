@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useMemo} from "react";
 import {today as TODAY,addDaysLocalISO,useIsMobile} from "../shared";
-import {projDisplayName,costSummary,milestoneBalance} from "../core";
+import {projDisplayName,costSummary,milestoneBalance,addProjectCosts} from "../core";
 import {supabase,isSupabaseReady} from "../supabaseClient";
 import {num,r2,php2,payBalance,payIsOpen,deliveryOf,isCutoverPay} from "../data/ledger";
 import {runFriday,latestCash} from "./PaymentRun";
@@ -30,7 +30,7 @@ const BOARD_LIGHT={ok:{c:"#059669",bg:"#ecfdf5",t:"On track"},watch:{c:"#d97706"
 const hi=(v,t)=>v>t.act?"act":v>=t.watch?"watch":"ok";        // higher is worse
 const lo=(v,t)=>v<t.act?"act":v<t.watch?"watch":"ok";         // lower is worse
 
-export default function MonitoringBoard({payables=[],payPays=[],prs=[],swos=[],exps=[],billings=[],deals=[],wonDeals=[],budgets={},inventory=[],stocklog=[],progressOf,cashPositions={},today=TODAY}){
+export default function MonitoringBoard({payables=[],payPays=[],prs=[],swos=[],exps=[],billings=[],deals=[],wonDeals=[],budgets={},estimates=null,extraCost=null,inventory=[],stocklog=[],progressOf,cashPositions={},today=TODAY}){
   const mob=useIsMobile();
   const[run,setRun]=useState(undefined);
   const[runs,setRuns]=useState([]);
@@ -59,11 +59,13 @@ export default function MonitoringBoard({payables=[],payPays=[],prs=[],swos=[],e
       value:cash.amount==null?"No cash position":cash.amount>=runTotal?"Fully":cash.amount>0?"Partly":"No",
       foot:`${run?`Run ${run.status}`:"No run yet: bills due by "+thu} · ${php2(runTotal)} vs cash ${cash.amount==null?"—":php2(cash.amount)}`,
       detail:run?null:"Start the run in Payables › Payments."};
-    const cost=costSummary(exps,payables,prs,swos).byProject;
-    const bud=wonDeals.map(d=>{const b=budgets[d.id];const total=b?num(b.Materials)+num(b.Labor)+num(b.Overhead)+num(b.Subcon):0;const c=cost.get(d.id)||0;return {id:d.id,name:name(d.id),budget:total,cost:c,pct:total>0?Math.round(c/total*100):null};}).filter(x=>x.pct!=null);
+    const cost=addProjectCosts(costSummary(exps,payables,prs,swos).byProject,extraCost);
+    // QS's estimated total cost (project_cost_estimates, 2026-12-17) when App passes
+    // it; the old project_budgets are the award-time 70% placeholder, not an estimate.
+    const bud=wonDeals.map(d=>{const b=budgets[d.id];const e=estimates&&estimates[d.id];const total=estimates?(e?num(e.estCost):0):(b?num(b.Materials)+num(b.Labor)+num(b.Overhead)+num(b.Subcon):0);const c=cost.get(d.id)||0;return {id:d.id,name:name(d.id),budget:total,cost:c,pct:total>0?Math.round(c/total*100):null};}).filter(x=>x.pct!=null);
     const worst=bud.slice().sort((a,b)=>b.pct-a.pct);
-    out.budget={label:"Committed cost vs project budget",light:worst.length?hi(worst[0].pct,THRESHOLDS.committedVsBudget):"na",
-      value:worst.length?`${worst[0].pct}% worst`:"No budgets set",foot:`${bud.filter(x=>x.pct>100).length} over budget · ${bud.length} projects with a budget`,
+    out.budget={label:estimates?"Committed cost vs QS estimate":"Committed cost vs project budget",light:worst.length?hi(worst[0].pct,THRESHOLDS.committedVsBudget):"na",
+      value:worst.length?`${worst[0].pct}% worst`:(estimates?"No QS estimates yet":"No budgets set"),foot:`${bud.filter(x=>x.pct>100).length} over ${estimates?"estimate":"budget"} · ${bud.length} of ${wonDeals.length} projects with ${estimates?"a QS estimate":"a budget"}`,
       list:worst.filter(x=>x.pct>=THRESHOLDS.committedVsBudget.watch).slice(0,8).map(x=>({k:x.id,l:x.name,r:`${x.pct}% · ${php2(x.cost)} of ${php2(x.budget)}`,project:x.id}))};
     const overdue=payables.filter(p=>payIsOpen(p)&&p.dueDate&&p.dueDate<today);
     const maxDays=overdue.reduce((m,p)=>Math.max(m,Math.round((new Date(today)-new Date(p.dueDate))/86400000)),0);
@@ -141,7 +143,7 @@ export default function MonitoringBoard({payables=[],payPays=[],prs=[],swos=[],e
     const inRun=new Set(runs.filter(r=>["Approved","Released"].includes(r.status)).flatMap(r=>(r.items||[]).map(i=>i.payableId)));
     out.offCycle=payPays.filter(x=>x.status!=="Cancelled"&&!isCutoverPay(x)&&String(x.payDate||"")>=addDaysLocalISO(today,-7)&&!inRun.has(x.payableId)).length;
     return out;
-  },[payables,payPays,prs,swos,exps,billings,deals,wonDeals,budgets,inventory,stocklog,progressOf,cashPositions,today,run,runs,rows2307]);
+  },[payables,payPays,prs,swos,exps,billings,deals,wonDeals,budgets,estimates,extraCost,inventory,stocklog,progressOf,cashPositions,today,run,runs,rows2307]);
 
   const loops=[
     ["Payments","Procurement · AP","#b45309",["run","budget","overdue","match","subcon"]],
