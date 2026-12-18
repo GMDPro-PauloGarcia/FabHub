@@ -77,7 +77,8 @@ export default function POApprovals({prs=[],deals=[],role,session,approvePOs,dpG
     return()=>{gone=true;};
   },[isQS,myUser]);
 
-  const dealName=id=>{const d=id&&deals.find(x=>x.id===id);return d?[d.client,d.ceNo].filter(Boolean).join(" · "):"";};
+  // A cost center shows its own name (GMD OPEX, Owner / Officer requests), not "GMD Productions Inc.".
+  const dealName=id=>{const d=id&&deals.find(x=>x.id===id);if(!d) return "";if(d.isCostCenter) return d.contact||"Cost center";return [d.client,d.ceNo].filter(Boolean).join(" · ");};
   // One row per pending PO the viewer may approve. A PO with any line the viewer
   // can't approve (e.g. their own request) is left out entirely.
   const pos=useMemo(()=>{
