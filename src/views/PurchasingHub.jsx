@@ -99,8 +99,8 @@ export function purchasingRows({prs=[],swos=[],payables=[],deals=[],payPays=[],d
       const approvedBilled=bills.filter(b=>(b.approvalStatus||"Approved")==="Approved").reduce((s,b)=>s+num(b.amount),0);
       payNow=Math.max(0,r2(Math.min(allow/100*ordered,approvedBilled)-paid));
     }else{
-      // Supplier PO: the sum of what each open bill can take today (received + 30 % of
-      // the rest, invoice / TIN / approval checks), not "fully received or nothing".
+      // Supplier PO: the sum of what each open bill can take today (Pay now's rule:
+      // received = up to the balance; not received = the approved 30 % advance).
       payNow=r2([...billSt.values()].reduce((s,st)=>s+(st.payNow?num(st.amount):0),0));
     }
     // The first hold on an approved open bill, for the next step.
@@ -565,7 +565,7 @@ export default function PurchasingHub({prs=[],swos=[],payables=[],payPays=[],dea
        </div>
        </div>
       </div>}
-      <div style={{fontSize:".7rem",color:PHC.faint}}>Owed: every open bill, billed and not paid yet, received or not. Ready to pay: what can be paid today, the same rule as Pay now. Subcon WOs: up to the higher of PM-certified % and down payment %, never past what was billed. Supplier POs: an approved bill, up to what has been received + 30% of the rest (a Manager may pay more), with the supplier's invoice and TIN on file. Each bill under its order says what holds it and who clears it. PRVs and bills with no PO / WO are in Payables › Bills.</div>
+      <div style={{fontSize:".7rem",color:PHC.faint}}>Owed: every open bill, billed and not paid yet, received or not. Ready to pay: what can be paid today, the same rule as Pay now. Subcon WOs: up to the higher of PM-certified % and down payment %, never past what was billed. Supplier POs: an approved bill on an issued PO; once goods are received (Warehouse or Site Receiving) any amount up to the balance, on any date. Not received yet: up to 30% of the PO, after Paolo, Mar or Paulo approves the advance. A missing supplier invoice or TIN is flagged for Procurement, never a block. Each bill under its order says what holds it and who clears it. PRVs and bills with no PO / WO are in To Pay › All bills. To check a supplier's statement of account, compare Billed − Paid (Owed), not Ordered.</div>
       <LedgerHost open={ledger} setOpen={setLedger} prs={prs} swos={swos} payables={payables} payPays={payPays} deals={deals} exps={exps} today={today}/>
     </div>
   );
