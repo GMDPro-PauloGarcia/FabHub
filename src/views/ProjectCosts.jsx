@@ -145,7 +145,8 @@ export default function ProjectCosts({ dealId, projectLabel = "", cashPositions 
   // Paid from the cash sheet with no bill and charged to this project
   // (2026-12-09): Mobilization / site labour and project-based payroll rows
   // carry projectId and their account on the row. Counted in full, like
-  // liquidations, in this tab's total only (not yet in Committed Cost / Margins).
+  // liquidations. Both are part of Committed Cost and Project Margins since
+  // 2026-12-17 (addProjectCosts / projectCashCost, migration 20261219020000).
   // Roles that can't read the cash sheet get none.
   const cashRows = useMemo(() => cashMovements(cashPositions || {})
     .filter(m => m.dir === "out" && isProjectKind(m.noBill) && m.raw && m.raw.projectId === dealId)
@@ -172,8 +173,8 @@ export default function ProjectCosts({ dealId, projectLabel = "", cashPositions 
     wos.forEach(o => push(["Work order", o.date || "", o.no, o.vendor || "", (o.items || []).map(w => w.scopeOfWork || w.description || "").filter(Boolean).join("; "), o.status || "", o.payStatus || "", (o.codes || []).join(" / "), "Yes"], o.net, "VAT-ex"));
     data.bills.forEach(b => push(["Bill / PRV (no PO / WO)", b.date || "", b.p.apNumber || b.p.invoiceNumber || "", b.p.vendor || "", [b.p.category, b.p.invoiceNumber && b.p.apNumber ? `Inv ${b.p.invoiceNumber}` : "", b.p.notes].filter(Boolean).join(" · "), b.p.status || "", "", b.p.accountCode || "", "Yes"], b.net, "VAT-ex"));
     data.legacy.forEach(x => push(["Older expense", x.date || "", "", x.e.payee || "", [x.e.category, x.e.note || x.e.description].filter(Boolean).join(" · "), "", "", x.e.accountCode || x.code || "", "Yes"], x.net, "VAT-ex"));
-    liqs.forEach(l => push(["Liquidation", String(l.created_at || "").slice(0, 10), l.liq_no || "", l.payee || l.requester_name || "", l.purpose || "", l.status || "", l.paid_date ? `Paid ${l.paid_date}` : "", liqCodes(l).join(" / "), "Yes (tab total only)"], l.amount, "Full"));
-    cashRows.forEach(r => push(["Cash sheet", r.date || "", "", r.payee || "", [r.kind, r.particulars].filter(Boolean).join(" · "), "", "Paid", r.code || "", "Yes (tab total only)"], r.amount, "Full"));
+    liqs.forEach(l => push(["Liquidation", String(l.created_at || "").slice(0, 10), l.liq_no || "", l.payee || l.requester_name || "", l.purpose || "", l.status || "", l.paid_date ? `Paid ${l.paid_date}` : "", liqCodes(l).join(" / "), "Yes"], l.amount, "Full"));
+    cashRows.forEach(r => push(["Cash sheet", r.date || "", "", r.payee || "", [r.kind, r.particulars].filter(Boolean).join(" · "), "", "Paid", r.code || "", "Yes"], r.amount, "Full"));
     data.pending.forEach(o => push([o.kind === "PO" ? "PO waiting for approval" : "WO waiting for approval", o.date || "", o.no, o.vendor || "", items(o), o.status || "", "", "", "No"], null, ""));
     if (showAmounts) {
       out.push([]);
@@ -202,7 +203,7 @@ export default function ProjectCosts({ dealId, projectLabel = "", cashPositions 
         </div>
         {showAmounts && <div style={{ fontSize: ".8rem", color: "#0f172a", textAlign: "right" }}>
           Total on this project: <b>{pcPeso(grand)}</b>
-          {(liqTotal > 0 || cashTotal > 0) && <div style={{ fontSize: ".68rem", color: "#64748b" }}>Committed cost {pcPeso(data.total)}{liqTotal > 0 ? ` + liquidations ${pcPeso(liqTotal)}` : ""}{cashTotal > 0 ? ` + cash sheet ${pcPeso(cashTotal)}` : ""}</div>}
+          {(liqTotal > 0 || cashTotal > 0) && <div style={{ fontSize: ".68rem", color: "#64748b" }}>POs, WOs and bills {pcPeso(data.total)}{liqTotal > 0 ? ` + liquidations ${pcPeso(liqTotal)}` : ""}{cashTotal > 0 ? ` + cash sheet ${pcPeso(cashTotal)}` : ""}</div>}
         </div>}
       </div>
       {uncoded > 0 && <div style={{ fontSize: ".72rem", color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "6px 10px", marginTop: 8 }}>
