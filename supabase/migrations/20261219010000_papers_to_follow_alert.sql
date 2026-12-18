@@ -18,7 +18,8 @@
 --   * totals, and a "nothing to follow" line on a clean week so a silent job is visible.
 -- Notification only: nothing is blocked. Runs logged in ap_health_log
 -- (details->>'kind' = 'papers_to_follow'). papers_to_follow_alert(false) = dry run.
--- Tested on production in a rolled-back transaction 2026-12-18 (see the PR).
+-- Tested on production in a rolled-back transaction 2026-12-18 (see the PR); applied 2026-12-18
+-- as a weekday exception by Paulo ("Apply it today").
 
 create or replace function public.papers_to_follow_alert(p_send boolean default true)
 returns jsonb language plpgsql security definer
