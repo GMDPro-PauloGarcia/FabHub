@@ -15978,13 +15978,28 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   const pctPaid=contractVal>0?Math.min(100,Math.round(paid/contractVal*100)):0;
                   const sc=STAGE_CLR_PIPE[d.stage]||"#94a3b8";
                   const stageLabel=d.stage?.replace(/^\d+ · /,"")||"—";
-                  const dLeftP=pc?.targetEndDate?Math.ceil((new Date(pc.targetEndDate)-new Date())/86400000):null;
+                  // Turnover: an addendum is delivered with the main project, so it shows
+                  // the parent card's turnover (same rule as its PM below). A standby-PO
+                  // sub-project keeps its own date.
+                  const _addParent=isChild&&d.parentDealId?deals.find(x=>x.id===d.parentDealId):null;
+                  const turnoverFromParent=!!_addParent&&!_addParent.standbyPO;
+                  const turnover=turnoverFromParent?(pcards[d.parentDealId]?.targetEndDate||pc?.targetEndDate||""):(pc?.targetEndDate||"");
+                  const dLeftP=turnover?Math.ceil((new Date(turnover)-new Date())/86400000):null;
                   const isOverP=dLeftP!==null&&dLeftP<0;
                   // Addendum (child) rows render in a compact style so the parent deal
                   // reads as the primary row and its addenda sit visually beneath it.
                   // Project card to open: an addendum rolls into its parent's card, but a
                   // Standby PO job IS the card (the umbrella itself is hidden in Projects).
                   const cardDealId=isChild&&d.parentDealId&&!deals.find(x=>x.id===d.parentDealId)?.standbyPO?d.parentDealId:d.id;
+                  // Team: an addendum has no team of its own; it is run under the main
+                  // project's card, so its PM is the parent's. A standby-PO sub-project is
+                  // its own project: its own PM first, the umbrella's only as a fallback.
+                  const parentPc=isChild&&d.parentDealId?pcards[d.parentDealId]:null;
+                  const parentJo=isChild&&d.parentDealId?dealJo(jos,d.parentDealId):null;
+                  const teamFromParent=cardDealId!==d.id;
+                  const teamPm=teamFromParent
+                    ?(parentPc?.pm1||parentJo?.pm1||pc?.pm1||jo?.pm1)
+                    :(pc?.pm1||jo?.pm1||parentPc?.pm1||parentJo?.pm1);
                   const cp=isChild?"2px 14px":"5px 14px";        // cell padding (compact)
                   const cpA=isChild?"2px 10px":"5px 10px";       // action-cell padding (compact)
                   const nameFs=isChild?".66rem":".82rem";        // project/client name
@@ -16025,8 +16040,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                           <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,letterSpacing:".05em",textTransform:"uppercase",padding:"3px 8px",borderRadius:4,background:sc+"18",color:sc,border:`1px solid ${sc}44`}}>{stageLabel}</span>
                         )}
                       </td>
-                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{pc?.aeAssigned||jo?.aeAssigned||d.salesOwner||<span style={{color:"#cbd5e1"}}>—</span>}</td>
-                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{pc?.pm1||jo?.pm1||<span style={{color:"#cbd5e1"}}>—</span>}</td>
+                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{pc?.aeAssigned||jo?.aeAssigned||d.salesOwner||parentPc?.aeAssigned||parentJo?.aeAssigned||<span style={{color:"#cbd5e1"}}>—</span>}</td>
+                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}} title={teamFromParent?"PM of the main project (this addendum rolls into its card)":undefined}>{teamPm||<span style={{color:"#cbd5e1"}}>—</span>}</td>
                       <td style={{padding:cp,verticalAlign:"middle",textAlign:"right",whiteSpace:"nowrap"}}>
                         {isStandby?(
                           <div style={{minWidth:120}}>
@@ -16066,9 +16081,9 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                         )}
                       </td>
                       <td style={{padding:cp,verticalAlign:"middle",whiteSpace:"nowrap"}}>
-                        {pc?.targetEndDate?(
+                        {turnover?(
                           <>
-                            <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".68rem",fontWeight:700,color:isOverP?"#dc2626":dLeftP!==null&&dLeftP<=7?"#d97706":"#059669"}}>{pc.targetEndDate}</div>
+                            <div title={turnoverFromParent?"Turnover of the main project (this addendum is delivered with it)":undefined} style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".68rem",fontWeight:700,color:isOverP?"#dc2626":dLeftP!==null&&dLeftP<=7?"#d97706":"#059669"}}>{turnover}</div>
                             {dLeftP!==null&&<span style={{display:"inline-block",marginTop:2,fontFamily:"'IBM Plex Mono',monospace",fontSize:".54rem",fontWeight:700,padding:"1px 5px",borderRadius:3,
                               color:isOverP?"#991b1b":dLeftP<=7?"#92400e":"#065f46",
                               background:isOverP?"#fef2f2":dLeftP<=7?"#fffbeb":"#ecfdf5",
