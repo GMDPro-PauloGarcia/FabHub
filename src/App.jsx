@@ -15925,6 +15925,15 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                   // Project card to open: an addendum rolls into its parent's card, but a
                   // Standby PO job IS the card (the umbrella itself is hidden in Projects).
                   const cardDealId=isChild&&d.parentDealId&&!deals.find(x=>x.id===d.parentDealId)?.standbyPO?d.parentDealId:d.id;
+                  // Team: an addendum has no team of its own; it is run under the main
+                  // project's card, so its PM is the parent's. A standby-PO sub-project is
+                  // its own project: its own PM first, the umbrella's only as a fallback.
+                  const parentPc=isChild&&d.parentDealId?pcards[d.parentDealId]:null;
+                  const parentJo=isChild&&d.parentDealId?dealJo(jos,d.parentDealId):null;
+                  const teamFromParent=cardDealId!==d.id;
+                  const teamPm=teamFromParent
+                    ?(parentPc?.pm1||parentJo?.pm1||pc?.pm1||jo?.pm1)
+                    :(pc?.pm1||jo?.pm1||parentPc?.pm1||parentJo?.pm1);
                   const cp=isChild?"2px 14px":"5px 14px";        // cell padding (compact)
                   const cpA=isChild?"2px 10px":"5px 10px";       // action-cell padding (compact)
                   const nameFs=isChild?".66rem":".82rem";        // project/client name
@@ -15965,8 +15974,8 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                           <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:".58rem",fontWeight:600,letterSpacing:".05em",textTransform:"uppercase",padding:"3px 8px",borderRadius:4,background:sc+"18",color:sc,border:`1px solid ${sc}44`}}>{stageLabel}</span>
                         )}
                       </td>
-                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{pc?.aeAssigned||jo?.aeAssigned||d.salesOwner||<span style={{color:"#cbd5e1"}}>—</span>}</td>
-                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{pc?.pm1||jo?.pm1||<span style={{color:"#cbd5e1"}}>—</span>}</td>
+                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}}>{pc?.aeAssigned||jo?.aeAssigned||d.salesOwner||parentPc?.aeAssigned||parentJo?.aeAssigned||<span style={{color:"#cbd5e1"}}>—</span>}</td>
+                      <td style={{padding:cp,fontSize:metaFs,fontWeight:500,color:"#0d1117",verticalAlign:"middle",whiteSpace:"nowrap"}} title={teamFromParent?"PM of the main project (this addendum rolls into its card)":undefined}>{teamPm||<span style={{color:"#cbd5e1"}}>—</span>}</td>
                       <td style={{padding:cp,verticalAlign:"middle",textAlign:"right",whiteSpace:"nowrap"}}>
                         {isStandby?(
                           <div style={{minWidth:120}}>
