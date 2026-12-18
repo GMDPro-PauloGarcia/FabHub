@@ -11400,8 +11400,12 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
         ? ["home","pipeline","projects",AP_HIDDEN?"cashposition":"finance"]
         : allItems.slice(0,4).map(x=>x.id);
     const moreBadge=Object.entries(BADGE_MAP).filter(([id])=>!primaryIds.includes(id)).reduce((s,[,v])=>s+v,0);
+    // A favorite tab is the page that was pinned, named as in the Favorites list
+    // ("Billing", not its hub "Cash & Billing"), and lit only on that page.
     const tabs=[
-      ...primaryIds.map(id=>{const it=allItems.find(x=>x.id===id)||favPool.find(x=>x.id===id);return{id,l:it?.l||id,hub:it?.hub};}),
+      ...(favItemsM.length>0
+        ? favItemsM.slice(0,4).map(({id,l})=>({id,l}))
+        : primaryIds.map(id=>{const it=allItems.find(x=>x.id===id)||favPool.find(x=>x.id===id);return{id,l:it?.l||id,hub:it?.hub};})),
       {id:"__more__",l:"More"},
     ];
     return(
@@ -11433,7 +11437,10 @@ ${Number(qty)<Number(pr.qty)?`<div class="notes-box">⚠️ <strong>Partial Deli
                       <button key={"favm-"+id} onClick={()=>navigate(id)}
                         style={{display:"flex",alignItems:"center",gap:10,border:"none",padding:"10px 16px",background:active?T.brandAccentSoft:"transparent",color:active?T.brandAccent:"#cbd5e1",fontFamily:"inherit",fontSize:".82rem",fontWeight:active?700:400,cursor:"pointer",borderLeft:active?`3px solid ${T.brandAccent}`:"3px solid transparent",textAlign:"left"}}>
                         <NavIcon id={id} size={18}/>
-                        <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{label}</span>
+                        <span style={{flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{label}</span>
+                        {/* Unpin here: a page inside a hub (e.g. the Manager's BOQ under Sales) has no
+                            row of its own below, so this is the only place it can be removed on a phone. */}
+                        <span role="button" tabIndex={-1} aria-label={"Remove "+label+" from favorites"} onClick={(e)=>{e.stopPropagation();toggleFav(id);}} title="Remove from favorites" style={{flexShrink:0,fontSize:"1rem",lineHeight:1,color:T.brandAccent,padding:"0 4px"}}>★</span>
                       </button>
                     );
                   })}
